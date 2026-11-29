@@ -98,7 +98,9 @@ const DRAMAS = [
         seasonNameEn: "Season 1",
         episodes: [
           { num: 1, titleSi: "01 වන කොටස", titleEn: "Episode 01", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "viralahusma_ep1.webp", link: "https://t.me/c/4339816032/4" },
-          { num: 2, titleSi: "02 වන කොටස", titleEn: "Episode 02", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "viralahusma_ep2.webp", link: "https://t.me/c/4339816032/5" }
+          { num: 2, titleSi: "02 වන කොටස", titleEn: "Episode 02", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "viralahusma_ep2.webp", link: "https://t.me/c/4339816032/5" },
+          { num: 3, titleSi: "03 වන කොටස", titleEn: "Episode 03", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "viralahusma_ep3.webp", link: "https://t.me/c/4307616878/52" }
+
         ]
       }
     ]
@@ -241,14 +243,14 @@ const SUNDAY_BILLBOARDS = {
     pillEn: "✨ COMING THIS SUNDAY",
     timeSi: "ඉරිදා රාත්‍රී 8:00 • VIP",
     timeEn: "SUNDAY 8:00 PM • VIP",
-    titleSi: "විරල හුස්ම — 3 වන කොටස",
-    titleEn: "Virala Husama — Episode 3",
-    descSi: "සැඩ කුණාටුවක් සහ නිහඬ අහසක් එකම හුස්මකට යාවුණු අසම්මත ප්‍රේමය... ⛈️✨! මේ ඉරිදා VIP නාලිකාවෙන්.",
+    titleSi: "ඝට්ටනය — 4 වන කොටස",
+    titleEn: "The Collison — Episode 4",
+    descSi: "පන්තිය සහ ප්‍රේමය අතර රළු ගැටුම! ඝට්ටනය කතා මාලාවේ සියලුම සම්පූර්ණ කොටස් බාධාවකින් තොරව නරඹන්න.! මේ ඉරිදා VIP නාලිකාවෙන්.",
     descEn: "When a rebellious storm meets unshakeable silence. A boundary-breaking original romance. ⛈️❤️‍🔥! Premiering this Sunday on VIP.",
     ctaSi: "👑 VIP වී සූදානම් වන්න",
     ctaEn: "👑 Join VIP for Premiere",
-    imageUrl: "viralahusma_slide.webp",
-    fallbackUrl: "viralahusma_slide.webp",
+    imageUrl: "ghattanaya_cover.webp",
+    fallbackUrl: "ghattanaya_cover.webp",
     gradient: "linear-gradient(150deg, #7a104e 0%, #2b0b3d 55%, #07050c 100%)",
     link: "https://t.me/himandhim_vip_bot"
   },
@@ -257,16 +259,16 @@ const SUNDAY_BILLBOARDS = {
     pillEn: "🔥 PREVIOUS SUNDAY RELEASE",
     timeSi: "දැන් නරඹන්න • FULL HD",
     timeEn: "OUT NOW • FULL UNCUT",
-    titleSi: "O+(O Positive) — 4 වන කොටස",
-    titleEn: "O+(O Positive) — Episode 4",
+    titleSi: "විරල හුස්ම — 3 වන කොටස",
+    titleEn: "Virala Husma — Episode 3",
     descSi: "පසුගිය ඉරිදා නිකුත් වූ සම්පූර්ණ කොටස දැන් VIP නාලිකාවෙන් නරඹන්න.",
     descEn: "Stream last Sunday's complete uncut episode right now on VIP.",
     ctaSi: "▶ දැන්ම නරඹන්න",
     ctaEn: "▶ Watch Release Now",
-    imageUrl: "o_slide.webp",
-    fallbackUrl: "o_slide.webp",
+    imageUrl: "viralahusma_slide.webp",
+    fallbackUrl: "viralahusma_slide.webp",
     gradient: "linear-gradient(150deg, #0c4d63 0%, #16123b 55%, #07050c 100%)",
-    link: "https://t.me/c/4339816032/53"
+    link: "https://t.me/c/4307616878/52"
   }
 };
 
