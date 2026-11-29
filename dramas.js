@@ -61,19 +61,19 @@ const DRAMAS = [
         seasonNameSi: "Season 1 (පළමු කතා සමය)",
         seasonNameEn: "Season 1",
         episodes: [
-          { num: 1, titleSi: "01 වන කොටස", titleEn: "Episode 01", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep1.jpg", link: "https://t.me/c/4339816032/17" },
-          { num: 2, titleSi: "02 වන කොටස", titleEn: "Episode 02", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep2.jpg", link: "https://t.me/c/4339816032/18" },
-          { num: 3, titleSi: "03 වන කොටස", titleEn: "Episode 03", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep3.jpg", link: "https://t.me/c/4339816032/19" },
-          { num: 4, titleSi: "04 වන කොටස", titleEn: "Episode 04", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep4.jpg", link: "https://t.me/c/4339816032/20" },
-          { num: 5, titleSi: "05 වන කොටස", titleEn: "Episode 05", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep5.jpg", link: "https://t.me/c/4339816032/21" },
-          { num: 6, titleSi: "06 වන කොටස", titleEn: "Episode 06", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep6.jpg", link: "https://t.me/c/4339816032/29" },
-          { num: 7, titleSi: "07 වන කොටස", titleEn: "Episode 07", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep7.jpg", link: "https://t.me/c/4339816032/31" },
-          { num: 8, titleSi: "08 වන කොටස", titleEn: "Episode 08", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep8.jpg", link: "https://t.me/c/4339816032/33" },
-          { num: 9, titleSi: "09 වන කොටස", titleEn: "Episode 09", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep9.jpg", link: "https://t.me/c/4339816032/35" },
-          { num: 10, titleSi: "10 වන කොටස", titleEn: "Episode 10", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep10.jpg", link: "https://t.me/c/4339816032/36" },
-          { num: 11, titleSi: "11 වන කොටස", titleEn: "Episode 11", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep11.jpg", link: "https://t.me/c/4339816032/38" },
-          { num: 12, titleSi: "12 වන කොටස", titleEn: "Episode 12", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep12.jpg", link: "https://t.me/c/4339816032/39" },
-          { num: 13, titleSi: "13 වන කොටස", titleEn: "Episode 13", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep13.jpg", link: "https://t.me/c/4339816032/40" }
+          { num: 1, titleSi: "01 වන කොටස", titleEn: "Episode 01", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep1.jpg", link: "https://t.me/c/4307616878/17" },
+          { num: 2, titleSi: "02 වන කොටස", titleEn: "Episode 02", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep2.jpg", link: "https://t.me/c/4307616878/18" },
+          { num: 3, titleSi: "03 වන කොටස", titleEn: "Episode 03", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep3.jpg", link: "https://t.me/c/4307616878/19" },
+          { num: 4, titleSi: "04 වන කොටස", titleEn: "Episode 04", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep4.jpg", link: "https://t.me/c/4307616878/20" },
+          { num: 5, titleSi: "05 වන කොටස", titleEn: "Episode 05", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep5.jpg", link: "https://t.me/c/4307616878/21" },
+          { num: 6, titleSi: "06 වන කොටස", titleEn: "Episode 06", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep6.jpg", link: "https://t.me/c/4307616878/29" },
+          { num: 7, titleSi: "07 වන කොටස", titleEn: "Episode 07", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep7.jpg", link: "https://t.me/c/4307616878/31" },
+          { num: 8, titleSi: "08 වන කොටස", titleEn: "Episode 08", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep8.jpg", link: "https://t.me/c/4307616878/33" },
+          { num: 9, titleSi: "09 වන කොටස", titleEn: "Episode 09", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep9.jpg", link: "https://t.me/c/4307616878/35" },
+          { num: 10, titleSi: "10 වන කොටස", titleEn: "Episode 10", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep10.jpg", link: "https://t.me/c/4307616878/36" },
+          { num: 11, titleSi: "11 වන කොටස", titleEn: "Episode 11", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep11.jpg", link: "https://t.me/c/4307616878/38" },
+          { num: 12, titleSi: "12 වන කොටස", titleEn: "Episode 12", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep12.jpg", link: "https://t.me/c/4307616878/39" },
+          { num: 13, titleSi: "13 වන කොටස", titleEn: "Episode 13", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "garala_ep13.jpg", link: "https://t.me/c/4307616878/40" }
         ]
       }
     ]
@@ -97,8 +97,8 @@ const DRAMAS = [
         seasonNameSi: "Season 1 (පළමු කතා සමය)",
         seasonNameEn: "Season 1",
         episodes: [
-          { num: 1, titleSi: "01 වන කොටස", titleEn: "Episode 01", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "viralahusma_ep1.webp", link: "https://t.me/c/4339816032/4" },
-          { num: 2, titleSi: "02 වන කොටස", titleEn: "Episode 02", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "viralahusma_ep2.webp", link: "https://t.me/c/4339816032/5" },
+          { num: 1, titleSi: "01 වන කොටස", titleEn: "Episode 01", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "viralahusma_ep1.webp", link: "https://t.me/c/4307616878/8" },
+          { num: 2, titleSi: "02 වන කොටස", titleEn: "Episode 02", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "viralahusma_ep2.webp", link: "https://t.me/c/4307616878/9" },
           { num: 3, titleSi: "03 වන කොටස", titleEn: "Episode 03", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "viralahusma_ep3.webp", link: "https://t.me/c/4307616878/52" }
 
         ]
@@ -124,19 +124,19 @@ const DRAMAS = [
         seasonNameSi: "Season 1 (පළමු කතා සමය)",
         seasonNameEn: "Season 1",
         episodes: [
-          { num: 1, titleSi: "01 වන කොටස", titleEn: "Episode 01", subSi: "පළමු කතා සමය • VIP", subEn: "Full Uncut • VIP", thumbUrl: "mayawiya_s1_ep1.webp", link: "https://t.me/c/4339816032/42" },
-          { num: 2, titleSi: "02 වන කොටස", titleEn: "Episode 02", subSi: "පළමු කතා සමය • VIP", subEn: "Full Uncut • VIP", thumbUrl: "mayawiya_s1_ep2.webp", link: "https://t.me/c/4339816032/43" },
-          { num: 3, titleSi: "03 වන කොටස", titleEn: "Episode 03", subSi: "පළමු කතා සමය • VIP", subEn: "Full Uncut • VIP", thumbUrl: "mayawiya_s1_ep3.webp", link: "https://t.me/c/4339816032/44" },
-          { num: 4, titleSi: "04 වන කොටස", titleEn: "Episode 04", subSi: "පළමු කතා සමය • VIP", subEn: "Full Uncut • VIP", thumbUrl: "mayawiya_s1_ep4.webp", link: "https://t.me/c/4339816032/45" },
-          { num: 5, titleSi: "කතා මාලාවේ අවසාන කොටස", titleEn: "Season Finale", subSi: "පළමු කතා සමය • VIP", subEn: "Full Uncut • VIP", thumbUrl: "mayawiya_s1_ep5.webp", link: "https://t.me/c/4339816032/46" }
+          { num: 1, titleSi: "01 වන කොටස", titleEn: "Episode 01", subSi: "පළමු කතා සමය • VIP", subEn: "Full Uncut • VIP", thumbUrl: "mayawiya_s1_ep1.webp", link: "https://t.me/c/4307616878/42" },
+          { num: 2, titleSi: "02 වන කොටස", titleEn: "Episode 02", subSi: "පළමු කතා සමය • VIP", subEn: "Full Uncut • VIP", thumbUrl: "mayawiya_s1_ep2.webp", link: "https://t.me/c/4307616878/43" },
+          { num: 3, titleSi: "03 වන කොටස", titleEn: "Episode 03", subSi: "පළමු කතා සමය • VIP", subEn: "Full Uncut • VIP", thumbUrl: "mayawiya_s1_ep3.webp", link: "https://t.me/c/4307616878/44" },
+          { num: 4, titleSi: "04 වන කොටස", titleEn: "Episode 04", subSi: "පළමු කතා සමය • VIP", subEn: "Full Uncut • VIP", thumbUrl: "mayawiya_s1_ep4.webp", link: "https://t.me/c/4307616878/45" },
+          { num: 5, titleSi: "කතා මාලාවේ අවසාන කොටස", titleEn: "Season Finale", subSi: "පළමු කතා සමය • VIP", subEn: "Full Uncut • VIP", thumbUrl: "mayawiya_s1_ep5.webp", link: "https://t.me/c/4307616878/46" }
         ]
       },
       {
         seasonNameSi: "Season 2 (දෙවන කතා සමය)",
         seasonNameEn: "Season 2",
         episodes: [
-          { num: 1, titleSi: "01 වන කොටස", titleEn: "Episode 01", subSi: "දෙවන කතා සමය • VIP", subEn: "Season 2 • VIP", thumbUrl: "mayawiya_s2_ep1.webp", link: "https://t.me/c/4339816032/9" },
-          { num: 2, titleSi: "02 වන කොටස", titleEn: "Episode 02", subSi: "දෙවන කතා සමය • VIP", subEn: "Season 2 • VIP", thumbUrl: "mayawiya_s2_ep2.webp", link: "https://t.me/c/4339816032/48" }
+          { num: 1, titleSi: "01 වන කොටස", titleEn: "Episode 01", subSi: "දෙවන කතා සමය • VIP", subEn: "Season 2 • VIP", thumbUrl: "mayawiya_s2_ep1.webp", link: "https://t.me/c/4307616878/13" },
+          { num: 2, titleSi: "02 වන කොටස", titleEn: "Episode 02", subSi: "දෙවන කතා සමය • VIP", subEn: "Season 2 • VIP", thumbUrl: "mayawiya_s2_ep2.webp", link: "https://t.me/c/4307616878/47" }
         ]
       }
     ]
@@ -160,9 +160,9 @@ const DRAMAS = [
         seasonNameSi: "Season 1 (පළමු කතා සමය)",
         seasonNameEn: "Season 1",
         episodes: [
-          { num: 1, titleSi: "01 වන කොටස", titleEn: "Episode 01", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "ghattanaya_ep1.webp", link: "https://t.me/c/4339816032/10" },
-          { num: 2, titleSi: "02 වන කොටස", titleEn: "Episode 02", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "ghattanaya_ep2.webp", link: "https://t.me/c/4339816032/11" },
-          { num: 3, titleSi: "03 වන කොටස", titleEn: "Episode 03", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "ghattanaya_ep3.webp", link: "https://t.me/c/4339816032/12" }
+          { num: 1, titleSi: "01 වන කොටස", titleEn: "Episode 01", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "ghattanaya_ep1.webp", link: "https://t.me/c/4307616878/14" },
+          { num: 2, titleSi: "02 වන කොටස", titleEn: "Episode 02", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "ghattanaya_ep2.webp", link: "https://t.me/c/4307616878/15" },
+          { num: 3, titleSi: "03 වන කොටස", titleEn: "Episode 03", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "ghattanaya_ep3.webp", link: "https://t.me/c/4307616878/16" }
         ]
       }
     ]
@@ -186,10 +186,10 @@ const DRAMAS = [
         seasonNameSi: "Season 1 (පළමු කතා සමය)",
         seasonNameEn: "Season 1",
         episodes: [
-          { num: 1, titleSi: "01 වන කොටස", titleEn: "Episode 01", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "o_ep1.webp", link: "https://t.me/c/4339816032/6" },
-          { num: 2, titleSi: "02 වන කොටස", titleEn: "Episode 02", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "o_ep2.webp", link: "https://t.me/c/4339816032/7" },
-          { num: 3, titleSi: "03 වන කොටස", titleEn: "Episode 03", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "o_ep3.webp", link: "https://t.me/c/4339816032/8" },
-          { num: 4, titleSi: "04 වන කොටස", titleEn: "Episode 04", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "o_ep4.webp", link: "https://t.me/c/4339816032/53" }
+          { num: 1, titleSi: "01 වන කොටස", titleEn: "Episode 01", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "o_ep1.webp", link: "https://t.me/c/4307616878/10" },
+          { num: 2, titleSi: "02 වන කොටස", titleEn: "Episode 02", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "o_ep2.webp", link: "https://t.me/c/4307616878/11" },
+          { num: 3, titleSi: "03 වන කොටස", titleEn: "Episode 03", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "o_ep3.webp", link: "https://t.me/c/4307616878/12" },
+          { num: 4, titleSi: "04 වන කොටස", titleEn: "Episode 04", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "o_ep4.webp", link: "https://t.me/c/4307616878/49" }
         ]
       }
     ]
@@ -213,17 +213,17 @@ const DRAMAS = [
         seasonNameSi: "Season 1 (පළමු කතා සමය)",
         seasonNameEn: "Season 1",
         episodes: [
-          { num: 1, titleSi: "01 වන කොටස", titleEn: "Episode 01", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep1.webp", link: "https://t.me/c/4339816032/22" },
-          { num: 2, titleSi: "02 වන කොටස", titleEn: "Episode 02", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep2.webp", link: "https://t.me/c/4339816032/23" },
-          { num: 3, titleSi: "03 වන කොටස", titleEn: "Episode 03", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep3.webp", link: "https://t.me/c/4339816032/24" },
-          { num: 4, titleSi: "04 වන කොටස", titleEn: "Episode 04", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep4.webp", link: "https://t.me/c/4339816032/25" },
-          { num: 5, titleSi: "05 වන කොටස", titleEn: "Episode 05", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep5.webp", link: "https://t.me/c/4339816032/26" },
-          { num: 6, titleSi: "06 වන කොටස", titleEn: "Episode 06", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep6.webp", link: "https://t.me/c/4339816032/27" },
-          { num: 7, titleSi: "07 වන කොටස", titleEn: "Episode 07", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep7.webp", link: "https://t.me/c/4339816032/28" },
-          { num: 8, titleSi: "08 වන කොටස", titleEn: "Episode 08", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep8.webp", link: "https://t.me/c/4339816032/30" },
-          { num: 9, titleSi: "09 වන කොටස", titleEn: "Episode 09", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep9.webp", link: "https://t.me/c/4339816032/34" },
-          { num: 10, titleSi: "10 වන කොටස", titleEn: "Episode 10", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep10.webp", link: "https://t.me/c/4339816032/37" },
-          { num: 11, titleSi: "අවසාන කොටස", titleEn: "Final Episode", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep11.webp", link: "https://t.me/c/4339816032/41" }
+          { num: 1, titleSi: "01 වන කොටස", titleEn: "Episode 01", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep1.webp", link: "https://t.me/c/4307616878/22" },
+          { num: 2, titleSi: "02 වන කොටස", titleEn: "Episode 02", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep2.webp", link: "https://t.me/c/4307616878/23" },
+          { num: 3, titleSi: "03 වන කොටස", titleEn: "Episode 03", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep3.webp", link: "https://t.me/c/4307616878/24" },
+          { num: 4, titleSi: "04 වන කොටස", titleEn: "Episode 04", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep4.webp", link: "https://t.me/c/4307616878/25" },
+          { num: 5, titleSi: "05 වන කොටස", titleEn: "Episode 05", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep5.webp", link: "https://t.me/c/4307616878/26" },
+          { num: 6, titleSi: "06 වන කොටස", titleEn: "Episode 06", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep6.webp", link: "https://t.me/c/4307616878/27" },
+          { num: 7, titleSi: "07 වන කොටස", titleEn: "Episode 07", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep7.webp", link: "https://t.me/c/4307616878/28" },
+          { num: 8, titleSi: "08 වන කොටස", titleEn: "Episode 08", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep8.webp", link: "https://t.me/c/4307616878/30" },
+          { num: 9, titleSi: "09 වන කොටස", titleEn: "Episode 09", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep9.webp", link: "https://t.me/c/4307616878/34" },
+          { num: 10, titleSi: "10 වන කොටස", titleEn: "Episode 10", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep10.webp", link: "https://t.me/c/4307616878/37" },
+          { num: 11, titleSi: "අවසාන කොටස", titleEn: "Final Episode", subSi: "සම්පූර්ණ කොටස • VIP", subEn: "Full Uncut • VIP", thumbUrl: "kpt_ep11.webp", link: "https://t.me/c/4307616878/41" }
         ]
       }
     ]
@@ -288,7 +288,7 @@ const SHORT_DRAMAS = [
     descEn: "A touching short story of two hearts that met at the Ves festival. Stream the complete uncut film.",
     thumbUrl: "asammathe.webp",
     gradient: "linear-gradient(135deg, #5a1238 0%, #1e0b2e 55%, #07050c 100%)",
-    link: "https://t.me/c/4339816032/32"
+    link: "https://t.me/c/4307616878/32"
   }
 ];
 
