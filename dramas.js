@@ -3747,14 +3747,14 @@ window.HHUserStore = (function () {
   }
 
   async function startAudioStream(album, track, startAtSec = 0, allowPreview = false) {
-    if (!track.audioUrl) {
-      openExternal(YOUTUBE_CHANNEL_URL);
-      return;
-    }
-
     const hasVip = await verifyVipAccess();
     if (track.vipOnly && !hasVip && !allowPreview) {
       openVipAudioGateModal(album, track, startAtSec);
+      return;
+    }
+
+    if (!track.audioUrl) {
+      openExternal(YOUTUBE_CHANNEL_URL);
       return;
     }
 
@@ -4406,8 +4406,11 @@ window.HHUserStore = (function () {
     const tracksHtml = (album.tracks || [])
       .map((tr, tIdx) => {
         const isCurrent = idxMatchesCurrent(activeAlbumIdx, tIdx);
+        const isUnlocked = hasValidLocalVipPass() || window.HHUserStore.isSessionVipVerified();
         const accessBadge = tr.vipOnly
-          ? `<span class="hh-track-vip-tag">👑 VIP</span>`
+          ? (isUnlocked
+              ? `<span class="hh-track-open-tag">👑 VIP UNLOCKED</span>`
+              : `<span class="hh-track-vip-tag">🔒 👑 VIP</span>`)
           : `<span class="hh-track-open-tag">✨ OPEN</span>`;
         return `
           <div class="hh-track-row ${isCurrent ? "is-active" : ""}" data-tidx="${tIdx}">
