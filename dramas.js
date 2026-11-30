@@ -4770,6 +4770,30 @@ window.HHUserStore = (function () {
     }
   }
 
+  // HH_FORCE_SONG_GATE_V1: Intercept locked VIP track clicks early
+  document.addEventListener(
+    "click",
+    async (e) => {
+      const row = e.target && typeof e.target.closest === "function" ? e.target.closest(".hh-track-row") : null;
+      if (!row) return;
+
+      const tIdx = parseInt(row.dataset.tidx, 10);
+      const album = DRAMA_AUDIO_ALBUMS[activeAlbumIdx] || DRAMA_AUDIO_ALBUMS[0];
+      const track = album && Array.isArray(album.tracks) ? album.tracks[tIdx] : null;
+      if (!track || !track.vipOnly) return;
+
+      const unlocked = await verifyVipAccess();
+      if (!unlocked) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+        activeTrackIdx = Number.isNaN(tIdx) ? 0 : tIdx;
+        openVipAudioGateModal(album, track, 0);
+      }
+    },
+    true
+  );
+
   window.addEventListener("hh:audio-saved-updated", () => renderAudioLibrary());
 
   function mountUniverse() {
