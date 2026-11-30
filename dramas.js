@@ -2312,6 +2312,9 @@ window.HHUserStore = (function () {
     if (ranked.length === 0) return;
 
     let sec = document.getElementById("hh-top5-section");
+    if (sec && sec.isConnected && sec.dataset.top5BuiltLang === String(lang) && sec.querySelector(".hh-top5-card")) {
+      return;
+    }
     if (!sec) {
       sec = document.createElement("section");
       sec.id = "hh-top5-section";
@@ -2349,6 +2352,237 @@ window.HHUserStore = (function () {
         if (window.openFantasyDramaModal) window.openFantasyDramaModal(dIdx, 0);
       });
     });
+
+    // HH_TOP5_DIRECT_SCROLL_V3: Direct width cap + visible scrollbar + arrows + drag
+    sec.dataset.top5BuiltLang = String(lang);
+    (function setupTop5ScrollDirect(sectionEl) {
+      if (!document.getElementById("hh-top5-direct-v3-style")) {
+        const st = document.createElement("style");
+        st.id = "hh-top5-direct-v3-style";
+        st.textContent = `
+          #hh-top5-section {
+            width: 100% !important;
+            max-width: min(100%, calc(100vw - 20px)) !important;
+            min-width: 0 !important;
+            box-sizing: border-box !important;
+            overflow: visible !important;
+          }
+          #hh-top5-section .hh-top5-nav-wrap-v3 {
+            position: relative !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            box-sizing: border-box !important;
+            overflow: hidden !important;
+          }
+          #hh-top5-section .hh-top5-track-v3 {
+            display: flex !important;
+            flex-direction: row !important;
+            flex-wrap: nowrap !important;
+            gap: 14px !important;
+            overflow-x: auto !important;
+            overflow-y: hidden !important;
+            -webkit-overflow-scrolling: touch !important;
+            touch-action: pan-x pan-y !important;
+            overscroll-behavior-x: contain !important;
+            scroll-behavior: smooth;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            box-sizing: border-box !important;
+            padding: 6px 42px 14px 4px !important;
+            cursor: grab;
+            scrollbar-width: thin !important;
+            scrollbar-color: #ee5db7 rgba(255, 255, 255, 0.14) !important;
+          }
+          #hh-top5-section .hh-top5-track-v3.is-dragging {
+            cursor: grabbing;
+            scroll-behavior: auto !important;
+            user-select: none !important;
+            -webkit-user-select: none !important;
+          }
+          #hh-top5-section .hh-top5-track-v3 > .hh-top5-card {
+            flex: 0 0 156px !important;
+            flex-shrink: 0 !important;
+          }
+          #hh-top5-section .hh-top5-track-v3::-webkit-scrollbar {
+            display: block !important;
+            height: 6px !important;
+            -webkit-appearance: none !important;
+          }
+          #hh-top5-section .hh-top5-track-v3::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.12) !important;
+            border-radius: 999px !important;
+          }
+          #hh-top5-section .hh-top5-track-v3::-webkit-scrollbar-thumb {
+            background: linear-gradient(90deg, #ee5db7, #2ee6d6) !important;
+            border-radius: 999px !important;
+          }
+          #hh-top5-section .hh-top5-arrow-v3 {
+            position: absolute;
+            top: 44%;
+            transform: translateY(-50%);
+            z-index: 40;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.36);
+            background: rgba(11, 7, 26, 0.9);
+            color: #ffffff;
+            font-size: 16px;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.85);
+            transition: opacity 0.2s ease, background 0.2s ease;
+          }
+          #hh-top5-section .hh-top5-arrow-v3:hover {
+            background: linear-gradient(135deg, #ee5db7, #ff6d00);
+            border-color: transparent;
+          }
+          #hh-top5-section .hh-top5-arrow-v3.is-left { left: 4px; }
+          #hh-top5-section .hh-top5-arrow-v3.is-right { right: 4px; }
+          #hh-top5-section .hh-top5-arrow-v3.is-hidden {
+            opacity: 0;
+            pointer-events: none;
+          }
+        `;
+        document.head.appendChild(st);
+      }
+
+      const firstCard = sectionEl.querySelector(".hh-top5-card");
+      if (!firstCard || !firstCard.parentElement) return;
+      const track = firstCard.parentElement;
+
+      // Unlock any flex/grid parent that might stretch past viewport width
+      let p = sectionEl.parentElement;
+      for (let i = 0; i < 4 && p && p !== document.body; i++) {
+        p.style.minWidth = "0";
+        p = p.parentElement;
+      }
+
+      const wrap = document.createElement("div");
+      wrap.className = "hh-top5-nav-wrap-v3";
+      track.parentNode.insertBefore(wrap, track);
+      wrap.appendChild(track);
+      track.classList.add("hh-top5-track-v3");
+
+      const leftBtn = document.createElement("button");
+      leftBtn.type = "button";
+      leftBtn.className = "hh-top5-arrow-v3 is-left is-hidden";
+      leftBtn.setAttribute("aria-label", "Scroll Top 5 Left");
+      leftBtn.textContent = "❮";
+
+      const rightBtn = document.createElement("button");
+      rightBtn.type = "button";
+      rightBtn.className = "hh-top5-arrow-v3 is-right is-hidden";
+      rightBtn.setAttribute("aria-label", "Scroll Top 5 Right");
+      rightBtn.textContent = "❯";
+
+      wrap.appendChild(leftBtn);
+      wrap.appendChild(rightBtn);
+
+      function updateArrows() {
+        const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+        leftBtn.classList.toggle("is-hidden", track.scrollLeft <= 4);
+        rightBtn.classList.toggle("is-hidden", maxScroll <= 4 || track.scrollLeft >= maxScroll - 4);
+      }
+
+      function slideBy(dir) {
+        const step = Math.max(170, Math.round(track.clientWidth * 0.72));
+        track.scrollBy({ left: dir * step, behavior: "smooth" });
+      }
+
+      leftBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        slideBy(-1);
+      });
+      rightBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        slideBy(1);
+      });
+
+      track.addEventListener("scroll", updateArrows, { passive: true });
+      window.addEventListener("resize", updateArrows);
+      if (typeof ResizeObserver !== "undefined") {
+        new ResizeObserver(updateArrows).observe(track);
+      }
+
+      track.addEventListener(
+        "wheel",
+        (e) => {
+          if (track.scrollWidth <= track.clientWidth + 4) return;
+          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+            track.scrollLeft += e.deltaY;
+            e.preventDefault();
+          }
+        },
+        { passive: false }
+      );
+
+      let isDown = false;
+      let startX = 0;
+      let startScroll = 0;
+      let dragged = false;
+
+      track.addEventListener("mousedown", (e) => {
+        if (e.button !== 0) return;
+        isDown = true;
+        dragged = false;
+        startX = e.pageX;
+        startScroll = track.scrollLeft;
+        track.classList.add("is-dragging");
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!isDown) return;
+        const dx = e.pageX - startX;
+        if (Math.abs(dx) > 7) dragged = true;
+        if (dragged) track.scrollLeft = startScroll - dx;
+      });
+      window.addEventListener("mouseup", () => {
+        if (!isDown) return;
+        isDown = false;
+        track.classList.remove("is-dragging");
+        if (dragged) setTimeout(() => { dragged = false; }, 60);
+      });
+      track.addEventListener(
+        "click",
+        (e) => {
+          if (dragged) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        },
+        true
+      );
+
+      let tStartX = 0;
+      let tStartY = 0;
+      track.addEventListener(
+        "touchstart",
+        (e) => {
+          if (!e.touches || !e.touches[0]) return;
+          tStartX = e.touches[0].clientX;
+          tStartY = e.touches[0].clientY;
+        },
+        { passive: true }
+      );
+      track.addEventListener(
+        "touchmove",
+        (e) => {
+          if (!e.touches || !e.touches[0]) return;
+          const dx = Math.abs(e.touches[0].clientX - tStartX);
+          const dy = Math.abs(e.touches[0].clientY - tStartY);
+          if (dx > dy) e.stopPropagation();
+        },
+        { passive: true }
+      );
+
+      requestAnimationFrame(updateArrows);
+      setTimeout(updateArrows, 250);
+    })(sec);
   }
 
   function buildFilterBar(gridEl, lang) {
@@ -6647,278 +6881,3 @@ window.HHUserStore = (function () {
   }
 })();
 
-
-// ============================================================================
-// HH_TOP5_SCROLL_FIX_V1: Smooth Mobile Swipe + Desktop Drag + Arrow Controls
-// ============================================================================
-(function initTop5ScrollFix() {
-  if (typeof window === "undefined") return;
-
-  function injectTop5Styles() {
-    if (document.getElementById("hh-top5-scroll-fix-styles")) return;
-    const style = document.createElement("style");
-    style.id = "hh-top5-scroll-fix-styles";
-    style.textContent = `
-      .hh-top5-nav-wrap {
-        position: relative !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        min-width: 0 !important;
-        overflow: visible !important;
-      }
-      .hh-top5-scroll-track {
-        display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: nowrap !important;
-        overflow-x: auto !important;
-        overflow-y: hidden !important;
-        -webkit-overflow-scrolling: touch !important;
-        touch-action: pan-x pan-y !important;
-        overscroll-behavior-x: contain !important;
-        scroll-behavior: smooth;
-        width: 100% !important;
-        max-width: 100% !important;
-        min-width: 0 !important;
-        box-sizing: border-box !important;
-        padding-right: 40px !important;
-        padding-bottom: 10px !important;
-        cursor: grab;
-        scrollbar-width: thin;
-        scrollbar-color: rgba(238, 93, 183, 0.7) rgba(255, 255, 255, 0.08);
-      }
-      .hh-top5-scroll-track.is-dragging {
-        cursor: grabbing;
-        scroll-behavior: auto !important;
-        user-select: none;
-        -webkit-user-select: none;
-      }
-      .hh-top5-scroll-track > * {
-        flex: 0 0 auto !important;
-        flex-shrink: 0 !important;
-      }
-      .hh-top5-scroll-track::-webkit-scrollbar {
-        height: 5px;
-      }
-      .hh-top5-scroll-track::-webkit-scrollbar-track {
-        background: rgba(255, 255, 255, 0.07);
-        border-radius: 999px;
-      }
-      .hh-top5-scroll-track::-webkit-scrollbar-thumb {
-        background: linear-gradient(90deg, #ee5db7, #2ee6d6);
-        border-radius: 999px;
-      }
-      .hh-top5-arrow {
-        position: absolute;
-        top: 44%;
-        transform: translateY(-50%);
-        z-index: 25;
-        width: 34px;
-        height: 34px;
-        border-radius: 50%;
-        border: 1px solid rgba(255, 255, 255, 0.28);
-        background: rgba(11, 7, 26, 0.86);
-        color: #ffffff;
-        font-size: 16px;
-        font-weight: 900;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.75);
-        backdrop-filter: blur(6px);
-        -webkit-backdrop-filter: blur(6px);
-        transition: opacity 0.2s ease, transform 0.2s ease, background 0.2s ease;
-      }
-      .hh-top5-arrow:hover {
-        background: linear-gradient(135deg, #ee5db7, #ff6d00);
-        border-color: transparent;
-      }
-      .hh-top5-arrow.is-left {
-        left: 4px;
-      }
-      .hh-top5-arrow.is-right {
-        right: 4px;
-      }
-      .hh-top5-arrow.is-hidden {
-        opacity: 0;
-        pointer-events: none;
-      }
-    `;
-    document.head.appendChild(style);
-  }
-
-  function findTop5Track() {
-    const nodes = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, span"));
-    for (const el of nodes) {
-      if (el.children.length > 3) continue;
-      const txt = (el.textContent || "").trim();
-      if (!txt.includes("Top 5") && !txt.includes("වැඩිපුරම නරඹන")) continue;
-
-      let sec = el.parentElement;
-      for (let depth = 0; depth < 4 && sec && sec !== document.body; depth++) {
-        const candidates = Array.from(sec.querySelectorAll("div, ul, section")).filter((c) => {
-          if (c === el || c.contains(el)) return false;
-          if (c.classList.contains("hh-top5-nav-wrap")) return false;
-          const kids = Array.from(c.children).filter((k) => !k.classList.contains("hh-top5-arrow"));
-          const imgKids = kids.filter((k) => k.tagName === "IMG" || k.querySelector("img"));
-          return imgKids.length >= 2;
-        });
-
-        if (candidates.length > 0) {
-          candidates.sort((a, b) => b.children.length - a.children.length);
-          return candidates[0];
-        }
-        sec = sec.parentElement;
-      }
-    }
-    return null;
-  }
-
-  function enhanceTop5Track() {
-    injectTop5Styles();
-    const track = findTop5Track();
-    if (!track || track.dataset.top5ScrollFixed === "1") return;
-    track.dataset.top5ScrollFixed = "1";
-
-    // Ensure parent wrappers do not clip horizontal width
-    let p = track.parentElement;
-    for (let i = 0; i < 3 && p && p !== document.body; i++) {
-      p.style.minWidth = "0";
-      p.style.maxWidth = "100%";
-      p = p.parentElement;
-    }
-
-    // Wrap track with arrow controls
-    const wrap = document.createElement("div");
-    wrap.className = "hh-top5-nav-wrap";
-    track.parentNode.insertBefore(wrap, track);
-    wrap.appendChild(track);
-    track.classList.add("hh-top5-scroll-track");
-
-    const leftBtn = document.createElement("button");
-    leftBtn.type = "button";
-    leftBtn.className = "hh-top5-arrow is-left is-hidden";
-    leftBtn.setAttribute("aria-label", "Scroll Top 5 Left");
-    leftBtn.textContent = "❮";
-
-    const rightBtn = document.createElement("button");
-    rightBtn.type = "button";
-    rightBtn.className = "hh-top5-arrow is-right";
-    rightBtn.setAttribute("aria-label", "Scroll Top 5 Right");
-    rightBtn.textContent = "❯";
-
-    wrap.appendChild(leftBtn);
-    wrap.appendChild(rightBtn);
-
-    function updateArrows() {
-      const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
-      leftBtn.classList.toggle("is-hidden", track.scrollLeft <= 6);
-      rightBtn.classList.toggle("is-hidden", maxScroll <= 6 || track.scrollLeft >= maxScroll - 6);
-    }
-
-    function slideBy(direction) {
-      const step = Math.max(190, Math.round(track.clientWidth * 0.72));
-      track.scrollBy({ left: direction * step, behavior: "smooth" });
-    }
-
-    leftBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      slideBy(-1);
-    });
-
-    rightBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      slideBy(1);
-    });
-
-    track.addEventListener("scroll", updateArrows, { passive: true });
-    window.addEventListener("resize", updateArrows);
-
-    // Desktop click-and-drag support (keeps normal taps/clicks working)
-    let isDown = false;
-    let startX = 0;
-    let startScroll = 0;
-    let dragged = false;
-
-    track.addEventListener("mousedown", (e) => {
-      if (e.button !== 0) return;
-      isDown = true;
-      dragged = false;
-      startX = e.pageX;
-      startScroll = track.scrollLeft;
-      track.classList.add("is-dragging");
-    });
-
-    window.addEventListener("mousemove", (e) => {
-      if (!isDown) return;
-      const dx = e.pageX - startX;
-      if (Math.abs(dx) > 7) dragged = true;
-      if (dragged) {
-        track.scrollLeft = startScroll - dx;
-      }
-    });
-
-    window.addEventListener("mouseup", () => {
-      if (!isDown) return;
-      isDown = false;
-      track.classList.remove("is-dragging");
-      if (dragged) {
-        setTimeout(() => {
-          dragged = false;
-        }, 60);
-      }
-    });
-
-    track.addEventListener(
-      "click",
-      (e) => {
-        if (dragged) {
-          e.preventDefault();
-          e.stopPropagation();
-        }
-      },
-      true
-    );
-
-    // Keep Telegram WebView from stealing horizontal touch swipes
-    let tStartX = 0;
-    let tStartY = 0;
-    track.addEventListener(
-      "touchstart",
-      (e) => {
-        if (!e.touches || !e.touches[0]) return;
-        tStartX = e.touches[0].clientX;
-        tStartY = e.touches[0].clientY;
-      },
-      { passive: true }
-    );
-    track.addEventListener(
-      "touchmove",
-      (e) => {
-        if (!e.touches || !e.touches[0]) return;
-        const dx = Math.abs(e.touches[0].clientX - tStartX);
-        const dy = Math.abs(e.touches[0].clientY - tStartY);
-        if (dx > dy) e.stopPropagation();
-      },
-      { passive: true }
-    );
-
-    setTimeout(updateArrows, 120);
-    setTimeout(updateArrows, 500);
-  }
-
-  function bootTop5Fix() {
-    enhanceTop5Track();
-    const obs = new MutationObserver(() => {
-      clearTimeout(window._hhTop5Timer);
-      window._hhTop5Timer = setTimeout(enhanceTop5Track, 120);
-    });
-    obs.observe(document.body, { childList: true, subtree: true });
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", bootTop5Fix);
-  } else {
-    bootTop5Fix();
-  }
-})();
