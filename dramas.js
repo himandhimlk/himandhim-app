@@ -4008,9 +4008,91 @@ window.HHUserStore = (function () {
     }
   }
 
+  // HH_VIP_CLOUD_PERSIST_V1: Persist VIP pass across Mini App restarts via Telegram CloudStorage
+  function hhGetCloudStorage() {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (!tg || !tg.CloudStorage) return null;
+    if (typeof tg.isVersionAtLeast === "function" && !tg.isVersionAtLeast("6.9")) return null;
+    return tg.CloudStorage;
+  }
+
+  function hhCloudGetItem(key) {
+    return new Promise((resolve) => {
+      const cs = hhGetCloudStorage();
+      if (!cs || typeof cs.getItem !== "function") {
+        resolve("");
+        return;
+      }
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          resolve("");
+        }
+      }, 2200);
+      try {
+        cs.getItem(key, (err, val) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(!err && typeof val === "string" ? val : "");
+        });
+      } catch (e) {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve("");
+        }
+      }
+    });
+  }
+
+  function hhSyncLocalPassToCloud() {
+    try {
+      const raw = localStorage.getItem(VIP_AUDIO_PASS_KEY);
+      const cs = hhGetCloudStorage();
+      if (raw && cs && typeof cs.setItem === "function") {
+        cs.setItem(VIP_AUDIO_PASS_KEY, raw, () => {});
+      }
+    } catch (e) {}
+  }
+
+  function hhClearExpiredCloudPass() {
+    try {
+      localStorage.removeItem(VIP_AUDIO_PASS_KEY);
+      const cs = hhGetCloudStorage();
+      if (cs && typeof cs.removeItem === "function") {
+        cs.removeItem(VIP_AUDIO_PASS_KEY, () => {});
+      }
+    } catch (e) {}
+  }
+
+  async function hhRestorePassFromCloud() {
+    const raw = await hhCloudGetItem(VIP_AUDIO_PASS_KEY);
+    if (!raw) return false;
+    try {
+      const parsed = JSON.parse(raw);
+      const expMs = Number(parsed && parsed.exp) * 1000;
+      if (expMs && expMs <= Date.now()) {
+        hhClearExpiredCloudPass();
+        return false;
+      }
+      localStorage.setItem(VIP_AUDIO_PASS_KEY, raw);
+      if (hasValidLocalVipPass()) {
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
   async function verifyVipAccess() {
     await processStartAppVipPass();
     if (hasValidLocalVipPass()) {
+      hhSyncLocalPassToCloud();
+      window.HHUserStore.setSessionVipVerified(true);
+      return true;
+    }
+    if (await hhRestorePassFromCloud()) {
       window.HHUserStore.setSessionVipVerified(true);
       return true;
     }
@@ -5030,9 +5112,15 @@ window.HHUserStore = (function () {
 
   window.addEventListener("hh:audio-saved-updated", () => renderAudioLibrary());
 
+  window.hhVerifyVipAccess = verifyVipAccess;
+
   function mountUniverse() {
     verifyVipAccess().then((unlocked) => {
-      if (unlocked) renderAudioLibrary();
+      if (unlocked) {
+        renderAudioLibrary();
+        renderMiniPlayer();
+        window.dispatchEvent(new CustomEvent("hh-vip-state-updated"));
+      }
     });
     buildUniverseShelvesAndNav();
     renderMiniPlayer();
@@ -6857,6 +6945,13 @@ window.HHUserStore = (function () {
 
     renderReaderBody();
     document.body.appendChild(modal);
+    if (!isVipPassUnlocked() && typeof window.hhVerifyVipAccess === "function") {
+      window.hhVerifyVipAccess().then((ok) => {
+        if (ok && document.getElementById("hh-novel-reader-modal") === modal) {
+          renderReaderBody();
+        }
+      });
+    }
   }
 
   window.openBLNovelReader = openNovelReader;
