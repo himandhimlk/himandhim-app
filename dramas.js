@@ -3848,6 +3848,13 @@ window.HHUserStore = (function () {
 // + OST / POETRY & NOVELS SHELVES + NETFLIX BOTTOM NAV
 // ============================================================================
 (function initAllInOneUniverseHub() {
+  // HH_CUSTOM_AUDIO_ALBUMS_LOADER_V1: Prefer songs_data.js when published
+  if (Array.isArray(window.HH_CUSTOM_AUDIO_ALBUMS) && window.HH_CUSTOM_AUDIO_ALBUMS.length > 0) {
+    try {
+      DRAMA_AUDIO_ALBUMS.length = 0;
+      window.HH_CUSTOM_AUDIO_ALBUMS.forEach((alb) => DRAMA_AUDIO_ALBUMS.push(alb));
+    } catch (e) {}
+  }
   if (typeof window === "undefined") return;
 
   let audioEl = null;
@@ -6985,3 +6992,98 @@ window.HHUserStore = (function () {
   }
 })();
 
+// ============================================================================
+// HH_MID_SONG_TAG_V1: Plays "Him & Him Songs" audio tag once mid-track
+// Place your tag file at audio/him_and_him_songs_tag.mp3 (or .ogg / .m4a).
+// ============================================================================
+(function initMidSongAudioTag() {
+  if (typeof window === "undefined") return;
+
+  const TAG_AUDIO_URL = "audio/him_and_him_songs_tag.mp3";
+  const TAG_VOLUME = 0.35;
+  let tagAudio = null;
+  let lastTaggedSrc = "";
+  let tagPlayedForCurrentTrack = false;
+
+  function ensureTagAudio() {
+    if (!tagAudio) {
+      tagAudio = new Audio();
+      tagAudio.preload = "auto";
+      tagAudio.volume = TAG_VOLUME;
+    }
+    return tagAudio;
+  }
+
+  function playFallbackTagChime() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      const now = ctx.currentTime;
+      [659.25, 880, 1046.5].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, now + i * 0.08);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.08);
+        gain.gain.linearRampToValueAtTime(0.035, now + i * 0.08 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 0.32);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.08);
+        osc.stop(now + i * 0.08 + 0.34);
+      });
+    } catch (e) {}
+  }
+
+  async function triggerMidSongTag() {
+    if (tagPlayedForCurrentTrack) return;
+    tagPlayedForCurrentTrack = true;
+
+    const tag = ensureTagAudio();
+    tag.src = TAG_AUDIO_URL;
+    tag.currentTime = 0;
+    try {
+      await tag.play();
+    } catch (e) {
+      playFallbackTagChime();
+    }
+  }
+
+  function hookMainAudio() {
+    const mainAudio = document.getElementById("hh-spotify-audio-engine");
+    if (!mainAudio || mainAudio.dataset.hhMidTagHooked === "1") return;
+    mainAudio.dataset.hhMidTagHooked = "1";
+
+    mainAudio.addEventListener("loadedmetadata", () => {
+      if (mainAudio.currentSrc !== lastTaggedSrc) {
+        lastTaggedSrc = mainAudio.currentSrc;
+        tagPlayedForCurrentTrack = false;
+      }
+    });
+
+    mainAudio.addEventListener("timeupdate", () => {
+      if (mainAudio.paused || tagPlayedForCurrentTrack) return;
+      const cur = mainAudio.currentTime || 0;
+      const dur = mainAudio.duration || 0;
+      const triggerAt = dur > 30 ? dur * 0.45 : 20;
+      if (cur >= triggerAt) {
+        triggerMidSongTag();
+      }
+    });
+  }
+
+  function bootTagWatcher() {
+    hookMainAudio();
+    const obs = new MutationObserver(() => hookMainAudio());
+    obs.observe(document.body, { childList: true, subtree: true });
+    setTimeout(hookMainAudio, 400);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootTagWatcher);
+  } else {
+    bootTagWatcher();
+  }
+})();
