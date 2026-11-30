@@ -4993,3 +4993,318 @@ window.HHUserStore = (function () {
     startWatcher();
   }
 })();
+
+
+// ============================================================================
+// HH_DRAMA_WORLD_STAGE_V1: Live Left & Right Character Cutouts on Drama Pages
+// ============================================================================
+(function initLiveDramaWorldStage() {
+  if (typeof window === "undefined" || !Array.isArray(DRAMAS)) return;
+
+  function injectWorldStyles() {
+    if (document.getElementById("hh-drama-world-styles")) return;
+    const style = document.createElement("style");
+    style.id = "hh-drama-world-styles";
+    style.textContent = `
+      .hh-world-stage {
+        position: relative;
+        margin: 10px 14px 14px 14px;
+        min-height: 164px;
+        border-radius: 22px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        box-shadow: 0 20px 44px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        padding: 12px 10px 10px 10px;
+        pointer-events: none;
+      }
+      .hh-world-backdrop {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center 20%;
+        opacity: 0.34;
+        filter: saturate(1.25) contrast(1.08);
+        z-index: 0;
+      }
+      .hh-world-scrim {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        background:
+          radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.08), transparent 62%),
+          linear-gradient(180deg, rgba(7, 4, 16, 0.45) 0%, rgba(8, 5, 18, 0.88) 100%);
+      }
+      .hh-world-motes {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        background-image:
+          radial-gradient(2px 2px at 16% 28%, rgba(255, 209, 102, 0.85), transparent),
+          radial-gradient(2.5px 2.5px at 84% 24%, rgba(46, 230, 214, 0.85), transparent),
+          radial-gradient(2px 2px at 50% 65%, rgba(238, 93, 183, 0.8), transparent);
+        animation: hhWorldMotes 4.2s ease-in-out infinite alternate;
+      }
+      @keyframes hhWorldMotes {
+        0% { transform: translateY(3px) scale(0.98); opacity: 0.65; }
+        100% { transform: translateY(-5px) scale(1.04); opacity: 1; }
+      }
+      .hh-world-fighter {
+        position: relative;
+        z-index: 3;
+        width: 44%;
+        max-width: 175px;
+        height: 142px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+      }
+      .hh-world-fighter.is-left {
+        animation: hhLiveLeftSway 3.2s ease-in-out infinite;
+      }
+      .hh-world-fighter.is-right {
+        animation: hhLiveRightSway 3.2s ease-in-out infinite;
+      }
+      .hh-world-cutout-img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        object-position: bottom center;
+        filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 12px rgba(238, 93, 183, 0.35));
+        animation: hhLiveBreath 2.4s ease-in-out infinite;
+      }
+      .hh-world-fighter.is-right .hh-world-cutout-img {
+        filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 12px rgba(46, 230, 214, 0.35));
+        animation-delay: 0.5s;
+      }
+      /* HH_GENERAL_TWO_CHAR_FALLBACK_V1 */
+      .hh-world-fallback-card {
+        position: relative;
+        width: 94%;
+        height: 122px;
+        border-radius: 18px 18px 10px 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 8px 6px 8px 6px;
+        overflow: hidden;
+        background: linear-gradient(175deg, rgba(44, 18, 76, 0.88) 0%, rgba(12, 7, 26, 0.97) 75%);
+        border: 1.5px solid rgba(238, 93, 183, 0.48);
+        box-shadow: 0 14px 26px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+        animation: hhLiveBreath 2.4s ease-in-out infinite;
+      }
+      .hh-world-fighter.is-right .hh-world-fallback-card {
+        background: linear-gradient(175deg, rgba(16, 56, 74, 0.88) 0%, rgba(9, 10, 26, 0.97) 75%);
+        border-color: rgba(46, 230, 214, 0.48);
+        animation-delay: 0.45s;
+      }
+      .hh-gen-char-silhouette {
+        position: relative;
+        width: 66px;
+        height: 76px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+      }
+      .hh-gen-char-head {
+        width: 34px;
+        height: 36px;
+        border-radius: 46% 46% 42% 42%;
+        background: linear-gradient(160deg, #ffd6e7 0%, #c084fc 100%);
+        border: 1.5px solid rgba(255, 255, 255, 0.65);
+        box-shadow: 0 4px 12px rgba(238, 93, 183, 0.45);
+        position: relative;
+        z-index: 2;
+      }
+      .hh-world-fighter.is-right .hh-gen-char-head {
+        background: linear-gradient(160deg, #b8fff9 0%, #38bdf8 100%);
+        box-shadow: 0 4px 12px rgba(46, 230, 214, 0.45);
+      }
+      .hh-gen-char-shoulders {
+        width: 62px;
+        height: 38px;
+        margin-top: -4px;
+        border-radius: 26px 26px 8px 8px;
+        background: linear-gradient(135deg, #ee5db7 0%, #6d28d9 100%);
+        border: 1.5px solid rgba(255, 255, 255, 0.35);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1;
+      }
+      .hh-world-fighter.is-right .hh-gen-char-shoulders {
+        background: linear-gradient(135deg, #2ee6d6 0%, #1d4ed8 100%);
+      }
+      .hh-world-fallback-glyph {
+        font-size: 15px;
+        line-height: 1;
+        filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
+      }
+      .hh-world-fallback-name {
+        margin-top: 4px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: 9.5px;
+        font-weight: 900;
+        color: #ffe29a;
+        background: rgba(6, 4, 14, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+        z-index: 3;
+      }
+      .hh-world-center-tag {
+        position: relative;
+        z-index: 4;
+        align-self: center;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 9.5px;
+        font-weight: 900;
+        letter-spacing: 0.05em;
+        color: #ffe29a;
+        background: rgba(8, 5, 18, 0.86);
+        border: 1px solid rgba(255, 209, 102, 0.5);
+        white-space: nowrap;
+      }
+      @keyframes hhLiveLeftSway {
+        0%, 100% { transform: translateX(0px) rotate(-1.2deg); }
+        50% { transform: translateX(5px) rotate(1.6deg); }
+      }
+      @keyframes hhLiveRightSway {
+        0%, 100% { transform: translateX(0px) rotate(1.2deg); }
+        50% { transform: translateX(-5px) rotate(-1.6deg); }
+      }
+      @keyframes hhLiveBreath {
+        0%, 100% { transform: scale(1) translateY(0px); }
+        50% { transform: scale(1.03) translateY(-3px); }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function detectActiveDrama() {
+    if (document.getElementById("hh-fantasy-modal")) return null;
+
+    const epLinks = Array.from(document.querySelectorAll("a[href*='t.me/c/'], [data-link*='t.me/c/']"));
+    for (const el of epLinks) {
+      const href = el.getAttribute("href") || el.getAttribute("data-link") || "";
+      if (!href) continue;
+      for (const d of DRAMAS) {
+        const hasMatch = (d.seasons || []).some((s) =>
+          (s.episodes || []).some((ep) => ep.link && href.includes(ep.link))
+        );
+        if (hasMatch) return d;
+      }
+    }
+
+    const bodyText = (document.body.innerText || "").toLowerCase();
+    for (const d of DRAMAS) {
+      if ((d.titleEn && bodyText.includes(d.titleEn.toLowerCase())) || (d.titleSi && bodyText.includes(d.titleSi))) {
+        if (bodyText.includes("episodes") || bodyText.includes("කොටස්")) {
+          return d;
+        }
+      }
+    }
+    return null;
+  }
+
+  function findEpisodesAnchor() {
+    const all = Array.from(document.querySelectorAll("h1, h2, h3, h4, div, label, span"));
+    for (const el of all) {
+      const t = (el.textContent || "").trim();
+      if ((t.startsWith("කොටස්") || t.includes("(Episodes)")) && el.offsetHeight > 0 && el.offsetHeight < 120) {
+        return el.closest("section, div") || el;
+      }
+    }
+    return null;
+  }
+
+  function renderDramaWorldStage() {
+    injectWorldStyles();
+    const existing = document.getElementById("hh-live-drama-world-stage");
+    const drama = detectActiveDrama();
+    const anchor = findEpisodesAnchor();
+
+    if (!drama || !anchor || !anchor.parentNode) {
+      if (existing) existing.remove();
+      return;
+    }
+
+    const dramaKey = drama.titleEn || drama.titleSi;
+    if (existing && existing.dataset.dramaKey === dramaKey && existing.nextSibling === anchor) {
+      return;
+    }
+    if (existing) existing.remove();
+
+    const themeObj = window.HHFantasyCharacters ? window.HHFantasyCharacters.getTheme(drama.charTheme) : null;
+    const bgStyle = drama.gradient || (themeObj && themeObj.cdStageBg) || "linear-gradient(155deg, #24103e 0%, #090614 100%)";
+
+    const stage = document.createElement("div");
+    stage.id = "hh-live-drama-world-stage";
+    stage.className = "hh-world-stage";
+    stage.dataset.dramaKey = dramaKey;
+    stage.style.background = bgStyle;
+
+    stage.innerHTML = `
+      ${drama.slideUrl || drama.posterUrl ? `<img class="hh-world-backdrop" src="${drama.slideUrl || drama.posterUrl}" alt="" onerror="this.style.display='none'">` : ""}
+      <div class="hh-world-scrim"></div>
+      <div class="hh-world-motes"></div>
+
+      <div class="hh-world-fighter is-left">
+        ${drama.charLeftPng ? `<img class="hh-world-cutout-img" src="${drama.charLeftPng}" alt="${drama.titleEn} Left Lead" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';">` : ""}
+        <div class="hh-world-fallback-card">
+          <div class="hh-gen-char-silhouette">
+            <div class="hh-gen-char-head"></div>
+            <div class="hh-gen-char-shoulders">
+              <span class="hh-world-fallback-glyph">${(themeObj && themeObj.nexusIcon) || "✨"}</span>
+            </div>
+          </div>
+          <span class="hh-world-fallback-name">Lead I • ${drama.titleSi}</span>
+        </div>
+      </div>
+
+      <div class="hh-world-center-tag">${drama.titleEn}</div>
+
+      <div class="hh-world-fighter is-right">
+        ${drama.charRightPng ? `<img class="hh-world-cutout-img" src="${drama.charRightPng}" alt="${drama.titleEn} Right Lead" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';">` : ""}
+        <div class="hh-world-fallback-card">
+          <div class="hh-gen-char-silhouette">
+            <div class="hh-gen-char-head"></div>
+            <div class="hh-gen-char-shoulders">
+              <span class="hh-world-fallback-glyph">💫</span>
+            </div>
+          </div>
+          <span class="hh-world-fallback-name">Lead II • ${drama.statusNoteSi || drama.year}</span>
+        </div>
+      </div>
+    `;
+
+    anchor.parentNode.insertBefore(stage, anchor);
+  }
+
+  function startWorldObserver() {
+    renderDramaWorldStage();
+    const obs = new MutationObserver(() => {
+      clearTimeout(window._hhWorldTimer);
+      window._hhWorldTimer = setTimeout(renderDramaWorldStage, 90);
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener("click", () => setTimeout(renderDramaWorldStage, 140), true);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", startWorldObserver);
+  } else {
+    startWorldObserver();
+  }
+})();
