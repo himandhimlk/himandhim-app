@@ -1041,15 +1041,107 @@ window.HHUserStore = (function () {
       }
       .hh-age-stage-wrap {
         position: relative;
-        height: 118px;
+        height: 136px;
         margin: -6px -8px 12px -8px;
         border-radius: 18px;
         background:
-          radial-gradient(ellipse at 25% 35%, rgba(255, 92, 138, 0.28), transparent 55%),
-          radial-gradient(ellipse at 75% 35%, rgba(46, 230, 214, 0.25), transparent 55%),
-          rgba(7, 4, 15, 0.85);
-        border: 1px solid rgba(255, 255, 255, 0.14);
+          radial-gradient(ellipse at 22% 35%, rgba(255, 92, 138, 0.34), transparent 56%),
+          radial-gradient(ellipse at 78% 35%, rgba(46, 230, 214, 0.30), transparent 56%),
+          rgba(7, 4, 15, 0.9);
+        border: 1px solid rgba(255, 209, 102, 0.28);
         overflow: hidden;
+      }
+      .hh-age-cutout-layer {
+        position: absolute;
+        inset: 0;
+        z-index: 4;
+        pointer-events: none;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        padding: 0 10px;
+      }
+      .hh-age-cutout {
+        position: relative;
+        width: 118px;
+        height: 122px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.85));
+      }
+      .hh-age-cutout.left-guard {
+        animation: hhCutoutNoticeLeft 2.8s ease-in-out infinite;
+      }
+      .hh-age-cutout.right-guard {
+        animation: hhCutoutNoticeRight 2.8s ease-in-out infinite;
+      }
+      .hh-age-cutout-fig {
+        width: 84px;
+        height: 98px;
+        object-fit: contain;
+        border-radius: 14px;
+      }
+      .hh-age-cutout-fallback {
+        width: 82px;
+        height: 96px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 6px;
+        border-radius: 16px;
+        background: linear-gradient(165deg, rgba(255, 92, 138, 0.24), rgba(18, 9, 34, 0.94));
+        border: 1.5px solid rgba(255, 209, 102, 0.55);
+      }
+      .hh-age-cutout.right-guard .hh-age-cutout-fallback {
+        background: linear-gradient(165deg, rgba(46, 230, 214, 0.22), rgba(18, 9, 34, 0.94));
+        border-color: rgba(46, 230, 214, 0.6);
+      }
+      .hh-age-cutout-avatar {
+        font-size: 34px;
+        line-height: 1.05;
+        animation: hhHeadNod 2.2s ease-in-out infinite;
+      }
+      .hh-age-cutout-prop {
+        margin-top: 2px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: 9.5px;
+        font-weight: 900;
+        color: #ffe29a;
+        background: rgba(9, 5, 20, 0.9);
+        border: 1px solid rgba(255, 209, 102, 0.5);
+        white-space: nowrap;
+      }
+      .hh-age-cutout-tag {
+        position: absolute;
+        top: 4px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: 8.5px;
+        font-weight: 900;
+        letter-spacing: 0.04em;
+        color: #ffffff;
+        background: linear-gradient(135deg, #ee5db7, #ff6d00);
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.65);
+        white-space: nowrap;
+      }
+      .hh-age-cutout.right-guard .hh-age-cutout-tag {
+        background: linear-gradient(135deg, #2ee6d6, #8b5cf6);
+      }
+      @keyframes hhCutoutNoticeLeft {
+        0%, 100% { transform: translate(0px, 0px) rotate(-2deg); }
+        50% { transform: translate(6px, -5px) rotate(2.5deg); }
+      }
+      @keyframes hhCutoutNoticeRight {
+        0%, 100% { transform: translate(0px, 0px) rotate(2deg); }
+        50% { transform: translate(-6px, -5px) rotate(-2.5deg); }
+      }
+      @keyframes hhHeadNod {
+        0%, 100% { transform: translateY(0px) scale(1); }
+        50% { transform: translateY(-2px) scale(1.05); }
       }
       .hh-age-badge-3d {
         display: inline-flex;
@@ -1145,6 +1237,24 @@ window.HHUserStore = (function () {
               rightPng: "age18_char_right.png",
               nexusIcon: "🔞"
             })}
+            <div class="hh-age-cutout-layer" aria-hidden="true">
+              <div class="hh-age-cutout left-guard">
+                <span class="hh-age-cutout-tag">18+ CHECK</span>
+                <img class="hh-age-cutout-fig" src="age18_cutout_left.png" alt="" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';">
+                <div class="hh-age-cutout-fallback">
+                  <span class="hh-age-cutout-avatar">🛡️</span>
+                  <span class="hh-age-cutout-prop">🛑 18+ ONLY</span>
+                </div>
+              </div>
+              <div class="hh-age-cutout right-guard">
+                <span class="hh-age-cutout-tag">MATURE BL</span>
+                <img class="hh-age-cutout-fig" src="age18_cutout_right.png" alt="" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';">
+                <div class="hh-age-cutout-fallback">
+                  <span class="hh-age-cutout-avatar">📜</span>
+                  <span class="hh-age-cutout-prop">✨ NOTICE</span>
+                </div>
+              </div>
+            </div>
           </div>
           <div class="hh-age-badge-3d">🔞 18+ MATURE BL FANTASY WORLD</div>
           <h2 class="hh-age-title">Adult &amp; Mature Content Notice</h2>
