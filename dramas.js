@@ -1,8 +1,11 @@
 // Replace with your VIP Payment Bot username (without @)
 const VIP_BOT_URL = "https://t.me/himandhim_vip_bot";
+const VIP_SONGS_BOT_URL = "https://t.me/himandhim_vip_bot?start=songs";
 const YOUTUBE_CHANNEL_URL = "https://www.youtube.com/@himandhimlk";
 // Optional backend endpoint (e.g. Cloudflare Worker / webhook) that verifies Telegram initData against vip_members.db
 const VIP_VERIFY_ENDPOINT = "";
+const VIP_AUDIO_PASS_SECRET = "HH_VIP_AUDIO_2026_9f8a7b3c"; // Must match vip_bot.py exactly
+const VIP_AUDIO_PASS_KEY = "hh_vip_audio_pass_v1";
 
 // ============================================================================
 // YOUR DRAMA CATALOG — Edit only this file to add episodes, seasons, or posters
@@ -3532,7 +3535,7 @@ window.HHUserStore = (function () {
             wasVipLocked: Boolean(saved && saved.wasVipLocked)
           });
 
-          if (track.vipOnly && !window.HHUserStore.isSessionVipVerified() && track.previewSec > 0) {
+          if (track.vipOnly && !hasValidLocalVipPass() && !window.HHUserStore.isSessionVipVerified() && track.previewSec > 0) {
             if (audioEl.currentTime >= track.previewSec) {
               audioEl.pause();
               isPlaying = false;
@@ -3574,7 +3577,99 @@ window.HHUserStore = (function () {
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
+  function getCurrentTelegramUserId() {
+    const uid = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user
+      ? window.Telegram.WebApp.initDataUnsafe.user.id
+      : null;
+    return uid ? String(uid) : "";
+  }
+
+  async function signVipPassPayload(payload) {
+    if (!window.crypto || !window.crypto.subtle) return "";
+    const enc = new TextEncoder();
+    const key = await window.crypto.subtle.importKey(
+      "raw",
+      enc.encode(VIP_AUDIO_PASS_SECRET),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"]
+    );
+    const sigBuf = await window.crypto.subtle.sign("HMAC", key, enc.encode(payload));
+    return Array.from(new Uint8Array(sigBuf))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("")
+      .slice(0, 16);
+  }
+
+  function getSavedVipPass() {
+    try {
+      const raw = localStorage.getItem(VIP_AUDIO_PASS_KEY);
+      if (!raw) return null;
+      const saved = JSON.parse(raw);
+      const currentUid = getCurrentTelegramUserId();
+      if (!currentUid || String(saved.uid) !== currentUid) return null;
+
+      if (Number(saved.exp) * 1000 > Date.now()) {
+        return saved;
+      }
+      localStorage.removeItem(VIP_AUDIO_PASS_KEY);
+      window.HHUserStore.setSessionVipVerified(false);
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function hasValidLocalVipPass() {
+    return Boolean(getSavedVipPass());
+  }
+
+  function getVipPassExpiryLabel() {
+    const saved = getSavedVipPass();
+    if (!saved) return "";
+    const dt = new Date(Number(saved.exp) * 1000);
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, "0");
+    const d = String(dt.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  async function processStartAppVipPass() {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    const urlParam = new URLSearchParams(window.location.search).get("tgWebAppStartParam");
+    const startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || urlParam || "";
+    if (!startParam.startsWith("vip_")) return false;
+
+    const parts = startParam.split("_");
+    if (parts.length !== 4) return false;
+
+    const tokenUid = parts[1];
+    const expUnix = Number(parts[2]);
+    const receivedSig = parts[3];
+    const currentUid = getCurrentTelegramUserId();
+
+    if (!currentUid || tokenUid !== currentUid || !expUnix || expUnix * 1000 <= Date.now()) {
+      return false;
+    }
+
+    try {
+      const expectedSig = await signVipPassPayload(`${tokenUid}:${expUnix}`);
+      if (!expectedSig || expectedSig !== receivedSig) return false;
+
+      localStorage.setItem(VIP_AUDIO_PASS_KEY, JSON.stringify({ uid: tokenUid, exp: expUnix }));
+      window.HHUserStore.setSessionVipVerified(true);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   async function verifyVipAccess() {
+    await processStartAppVipPass();
+    if (hasValidLocalVipPass()) {
+      window.HHUserStore.setSessionVipVerified(true);
+      return true;
+    }
     if (window.HHUserStore.isSessionVipVerified()) return true;
 
     const tg = window.Telegram && window.Telegram.WebApp;
@@ -3639,7 +3734,7 @@ window.HHUserStore = (function () {
 
     modal.querySelector("#hh-avg-go-vip").addEventListener("click", () => {
       modal.remove();
-      openExternal(VIP_BOT_URL);
+      openExternal(VIP_SONGS_BOT_URL);
     });
 
     const prevBtn = modal.querySelector("#hh-avg-preview");
@@ -3711,7 +3806,7 @@ window.HHUserStore = (function () {
     const nextIdx = (activeTrackIdx + 1) % album.tracks.length;
     activeTrackIdx = nextIdx;
     const nextTrack = album.tracks[activeTrackIdx];
-    if (autoAdvance && nextTrack.vipOnly && !window.HHUserStore.isSessionVipVerified()) {
+    if (autoAdvance && nextTrack.vipOnly && !hasValidLocalVipPass() && !window.HHUserStore.isSessionVipVerified()) {
       isPlaying = false;
       renderMiniPlayer();
       renderAudioLibrary();
@@ -4332,10 +4427,15 @@ window.HHUserStore = (function () {
       })
       .join("");
 
+    const vipExpDate = getVipPassExpiryLabel();
+    const audioSubBadge = vipExpDate
+      ? `👑 VIP ACTIVE UNTIL ${vipExpDate}`
+      : "NO DOWNLOAD • STREAM";
+
     audioSec.innerHTML = `
       <div class="hh-uni-head">
         <div class="hh-uni-title">🎧 Drama Song Albums • නාට්‍ය ගීත</div>
-        <span class="hh-uni-sub">NO DOWNLOAD • STREAM</span>
+        <span class="hh-uni-sub">${audioSubBadge}</span>
       </div>
       ${resumeHtml}
       <div class="hh-album-tabs">${albumPillsHtml}</div>
@@ -4560,6 +4660,9 @@ window.HHUserStore = (function () {
   window.addEventListener("hh:audio-saved-updated", () => renderAudioLibrary());
 
   function mountUniverse() {
+    verifyVipAccess().then((unlocked) => {
+      if (unlocked) renderAudioLibrary();
+    });
     buildUniverseShelvesAndNav();
     renderMiniPlayer();
     setTimeout(() => {
