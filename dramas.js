@@ -7208,9 +7208,20 @@ window.HHUserStore = (function () {
     }
   }
 
+  // HH_TWO_SONG_TAGS_V1: Play tag twice per full track (~30% and ~70%) with ducking
+  let tagPlaysUsed = 0;
+  const MAX_TAGS_PER_TRACK = 2;
+
+  function resetTrackTagState(src) {
+    lastTaggedSrc = src || "";
+    tagPlayedForCurrentTrack = false;
+    tagPlaysUsed = 0;
+  }
+
   async function triggerMidSongTag() {
-    if (tagPlayedForCurrentTrack) return;
-    tagPlayedForCurrentTrack = true;
+    if (tagPlaysUsed >= MAX_TAGS_PER_TRACK) return;
+    tagPlaysUsed += 1;
+    tagPlayedForCurrentTrack = tagPlaysUsed >= MAX_TAGS_PER_TRACK;
 
     const mainAudio = document.getElementById("hh-spotify-audio-engine");
     const prevVol = duckMainSong(mainAudio);
@@ -7246,17 +7257,21 @@ window.HHUserStore = (function () {
 
     mainAudio.addEventListener("loadedmetadata", () => {
       if (mainAudio.currentSrc !== lastTaggedSrc) {
-        lastTaggedSrc = mainAudio.currentSrc;
-        tagPlayedForCurrentTrack = false;
+        resetTrackTagState(mainAudio.currentSrc);
       }
     });
 
     mainAudio.addEventListener("timeupdate", () => {
-      if (mainAudio.paused || tagPlayedForCurrentTrack) return;
+      if (mainAudio.paused || tagPlaysUsed >= MAX_TAGS_PER_TRACK) return;
       const cur = mainAudio.currentTime || 0;
-      const dur = mainAudio.duration || 0;
-      const triggerAt = dur > 30 ? dur * 0.45 : 20;
-      if (cur >= triggerAt) {
+      const dur = Number.isFinite(mainAudio.duration) && mainAudio.duration > 0 ? mainAudio.duration : 0;
+
+      const firstAt = dur > 30 ? dur * 0.30 : 15;
+      const secondAt = dur >= 60 ? dur * 0.70 : (dur > 45 ? dur * 0.72 : null);
+
+      if (tagPlaysUsed === 0 && cur >= firstAt) {
+        triggerMidSongTag();
+      } else if (tagPlaysUsed === 1 && secondAt !== null && cur >= secondAt) {
         triggerMidSongTag();
       }
     });
