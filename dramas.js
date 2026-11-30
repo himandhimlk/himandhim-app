@@ -4253,29 +4253,78 @@ window.HHUserStore = (function () {
     startAudioStream(album, nextTrack, 0, false);
   }
 
+  // HH_FULL_MUSIC_PLAYER_V1: Full Seekable Progress Bar + Prev / -10s / Play / +10s / Next / Mute
+  function isCurrentTrackRestrictedPreview(track) {
+    if (!track || !track.vipOnly) return false;
+    const unlocked = hasValidLocalVipPass() || window.HHUserStore.isSessionVipVerified();
+    return !unlocked && Number(track.previewSec) > 0;
+  }
+
+  function seekAudioTo(targetSec) {
+    const player = getAudioEngine();
+    const album = DRAMA_AUDIO_ALBUMS[activeAlbumIdx];
+    const track = album && album.tracks[activeTrackIdx];
+    if (!player || !track) return;
+
+    const dur = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : 0;
+    let clamped = Math.max(0, targetSec);
+    if (dur > 0) clamped = Math.min(clamped, Math.max(0, dur - 0.25));
+
+    if (isCurrentTrackRestrictedPreview(track) && clamped >= track.previewSec) {
+      player.pause();
+      isPlaying = false;
+      renderMiniPlayer();
+      openVipAudioGateModal(album, track, track.previewSec);
+      return;
+    }
+
+    try {
+      player.currentTime = clamped;
+    } catch (e) {}
+    syncMiniPlayerProgress();
+  }
+
+  function playPrevTrack() {
+    const player = getAudioEngine();
+    if (player && player.currentTime > 4) {
+      seekAudioTo(0);
+      return;
+    }
+    const album = DRAMA_AUDIO_ALBUMS[activeAlbumIdx];
+    if (!album || !album.tracks.length) return;
+    activeTrackIdx = (activeTrackIdx - 1 + album.tracks.length) % album.tracks.length;
+    const prevTrack = album.tracks[activeTrackIdx];
+    startAudioStream(album, prevTrack, 0, false);
+  }
+
   function syncMiniPlayerProgress() {
     const player = getAudioEngine();
     const fill = document.getElementById("hh-mp-progress-fill");
-    const timeLbl = document.getElementById("hh-mp-time");
-    if (!fill || !timeLbl) return;
+    const thumb = document.getElementById("hh-mp-progress-thumb");
+    const curLbl = document.getElementById("hh-mp-cur-time");
+    const durLbl = document.getElementById("hh-mp-dur-time");
+    if (!fill) return;
 
     const cur = player.currentTime || 0;
-    const dur = player.duration || 0;
-    const pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0;
+    const dur = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : 0;
+    const pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
     fill.style.width = `${pct.toFixed(1)}%`;
+    if (thumb) thumb.style.left = `${pct.toFixed(1)}%`;
 
     const fmt = (sec) => {
       const s = Math.floor(sec || 0);
       return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
     };
-    timeLbl.textContent = dur > 0 ? `${fmt(cur)} / ${fmt(dur)}` : fmt(cur);
+    if (curLbl) curLbl.textContent = fmt(cur);
+    if (durLbl) durLbl.textContent = dur > 0 ? fmt(dur) : "--:--";
   }
 
   function renderMiniPlayer() {
     let dock = document.getElementById("hh-spotify-miniplayer");
     const album = DRAMA_AUDIO_ALBUMS[activeAlbumIdx];
     const track = album && album.tracks[activeTrackIdx];
-    if (!album || !track || (!isPlaying && !(getAudioEngine().currentTime > 0))) {
+    const player = getAudioEngine();
+    if (!album || !track || (!isPlaying && !(player.currentTime > 0))) {
       if (dock) dock.remove();
       return;
     }
@@ -4287,24 +4336,74 @@ window.HHUserStore = (function () {
     }
 
     dock.innerHTML = `
-      <div class="hh-mp-bar">
-        <div class="hh-mp-progress"><div class="hh-mp-progress-fill" id="hh-mp-progress-fill"></div></div>
-        <div class="hh-mp-main">
+      <div class="hh-mp-bar" style="padding:8px 12px 10px 12px;">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
           <img class="hh-mp-art" src="${album.coverUrl}" alt="${album.dramaEn}" onerror="this.style.display='none'">
-          <div class="hh-mp-meta">
+          <div class="hh-mp-meta" style="flex:1;min-width:0;">
             <div class="hh-mp-track">${track.titleSi}</div>
-            <div class="hh-mp-album">${album.dramaSi} • <span id="hh-mp-time">0:00</span></div>
+            <div class="hh-mp-album">${album.dramaSi}</div>
           </div>
-          <div class="hh-mp-controls">
-            <button type="button" class="hh-mp-btn" id="hh-mp-toggle">${isPlaying ? "❚❚" : "▶"}</button>
-            <button type="button" class="hh-mp-btn" id="hh-mp-next">⏭</button>
+          <button type="button" id="hh-mp-mute" title="Mute / Unmute" style="width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-size:13px;cursor:pointer;flex-shrink:0;">
+            ${player.muted ? "🔇" : "🔊"}
+          </button>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+          <span id="hh-mp-cur-time" style="font-size:10px;font-weight:700;color:#8ff7ee;min-width:32px;font-variant-numeric:tabular-nums;">0:00</span>
+          <div id="hh-mp-seek-track" style="position:relative;flex:1;height:18px;display:flex;align-items:center;cursor:pointer;touch-action:none;">
+            <div style="position:relative;width:100%;height:5px;border-radius:999px;background:rgba(255,255,255,0.18);">
+              <div id="hh-mp-progress-fill" style="height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#ee5db7,#ff6d00,#2ee6d6);"></div>
+              <div id="hh-mp-progress-thumb" style="position:absolute;top:50%;left:0%;transform:translate(-50%,-50%);width:13px;height:13px;border-radius:50%;background:#ffffff;box-shadow:0 0 10px rgba(46,230,214,0.9);"></div>
+            </div>
           </div>
+          <span id="hh-mp-dur-time" style="font-size:10px;font-weight:700;color:#dfd7ee;min-width:32px;text-align:right;font-variant-numeric:tabular-nums;">--:--</span>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:center;gap:10px;">
+          <button type="button" id="hh-mp-prev" title="Previous Track" style="width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-size:12px;font-weight:900;cursor:pointer;">⏮</button>
+          <button type="button" id="hh-mp-rew10" title="Rewind 10s" style="padding:0 9px;height:30px;border-radius:999px;border:1px solid rgba(46,230,214,0.4);background:rgba(46,230,214,0.14);color:#8ff7ee;font-size:10.5px;font-weight:800;cursor:pointer;">↺ 10s</button>
+          <button type="button" class="hh-mp-btn" id="hh-mp-toggle" style="width:38px;height:38px;font-size:14px;">${isPlaying ? "❚❚" : "▶"}</button>
+          <button type="button" id="hh-mp-fwd10" title="Forward 10s" style="padding:0 9px;height:30px;border-radius:999px;border:1px solid rgba(46,230,214,0.4);background:rgba(46,230,214,0.14);color:#8ff7ee;font-size:10.5px;font-weight:800;cursor:pointer;">10s ↻</button>
+          <button type="button" id="hh-mp-next" title="Next Track" style="width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-size:12px;font-weight:900;cursor:pointer;">⏭</button>
         </div>
       </div>
     `;
 
+    const seekTrack = dock.querySelector("#hh-mp-seek-track");
+    const handleSeekEvent = (clientX) => {
+      const rect = seekTrack.getBoundingClientRect();
+      if (!rect.width) return;
+      const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+      const dur = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : 0;
+      if (dur > 0) seekAudioTo(ratio * dur);
+    };
+
+    let draggingSeek = false;
+    seekTrack.addEventListener("pointerdown", (e) => {
+      draggingSeek = true;
+      seekTrack.setPointerCapture(e.pointerId);
+      handleSeekEvent(e.clientX);
+    });
+    seekTrack.addEventListener("pointermove", (e) => {
+      if (draggingSeek) handleSeekEvent(e.clientX);
+    });
+    seekTrack.addEventListener("pointerup", (e) => {
+      if (draggingSeek) {
+        draggingSeek = false;
+        handleSeekEvent(e.clientX);
+      }
+    });
+
+    dock.querySelector("#hh-mp-prev").addEventListener("click", playPrevTrack);
+    dock.querySelector("#hh-mp-rew10").addEventListener("click", () => seekAudioTo((player.currentTime || 0) - 10));
     dock.querySelector("#hh-mp-toggle").addEventListener("click", togglePlayPause);
+    dock.querySelector("#hh-mp-fwd10").addEventListener("click", () => seekAudioTo((player.currentTime || 0) + 10));
     dock.querySelector("#hh-mp-next").addEventListener("click", () => playNextTrack(false));
+    dock.querySelector("#hh-mp-mute").addEventListener("click", () => {
+      player.muted = !player.muted;
+      renderMiniPlayer();
+    });
+
     syncMiniPlayerProgress();
   }
 
@@ -7000,7 +7099,7 @@ window.HHUserStore = (function () {
   if (typeof window === "undefined") return;
 
   const TAG_AUDIO_URL = "audio/him_and_him_songs_tag.mp3";
-  const TAG_VOLUME = 0.35;
+  const TAG_VOLUME = 0.85;
   let tagAudio = null;
   let lastTaggedSrc = "";
   let tagPlayedForCurrentTrack = false;
