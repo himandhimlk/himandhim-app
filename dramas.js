@@ -4343,9 +4343,15 @@ window.HHUserStore = (function () {
             <div class="hh-mp-track">${track.titleSi}</div>
             <div class="hh-mp-album">${album.dramaSi}</div>
           </div>
-          <button type="button" id="hh-mp-mute" title="Mute / Unmute" style="width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-size:13px;cursor:pointer;flex-shrink:0;">
-            ${player.muted ? "🔇" : "🔊"}
-          </button>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+            <button type="button" id="hh-mp-mute" title="Mute / Unmute" style="width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-size:12px;cursor:pointer;">
+              ${player.muted || (window.hhUserSongVolume ?? 1) === 0 ? "🔇" : "🔊"}
+            </button>
+            <input type="range" id="hh-mp-vol-slider" min="0" max="100" step="1"
+              value="${player.muted ? 0 : Math.round((typeof window.hhUserSongVolume === "number" ? window.hhUserSongVolume : 1) * 100)}"
+              aria-label="Song Volume"
+              style="width:58px;height:4px;accent-color:#2ee6d6;cursor:pointer;">
+          </div>
         </div>
 
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
@@ -4399,8 +4405,31 @@ window.HHUserStore = (function () {
     dock.querySelector("#hh-mp-toggle").addEventListener("click", togglePlayPause);
     dock.querySelector("#hh-mp-fwd10").addEventListener("click", () => seekAudioTo((player.currentTime || 0) + 10));
     dock.querySelector("#hh-mp-next").addEventListener("click", () => playNextTrack(false));
-    dock.querySelector("#hh-mp-mute").addEventListener("click", () => {
-      player.muted = !player.muted;
+    const volSlider = dock.querySelector("#hh-mp-vol-slider");
+    const muteBtn = dock.querySelector("#hh-mp-mute");
+
+    const applyUserVolume = (vol01) => {
+      const clamped = Math.min(1, Math.max(0, vol01));
+      window.hhUserSongVolume = clamped;
+      player.muted = clamped === 0;
+      const cap = typeof window.hhDuckCap === "number" ? window.hhDuckCap : 0.3;
+      player.volume = window.hhIsTagDucking ? Math.min(clamped, cap) : clamped;
+      if (muteBtn) muteBtn.textContent = player.muted ? "🔇" : "🔊";
+    };
+
+    if (volSlider) {
+      volSlider.addEventListener("input", () => {
+        applyUserVolume((parseInt(volSlider.value, 10) || 0) / 100);
+      });
+    }
+
+    muteBtn.addEventListener("click", () => {
+      if (player.muted || (window.hhUserSongVolume ?? 1) === 0) {
+        const restoreTo = (window.hhUserSongVolume && window.hhUserSongVolume > 0) ? window.hhUserSongVolume : 1;
+        applyUserVolume(restoreTo);
+      } else {
+        player.muted = true;
+      }
       renderMiniPlayer();
     });
 
@@ -7136,17 +7165,77 @@ window.HHUserStore = (function () {
     } catch (e) {}
   }
 
+  // HH_AUDIO_DUCKING_V1 + HH_VOLUME_SLIDER_V1: Sync ducking with user slider volume
+  const DUCK_TARGET_VOLUME = 0.3;
+  let duckRestoreTimer = null;
+  if (typeof window.hhUserSongVolume !== "number") window.hhUserSongVolume = 1;
+  window.hhDuckCap = DUCK_TARGET_VOLUME;
+
+  function duckMainSong(mainAudio) {
+    if (!mainAudio) return null;
+    const userVol = typeof window.hhUserSongVolume === "number" ? window.hhUserSongVolume : mainAudio.volume;
+    if (duckRestoreTimer) {
+      clearTimeout(duckRestoreTimer);
+      duckRestoreTimer = null;
+    }
+    window.hhIsTagDucking = true;
+    try {
+      mainAudio.volume = Math.min(userVol, DUCK_TARGET_VOLUME);
+    } catch (e) {}
+    return userVol;
+  }
+
+  function restoreMainSong(mainAudio, prevVol, delayMs) {
+    if (!mainAudio) return;
+    if (duckRestoreTimer) {
+      clearTimeout(duckRestoreTimer);
+      duckRestoreTimer = null;
+    }
+    const applyRestore = () => {
+      duckRestoreTimer = null;
+      window.hhIsTagDucking = false;
+      const latestUserVol = typeof window.hhUserSongVolume === "number"
+        ? window.hhUserSongVolume
+        : (typeof prevVol === "number" ? prevVol : 1);
+      try {
+        mainAudio.volume = Math.min(1, Math.max(0, latestUserVol));
+      } catch (e) {}
+    };
+    if (delayMs && delayMs > 0) {
+      duckRestoreTimer = setTimeout(applyRestore, delayMs);
+    } else {
+      applyRestore();
+    }
+  }
+
   async function triggerMidSongTag() {
     if (tagPlayedForCurrentTrack) return;
     tagPlayedForCurrentTrack = true;
 
+    const mainAudio = document.getElementById("hh-spotify-audio-engine");
+    const prevVol = duckMainSong(mainAudio);
+
     const tag = ensureTagAudio();
     tag.src = TAG_AUDIO_URL;
     tag.currentTime = 0;
+
+    let restored = false;
+    const finishDuck = () => {
+      if (restored) return;
+      restored = true;
+      restoreMainSong(mainAudio, prevVol, 250);
+    };
+
+    tag.addEventListener("ended", finishDuck, { once: true });
+    tag.addEventListener("error", finishDuck, { once: true });
+
     try {
       await tag.play();
+      const durMs = Number.isFinite(tag.duration) && tag.duration > 0 ? tag.duration * 1000 : 2500;
+      duckRestoreTimer = setTimeout(finishDuck, Math.min(8000, Math.max(1200, durMs)));
     } catch (e) {
       playFallbackTagChime();
+      restoreMainSong(mainAudio, prevVol, 900);
     }
   }
 
