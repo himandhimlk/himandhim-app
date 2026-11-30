@@ -5308,3 +5308,1341 @@ window.HHUserStore = (function () {
     startWorldObserver();
   }
 })();
+
+
+// ============================================================================
+// HH_BL_NOVEL_UNIVERSE_V1: In-App BL Novel Library + Search + Protected Reader
+// Add extra novels easily via window.HH_CUSTOM_NOVELS (optional novels_data.js)
+// ============================================================================
+(function initBLNovelUniverse() {
+  if (typeof window === "undefined") return;
+
+  const READ_PROGRESS_KEY = "hh_novel_progress_v1";
+  const READER_PREFS_KEY = "hh_novel_reader_prefs_v1";
+  const AGE_18_KEY = "hh_18plus_verified_v1";
+  const VIP_PASS_STORAGE_KEY = "hh_vip_audio_pass_v1";
+
+  // Sample Original & Licensed BL Novels (Edit or add more via window.HH_CUSTOM_NOVELS)
+  const DEFAULT_BL_NOVELS = [
+    {
+      id: "novel_virala_husma",
+      titleSi: "විරල හුස්ම",
+      titleEn: "Virala Husma",
+      author: "Him & Him Originals",
+      rightsTag: "ORIGINAL EXCLUSIVE",
+      status: "ongoing", // "ongoing" | "completed" | "upcoming"
+      isMature18: true,
+      genreTags: ["Sinhala BL", "Drama", "Storm Romance"],
+      coverUrl: "viralahusma_cover.webp",
+      backdropUrl: "viralahusma_slide.webp",
+      accent: "#fb923c",
+      descSi: "සැඩ කුණාටුවක් සහ නිහඬ අහසක් එකම හුස්මකට යාවුණු අසම්මත ප්‍රේමයේ සම්පූර්ණ නවකතාව.",
+      descEn: "The original Sinhala BL novel behind Virala Husma — where a rebellious storm meets unshakeable silence.",
+      chapters: [
+        {
+          num: 1,
+          titleSi: "01 වන පරිච්ඡේදය — වැසි අඳුරේ පළමු හමුවීම",
+          titleEn: "Chapter 01 — First Encounter in the Rain",
+          vipOnly: false,
+          isMature18: false,
+          content: [
+            "කොළඹ අහස කළු කරගෙන ඇදහැළුණු මහ වැස්ස මැද, වීදි ලාම්පු එළිය දිගේ දිය බිඳු වැටෙන හඬ විතරයි මුළු පරිසරයේම ඇහුණේ.",
+            "\"ඔයා තාම මෙතනද? මේ වැස්සේ තෙමෙන්න එපා කිව්වනේ...\" නිහඬතාව බිඳගෙන ඇහුණු ඒ ගැඹුරු කටහඬට ඔහු හෙමින් හැරිලා බැලුවා.",
+            "තෙතබරි වුණු කමිසයත්, කලබලකාරී ඇස් දෙකත් අතර සැඟවිලා තිබුණේ වචන වලින් කියාගන්න බැරි තරම් බරක්. ඒ මොහොතේ ඉඳන් දෙන්නගෙම ජීවිත වෙනස් වෙන බව කවුරුත් දැනගෙන හිටියේ නැහැ.",
+            "වැස්ස තවත් තද වෙද්දී, කුඩය යටට ළං වුණු ඒ හුස්මක දුර මුළු ලෝකයම නතර කළා වගේ දැනුණා."
+          ]
+        },
+        {
+          num: 2,
+          titleSi: "02 වන පරිච්ඡේදය — නොකී රහස (VIP)",
+          titleEn: "Chapter 02 — The Unspoken Secret (VIP)",
+          vipOnly: true,
+          isMature18: true,
+          content: [
+            "රාත්‍රී දොළහ පහු වෙලත් කාමරයේ ජනේලය ළඟ තිබුණු ලාම්පුව නිවිලා තිබුණේ නැහැ. වැහි බිඳු වීදුරුව දිගේ පහළට රූටා යන හැටි බලාගෙන හිටපු ඔහුගේ අතේ තිබුණේ පරණ ලියුමක්.",
+            "\"මට ඔයාව අතහරින්න බැහැ... ඒත් මේ ලෝකය අපිට ඉඩ දේවිද?\" හිත ඇතුළේ දෝංකාර දුන්න ඒ ප්‍රශ්නයට උත්තරයක් තිබුණේ දොරට තට්ටු කරන ඒ හුරුපුරුදු හඬේ.",
+            "දොර ඇරිය ගමන් ඇස් දෙක හමුවුණු මොහොතේ, සියලුම බාධක සහ බිය අමතක වෙලා ගියා."
+          ]
+        }
+      ]
+    },
+    {
+      id: "novel_mayawiya",
+      titleSi: "මායාවියා — සංසාර ශාපය",
+      titleEn: "Mayawiya — The 500-Year Curse",
+      author: "Him & Him Studio",
+      rightsTag: "FANTASY ORIGINAL",
+      status: "ongoing",
+      isMature18: true,
+      genreTags: ["Fantasy BL", "Reincarnation", "Royal"],
+      coverUrl: "mayawiya_cover.webp",
+      backdropUrl: "mayawiya_slide.webp",
+      accent: "#fb7185",
+      descSi: "වසර 500ක රාජකීය ශාපය සහ අමරණීය ප්‍රේමය වටා ගෙතුණු අද්භූත සිංහල BL ෆැන්ටසි නවකතාව.",
+      descEn: "A dark royal fantasy of sorcery, destiny, and a 500-year bond that refuses to break.",
+      chapters: [
+        {
+          num: 1,
+          titleSi: "01 වන පරිච්ඡේදය — රතු සඳ පෑයූ රාත්‍රිය",
+          titleEn: "Chapter 01 — Night of the Crimson Moon",
+          vipOnly: false,
+          isMature18: false,
+          content: [
+            "වසර පන්සියයකට පස්සේ ආයෙත් රතු සඳ අහසේ මතු වෙද්දී, පැරණි රාජ මාලිගාවේ නටබුන් අතරින් අද්භූත රන්වන් දුමාරයක් නැඟෙන්න පටන් ගත්තා.",
+            "අතේ තිබුණු පැරණි මුදුව හදිසියේම රත් වෙන්න ගත්තේ, අමතක වෙලා තිබුණු අතීත මතකයන් එකින් එක හිතට ගලාගෙන එද්දීයි.",
+            "\"මම ඔයාව ආයෙත් හොයාගත්තා... මේ භවයේදීවත් මට ඔයාව නැති කරගන්න බැහැ.\" අඳුර අතරින් ඇහුණු ඒ හඬ සියවස් ගණනක් පරණ පොරොන්දුවක් අලුත් කළා."
+          ]
+        },
+        {
+          num: 2,
+          titleSi: "02 වන පරිච්ඡේදය — මාලිගාවේ තහනම් පොරොන්දුව (VIP)",
+          titleEn: "Chapter 02 — Forbidden Vow of the Palace (VIP)",
+          vipOnly: true,
+          isMature18: true,
+          content: [
+            "පන්දම් එළියෙන් දිලිසෙන ගල් කණු අතර, රාජකීය ආරක්ෂකයින්ගේ ඇස් වහලා හමුවුණු ඒ රාත්‍රිය තමයි සියලු ශාපයන්ගේ ආරම්භය වුණේ.",
+            "රහසින් දුන්න ඒ පොරොන්දුව කිසිම මායාවකට මකන්න බැරි වුණා."
+          ]
+        }
+      ]
+    },
+    {
+      id: "novel_black_tattoo",
+      titleSi: "කළු පාට ටැටූ",
+      titleEn: "The Black Tattoo",
+      author: "Guest Author • Licensed",
+      rightsTag: "LICENSED FULL RIGHTS",
+      status: "completed",
+      isMature18: true,
+      genreTags: ["Emotional BL", "Completed", "Tragedy"],
+      coverUrl: "kalupatatatoo_cover.webp",
+      backdropUrl: "kalupatatatoo_slide.webp",
+      accent: "#c084fc",
+      descSi: "දුරුතු සහ අයුර්ගේ හදවත සසල කරන සම්පූර්ණ සාහිත්‍යමය ආදර කතාව.",
+      descEn: "The complete emotional novel of Duruthu and Ayur — every memory inked forever.",
+      chapters: [
+        {
+          num: 1,
+          titleSi: "01 වන පරිච්ඡේදය — නොමැකෙන සලකුණ",
+          titleEn: "Chapter 01 — The Permanent Mark",
+          vipOnly: false,
+          isMature18: false,
+          content: [
+            "\"ඇයි ඔයා මේ ටැටූ එකම තෝරගත්තේ?\" අයුර් හිනාවෙලා ඇහුවේ දුරුතුගේ මැණික් කටුව දිහා බලාගෙනයි.",
+            "\"මොකද සමහර මතකයන් වේදනාකාරී වුණත්, ඒවා කවදාවත් මැකෙන්න දෙන්න බැහැ.\" දුරුතුගේ ඒ වචන අයුර්ගේ හදවතේ ගැඹුරටම තැන්පත් වුණා."
+          ]
+        },
+        {
+          num: 2,
+          titleSi: "02 වන පරිච්ඡේදය — අවසාන හමුවීම (VIP)",
+          titleEn: "Chapter 02 — The Final Goodbye (VIP)",
+          vipOnly: true,
+          isMature18: true,
+          content: [
+            "හැන්දෑවේ රන්වන් අව් රශ්මිය මුහුදු වෙරළ පුරා පැතිරෙද්දී, දෙන්නම දැනගෙන හිටියා මේ ඔවුන්ගේ අවසාන සන්ධ්‍යාව බව.",
+            "වචන නැතිවම අත් අල්ලගෙන හිටපු ඒ මිනිත්තු කිහිපය ජීවිත කාලයක් තරම් දිගට දැනුණා."
+          ]
+        }
+      ]
+    }
+  ];
+
+  // State
+  let searchQuery = "";
+  let activeFilter = "all"; // all | 18plus | ongoing | completed | vip
+  let activeNovelId = null;
+  let activeChapterIdx = 0;
+
+  function getAllNovels() {
+    if (Array.isArray(window.HH_CUSTOM_NOVELS)) return window.HH_CUSTOM_NOVELS;
+    const extras = Array.isArray(window.HH_CUSTOM_NOVELS) ? window.HH_CUSTOM_NOVELS : [];
+    const merged = [...DEFAULT_BL_NOVELS];
+    extras.forEach((n) => {
+      if (!n || !n.id) return;
+      const idx = merged.findIndex((x) => x.id === n.id);
+      if (idx >= 0) merged[idx] = n;
+      else merged.unshift(n);
+    });
+    return merged;
+  }
+
+  function readJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function writeJson(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (e) {}
+  }
+
+  function getReaderPrefs() {
+    return Object.assign({ theme: "midnight", fontSize: 16 }, readJson(READER_PREFS_KEY, {}));
+  }
+
+  function saveReaderPrefs(prefs) {
+    writeJson(READER_PREFS_KEY, prefs);
+  }
+
+  function getSavedChapterIdx(novelId) {
+    const map = readJson(READ_PROGRESS_KEY, {});
+    return typeof map[novelId] === "number" ? map[novelId] : 0;
+  }
+
+  function saveChapterProgress(novelId, chIdx) {
+    const map = readJson(READ_PROGRESS_KEY, {});
+    map[novelId] = chIdx;
+    writeJson(READ_PROGRESS_KEY, map);
+  }
+
+  function getTelegramUserLabel() {
+    const u = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user;
+    if (u && u.id) {
+      return `ID:${u.id}${u.username ? " @" + u.username : ""}`;
+    }
+    return "PROTECTED READER";
+  }
+
+  function isAge18Confirmed() {
+    try {
+      return localStorage.getItem(AGE_18_KEY) === "1";
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function confirmAge18Now() {
+    try {
+      localStorage.setItem(AGE_18_KEY, "1");
+    } catch (e) {}
+  }
+
+  function isVipPassUnlocked() {
+    if (window.HHUserStore && typeof window.HHUserStore.isSessionVipVerified === "function" && window.HHUserStore.isSessionVipVerified()) {
+      return true;
+    }
+    try {
+      const raw = localStorage.getItem(VIP_PASS_STORAGE_KEY);
+      if (!raw) return false;
+      const saved = JSON.parse(raw);
+      const u = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user;
+      const currentUid = u && u.id ? String(u.id) : "";
+      if (!currentUid || String(saved.uid) !== currentUid) return false;
+      return Number(saved.exp) * 1000 > Date.now();
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function openBotLink(url) {
+    const target = url || (typeof VIP_SONGS_BOT_URL !== "undefined" ? VIP_SONGS_BOT_URL : (typeof VIP_BOT_URL !== "undefined" ? VIP_BOT_URL : "https://t.me/himandhim_vip_bot"));
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+      if (target.startsWith("https://t.me/") && typeof tg.openTelegramLink === "function") {
+        tg.openTelegramLink(target);
+        return;
+      }
+      if (typeof tg.openLink === "function") {
+        tg.openLink(target);
+        return;
+      }
+    }
+    window.open(target, "_blank", "noopener,noreferrer");
+  }
+
+  function injectNovelStyles() {
+    if (document.getElementById("hh-bl-novels-v1-styles")) return;
+    const style = document.createElement("style");
+    style.id = "hh-bl-novels-v1-styles";
+    style.textContent = `
+      /* Search & Filter Toolbar */
+      .hh-nov-toolbar {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .hh-nov-search-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+      .hh-nov-search-ico {
+        position: absolute;
+        left: 13px;
+        font-size: 14px;
+        opacity: 0.85;
+        pointer-events: none;
+      }
+      .hh-nov-search-input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 10px 38px 10px 38px;
+        border-radius: 14px;
+        border: 1px solid rgba(46, 230, 214, 0.36);
+        background: rgba(11, 7, 24, 0.92);
+        color: #ffffff;
+        font-size: 12.5px;
+        font-weight: 600;
+        outline: none;
+        user-select: text !important;
+        -webkit-user-select: text !important;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      }
+      .hh-nov-search-input::placeholder {
+        color: rgba(223, 215, 238, 0.62);
+      }
+      .hh-nov-search-input:focus {
+        border-color: #ee5db7;
+        box-shadow: 0 0 0 3px rgba(238, 93, 183, 0.22);
+      }
+      .hh-nov-search-clear {
+        position: absolute;
+        right: 8px;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        border: none;
+        background: rgba(255, 255, 255, 0.12);
+        color: #ffffff;
+        font-size: 11px;
+        cursor: pointer;
+        display: none;
+        align-items: center;
+        justify-content: center;
+      }
+      .hh-nov-search-clear.is-visible {
+        display: flex;
+      }
+      .hh-nov-filters {
+        display: flex;
+        gap: 7px;
+        overflow-x: auto;
+        padding-bottom: 2px;
+        scrollbar-width: none;
+      }
+      .hh-nov-filters::-webkit-scrollbar { display: none; }
+      .hh-nov-fpill {
+        flex: 0 0 auto;
+        padding: 6px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(255, 255, 255, 0.06);
+        color: #dfd7ee;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+      .hh-nov-fpill.is-active {
+        color: #ffffff;
+        border-color: transparent;
+        background: linear-gradient(135deg, #ee5db7 0%, #ff6d00 100%);
+        box-shadow: 0 6px 16px rgba(238, 93, 183, 0.4);
+      }
+
+      /* Novel Cards Grid/Row */
+      .hh-nov-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+        gap: 14px;
+      }
+      .hh-nov-card-v2 {
+        position: relative;
+        display: flex;
+        gap: 12px;
+        padding: 11px;
+        border-radius: 20px;
+        background: linear-gradient(155deg, rgba(28, 16, 52, 0.94), rgba(10, 7, 22, 0.98));
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        box-shadow: 0 14px 30px rgba(0, 0, 0, 0.72);
+        cursor: pointer;
+        transition: transform 0.22s ease, border-color 0.22s ease;
+      }
+      .hh-nov-card-v2:hover {
+        transform: translateY(-2px);
+        border-color: rgba(238, 93, 183, 0.6);
+      }
+      .hh-nov-cover-wrap {
+        position: relative;
+        width: 92px;
+        height: 136px;
+        border-radius: 13px;
+        overflow: hidden;
+        flex-shrink: 0;
+        background: #1a1030;
+        box-shadow: 0 8px 18px rgba(0, 0, 0, 0.7);
+      }
+      .hh-nov-cover-wrap img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      /* Cover Badges */
+      .hh-nov-lbl-status {
+        position: absolute;
+        top: 5px;
+        left: 5px;
+        padding: 2px 6px;
+        border-radius: 6px;
+        font-size: 8px;
+        font-weight: 900;
+        letter-spacing: 0.03em;
+        color: #ffffff;
+        box-shadow: 0 3px 8px rgba(0, 0, 0, 0.75);
+      }
+      .hh-nov-lbl-status.st-ongoing {
+        background: linear-gradient(135deg, #ee5db7, #ff6d00);
+      }
+      .hh-nov-lbl-status.st-completed {
+        background: linear-gradient(135deg, #10b981, #059669);
+      }
+      .hh-nov-lbl-status.st-upcoming {
+        background: linear-gradient(135deg, #2ee6d6, #2563eb);
+      }
+      .hh-nov-lbl-18 {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        padding: 2px 5px;
+        border-radius: 6px;
+        font-size: 8.5px;
+        font-weight: 900;
+        color: #ffe29a;
+        background: rgba(225, 29, 72, 0.94);
+        border: 1px solid rgba(255, 209, 102, 0.65);
+        box-shadow: 0 3px 8px rgba(0, 0, 0, 0.75);
+      }
+      .hh-nov-lbl-bottom {
+        position: absolute;
+        left: 4px;
+        right: 4px;
+        bottom: 4px;
+        padding: 2px 5px;
+        border-radius: 6px;
+        font-size: 8px;
+        font-weight: 900;
+        text-align: center;
+        color: #ffe29a;
+        background: rgba(7, 4, 16, 0.86);
+        border: 1px solid rgba(255, 209, 102, 0.45);
+      }
+
+      /* Novel Card Text & Separate Author Box */
+      .hh-nov-meta {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 4px;
+      }
+      .hh-nov-title-si {
+        font-size: 14px;
+        font-weight: 900;
+        color: #ffffff;
+        line-height: 1.25;
+      }
+      .hh-nov-title-en {
+        font-size: 11px;
+        font-weight: 700;
+        color: #2ee6d6;
+      }
+      .hh-nov-author-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        width: fit-content;
+        max-width: 100%;
+        padding: 3px 9px;
+        margin: 2px 0;
+        border-radius: 999px;
+        font-size: 10px;
+        font-weight: 800;
+        color: #ffd6ef;
+        background: rgba(238, 93, 183, 0.16);
+        border: 1px solid rgba(238, 93, 183, 0.36);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .hh-nov-desc-v2 {
+        font-size: 11px;
+        line-height: 1.4;
+        color: rgba(230, 222, 245, 0.8);
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .hh-nov-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-top: 4px;
+      }
+      .hh-nov-ch-count {
+        font-size: 10px;
+        font-weight: 700;
+        color: #ffe29a;
+      }
+      .hh-nov-read-btn {
+        padding: 6px 12px;
+        border: none;
+        border-radius: 999px;
+        font-size: 10.5px;
+        font-weight: 900;
+        color: #ffffff;
+        background: linear-gradient(135deg, #ee5db7 0%, #ff6d00 100%);
+        box-shadow: 0 6px 14px rgba(238, 93, 183, 0.4);
+        cursor: pointer;
+      }
+      .hh-nov-empty {
+        padding: 24px 12px;
+        text-align: center;
+        font-size: 12.5px;
+        color: #d8d0e8;
+        background: rgba(12, 8, 24, 0.7);
+        border-radius: 16px;
+        border: 1px dashed rgba(255, 255, 255, 0.2);
+      }
+
+      /* =======================================================
+         IN-APP BL BOOK READER MODAL (PROTECTED & ANTI-COPY)
+         ======================================================= */
+      #hh-novel-reader-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 9950;
+        background: #070411;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        animation: hhReaderFade 0.24s ease;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+      }
+      @keyframes hhReaderFade {
+        from { opacity: 0; transform: translateY(14px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      #hh-novel-reader-modal.theme-midnight {
+        --nr-bg: #080514;
+        --nr-paper: linear-gradient(180deg, #120b24 0%, #0a0618 100%);
+        --nr-text: #efe9fa;
+        --nr-muted: #b7aad1;
+        --nr-border: rgba(238, 93, 183, 0.28);
+      }
+      #hh-novel-reader-modal.theme-sepia {
+        --nr-bg: #1e1712;
+        --nr-paper: linear-gradient(180deg, #f5ebd6 0%, #ece0c7 100%);
+        --nr-text: #2a1f16;
+        --nr-muted: #6c5743;
+        --nr-border: rgba(139, 98, 56, 0.35);
+      }
+      #hh-novel-reader-modal.theme-velvet {
+        --nr-bg: #050308;
+        --nr-paper: linear-gradient(180deg, #1b0a1f 0%, #09040e 100%);
+        --nr-text: #fcecf5;
+        --nr-muted: #d6a9c6;
+        --nr-border: rgba(255, 92, 138, 0.35);
+      }
+      .hh-nr-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 10px 12px;
+        background: rgba(9, 6, 20, 0.96);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        flex-shrink: 0;
+      }
+      .hh-nr-close {
+        padding: 6px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        background: rgba(255, 255, 255, 0.08);
+        color: #ffffff;
+        font-size: 11.5px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .hh-nr-controls {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .hh-nr-ctrl-btn {
+        padding: 5px 9px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.07);
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .hh-nr-ctrl-btn.is-on {
+        border-color: #2ee6d6;
+        color: #8ff7ee;
+        background: rgba(46, 230, 214, 0.16);
+      }
+      .hh-nr-scroll {
+        position: relative;
+        flex: 1;
+        overflow-y: auto;
+        background: var(--nr-bg);
+        padding: 14px 12px 44px 12px;
+      }
+      .hh-nr-book-shell {
+        position: relative;
+        max-width: 700px;
+        margin: 0 auto;
+        border-radius: 22px;
+        background: var(--nr-paper);
+        border: 1px solid var(--nr-border);
+        box-shadow: 0 22px 54px rgba(0, 0, 0, 0.85), inset 6px 0 18px rgba(0, 0, 0, 0.18);
+        overflow: hidden;
+      }
+      .hh-nr-book-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px;
+        background: linear-gradient(135deg, rgba(238, 93, 183, 0.16), rgba(46, 230, 214, 0.1));
+        border-bottom: 1px solid var(--nr-border);
+      }
+      .hh-nr-book-cover {
+        width: 58px;
+        height: 82px;
+        border-radius: 10px;
+        object-fit: cover;
+        flex-shrink: 0;
+        box-shadow: 0 8px 16px rgba(0, 0, 0, 0.55);
+      }
+      .hh-nr-book-title {
+        font-size: 16px;
+        font-weight: 900;
+        color: var(--nr-text);
+      }
+      .hh-nr-book-author {
+        display: inline-block;
+        margin-top: 4px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 10.5px;
+        font-weight: 800;
+        color: #ffe29a;
+        background: rgba(14, 9, 28, 0.82);
+        border: 1px solid rgba(255, 209, 102, 0.45);
+      }
+      .hh-nr-chapter-bar {
+        display: flex;
+        gap: 7px;
+        overflow-x: auto;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--nr-border);
+        scrollbar-width: none;
+      }
+      .hh-nr-chapter-bar::-webkit-scrollbar { display: none; }
+      .hh-nr-ch-pill {
+        flex: 0 0 auto;
+        padding: 6px 11px;
+        border-radius: 999px;
+        border: 1px solid var(--nr-border);
+        background: rgba(127, 127, 127, 0.12);
+        color: var(--nr-text);
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .hh-nr-ch-pill.is-active {
+        color: #ffffff;
+        border-color: transparent;
+        background: linear-gradient(135deg, #ee5db7, #ff6d00);
+      }
+
+      /* Reading Page + Watermark Overlay */
+      .hh-nr-page-stage {
+        position: relative;
+        padding: 20px 18px 26px 18px;
+        min-height: 360px;
+        overflow: hidden;
+      }
+      .hh-nr-watermark-grid {
+        position: absolute;
+        inset: -20%;
+        z-index: 4;
+        pointer-events: none;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 48px 24px;
+        transform: rotate(-22deg);
+        opacity: 0.085;
+        align-content: center;
+        justify-items: center;
+      }
+      .hh-nr-wm-item {
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        color: var(--nr-text);
+        white-space: nowrap;
+      }
+      .hh-nr-ch-heading {
+        position: relative;
+        z-index: 2;
+        font-size: 16.5px;
+        font-weight: 900;
+        color: var(--nr-text);
+        margin: 0 0 14px 0;
+        padding-bottom: 10px;
+        border-bottom: 1px dashed var(--nr-border);
+      }
+      .hh-nr-prose {
+        position: relative;
+        z-index: 2;
+        color: var(--nr-text);
+        line-height: 1.92;
+        letter-spacing: 0.01em;
+        -webkit-user-select: none !important;
+        user-select: none !important;
+        -webkit-touch-callout: none !important;
+      }
+      .hh-nr-prose p {
+        margin: 0 0 16px 0;
+        text-align: justify;
+      }
+      /* HH_NOVEL_CHAPTER_IMAGES_V1 */
+      .hh-nr-figure {
+        margin: 18px 0 22px 0;
+        padding: 0;
+        text-align: center;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+      }
+      .hh-nr-img-frame {
+        position: relative;
+        border-radius: 16px;
+        overflow: hidden;
+        border: 1px solid var(--nr-border);
+        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+        background: rgba(12, 8, 24, 0.75);
+      }
+      .hh-nr-img-frame::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        background: linear-gradient(180deg, transparent 72%, rgba(7, 4, 16, 0.55) 100%);
+        pointer-events: auto;
+      }
+      .hh-nr-scene-img {
+        display: block;
+        width: 100%;
+        height: auto;
+        max-height: 440px;
+        object-fit: cover;
+        pointer-events: none;
+        -webkit-user-drag: none;
+        -webkit-touch-callout: none;
+      }
+      .hh-nr-img-badge {
+        position: absolute;
+        right: 10px;
+        bottom: 8px;
+        z-index: 3;
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: 8.5px;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        color: rgba(255, 226, 154, 0.85);
+        background: rgba(8, 5, 18, 0.68);
+        border: 1px solid rgba(255, 209, 102, 0.35);
+        pointer-events: none;
+      }
+      .hh-nr-figcaption {
+        margin-top: 8px;
+        padding: 0 6px;
+        font-size: 11.5px;
+        font-style: italic;
+        line-height: 1.5;
+        color: var(--nr-muted);
+      }
+      .hh-nr-protect-note {
+        position: relative;
+        z-index: 2;
+        margin-top: 18px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--nr-muted);
+        background: rgba(127, 127, 127, 0.1);
+        text-align: center;
+      }
+
+      /* VIP & 18+ Chapter Lock Card inside Reader */
+      .hh-nr-lock-card {
+        position: relative;
+        z-index: 5;
+        margin: 14px 0;
+        padding: 24px 16px;
+        border-radius: 18px;
+        text-align: center;
+        background: radial-gradient(circle at 50% 0%, rgba(238, 93, 183, 0.25), rgba(11, 7, 24, 0.96));
+        border: 1px solid rgba(255, 209, 102, 0.45);
+        color: #ffffff;
+      }
+      .hh-nr-lock-btn {
+        margin-top: 14px;
+        padding: 11px 18px;
+        border: none;
+        border-radius: 13px;
+        font-size: 12.5px;
+        font-weight: 900;
+        color: #ffffff;
+        background: linear-gradient(135deg, #ee5db7 0%, #ff6d00 100%);
+        box-shadow: 0 8px 20px rgba(238, 93, 183, 0.45);
+        cursor: pointer;
+      }
+      .hh-nr-nav-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 12px 14px;
+        border-top: 1px solid var(--nr-border);
+      }
+      .hh-nr-nav-btn {
+        padding: 9px 14px;
+        border-radius: 12px;
+        border: 1px solid var(--nr-border);
+        background: rgba(127, 127, 127, 0.14);
+        color: var(--nr-text);
+        font-size: 11.5px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .hh-nr-nav-btn:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+
+      /* Focus-Blur Capture Shield */
+      #hh-nr-privacy-curtain {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(6, 3, 14, 0.96);
+        backdrop-filter: blur(22px);
+        -webkit-backdrop-filter: blur(22px);
+        text-align: center;
+        color: #ffffff;
+      }
+      #hh-nr-privacy-curtain.is-active {
+        display: flex;
+      }
+      @media print {
+        #hh-novel-reader-modal { display: none !important; }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function statusBadgeMeta(status) {
+    if (status === "completed") return { text: "✅ COMPLETED", cls: "st-completed" };
+    if (status === "upcoming") return { text: "⏳ COMING SOON", cls: "st-upcoming" };
+    return { text: "🔴 ONGOING", cls: "st-ongoing" };
+  }
+
+  function renderNovelsShelf() {
+    injectNovelStyles();
+    const sec = document.getElementById("hh-novels-section");
+    if (!sec) return;
+
+    const allNovels = getAllNovels();
+    const q = searchQuery.trim().toLowerCase();
+
+    const filtered = allNovels.filter((nov) => {
+      const hasVip = (nov.chapters || []).some((c) => c.vipOnly);
+      if (activeFilter === "18plus" && !nov.isMature18) return false;
+      if (activeFilter === "ongoing" && nov.status !== "ongoing") return false;
+      if (activeFilter === "completed" && nov.status !== "completed") return false;
+      if (activeFilter === "vip" && !hasVip) return false;
+
+      if (!q) return true;
+      const hay = [
+        nov.titleSi,
+        nov.titleEn,
+        nov.author,
+        nov.rightsTag,
+        nov.descSi,
+        nov.descEn,
+        ...(nov.genreTags || [])
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+
+    // Preserve focus if user is currently typing in search input
+    let existingInput = sec.querySelector("#hh-nov-search-input");
+    const wasFocused = existingInput && document.activeElement === existingInput;
+    const selStart = wasFocused ? existingInput.selectionStart : null;
+
+    if (!sec.dataset.blUpgraded) {
+      sec.dataset.blUpgraded = "1";
+      sec.innerHTML = `
+        <div class="hh-uni-head">
+          <div class="hh-uni-title">📖 BL Novel Universe • සිංහල නවකතා</div>
+          <span class="hh-uni-sub">IN-APP BOOK • PROTECTED</span>
+        </div>
+        <div class="hh-nov-toolbar">
+          <div class="hh-nov-search-wrap">
+            <span class="hh-nov-search-ico">🔍</span>
+            <input type="search" id="hh-nov-search-input" class="hh-nov-search-input" placeholder="Search novel title, author, or genre... (නවකතාව හෝ කතුවරයා සොයන්න)" autocomplete="off" />
+            <button type="button" id="hh-nov-search-clear" class="hh-nov-search-clear" aria-label="Clear search">✕</button>
+          </div>
+          <div class="hh-nov-filters" id="hh-nov-filters"></div>
+        </div>
+        <div id="hh-nov-grid-host"></div>
+      `;
+
+      const inp = sec.querySelector("#hh-nov-search-input");
+      const clr = sec.querySelector("#hh-nov-search-clear");
+      inp.addEventListener("input", () => {
+        searchQuery = inp.value || "";
+        clr.classList.toggle("is-visible", searchQuery.length > 0);
+        renderNovelsCardsOnly(sec);
+      });
+      clr.addEventListener("click", () => {
+        searchQuery = "";
+        inp.value = "";
+        clr.classList.remove("is-visible");
+        renderNovelsCardsOnly(sec);
+        inp.focus();
+      });
+    }
+
+    renderFilterPillsOnly(sec);
+    renderNovelsCardsOnly(sec);
+
+    if (wasFocused) {
+      const inpNow = sec.querySelector("#hh-nov-search-input");
+      if (inpNow) {
+        inpNow.focus();
+        if (typeof selStart === "number") inpNow.setSelectionRange(selStart, selStart);
+      }
+    }
+  }
+
+  function renderFilterPillsOnly(sec) {
+    const host = sec.querySelector("#hh-nov-filters");
+    if (!host) return;
+    const pills = [
+      { key: "all", label: "📚 All" },
+      { key: "18plus", label: "🔞 18+ Mature" },
+      { key: "ongoing", label: "🔴 Ongoing" },
+      { key: "completed", label: "✅ Completed" },
+      { key: "vip", label: "👑 VIP Chapters" }
+    ];
+    host.innerHTML = pills
+      .map(
+        (p) =>
+          `<button type="button" class="hh-nov-fpill ${activeFilter === p.key ? "is-active" : ""}" data-nf="${p.key}">${p.label}</button>`
+      )
+      .join("");
+    host.querySelectorAll(".hh-nov-fpill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeFilter = btn.dataset.nf;
+        renderFilterPillsOnly(sec);
+        renderNovelsCardsOnly(sec);
+      });
+    });
+  }
+
+  function renderNovelsCardsOnly(sec) {
+    const gridHost = sec.querySelector("#hh-nov-grid-host");
+    if (!gridHost) return;
+
+    const allNovels = getAllNovels();
+    const q = searchQuery.trim().toLowerCase();
+
+    const filtered = allNovels.filter((nov) => {
+      const hasVip = (nov.chapters || []).some((c) => c.vipOnly);
+      if (activeFilter === "18plus" && !nov.isMature18) return false;
+      if (activeFilter === "ongoing" && nov.status !== "ongoing") return false;
+      if (activeFilter === "completed" && nov.status !== "completed") return false;
+      if (activeFilter === "vip" && !hasVip) return false;
+      if (!q) return true;
+      const hay = [
+        nov.titleSi,
+        nov.titleEn,
+        nov.author,
+        nov.rightsTag,
+        nov.descSi,
+        nov.descEn,
+        ...(nov.genreTags || [])
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+
+    if (filtered.length === 0) {
+      gridHost.innerHTML = `<div class="hh-nov-empty">🔍 No novels found for "<b>${searchQuery.replace(/</g, "&lt;")}</b>". Try another title or author name.</div>`;
+      return;
+    }
+
+    gridHost.innerHTML = `<div class="hh-nov-grid">
+      ${filtered
+        .map((nov) => {
+          const st = statusBadgeMeta(nov.status);
+          const chCount = (nov.chapters || []).length;
+          const hasVip = (nov.chapters || []).some((c) => c.vipOnly);
+          const savedIdx = getSavedChapterIdx(nov.id);
+          const ctaLabel = savedIdx > 0 ? `📖 Continue Ch.${savedIdx + 1}` : "📖 Read Book";
+          return `
+            <article class="hh-nov-card-v2" data-novel-id="${nov.id}">
+              <div class="hh-nov-cover-wrap">
+                <img src="${nov.coverUrl}" alt="${nov.titleEn}" loading="lazy" onerror="this.style.display='none'">
+                <span class="hh-nov-lbl-status ${st.cls}">${st.text}</span>
+                ${nov.isMature18 ? `<span class="hh-nov-lbl-18">18+</span>` : ""}
+                <span class="hh-nov-lbl-bottom">${hasVip ? "👑 VIP + FREE CH.1" : "✨ FREE BOOK"}</span>
+              </div>
+              <div class="hh-nov-meta">
+                <div>
+                  <div class="hh-nov-title-si">${nov.titleSi}</div>
+                  <div class="hh-nov-title-en">${nov.titleEn}</div>
+                  <div class="hh-nov-author-pill">✍️ ${nov.author}</div>
+                  <div class="hh-nov-desc-v2">${nov.descSi}</div>
+                </div>
+                <div class="hh-nov-foot">
+                  <span class="hh-nov-ch-count">${chCount} ${chCount === 1 ? "Chapter" : "Chapters"}</span>
+                  <button type="button" class="hh-nov-read-btn">${ctaLabel}</button>
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join("")}
+    </div>`;
+
+    gridHost.querySelectorAll(".hh-nov-card-v2").forEach((card) => {
+      card.addEventListener("click", () => {
+        const nid = card.dataset.novelId;
+        openNovelReader(nid);
+      });
+    });
+  }
+
+  // Protection Listeners while Reader is open
+  function blockCopyActions(e) {
+    if (!document.getElementById("hh-novel-reader-modal")) return;
+    e.preventDefault();
+    return false;
+  }
+
+  function blockKeyShortcuts(e) {
+    if (!document.getElementById("hh-novel-reader-modal")) return;
+    const key = (e.key || "").toLowerCase();
+    if (e.key === "PrintScreen") {
+      showPrivacyCurtain(true);
+      e.preventDefault();
+      return false;
+    }
+    if ((e.ctrlKey || e.metaKey) && ["c", "x", "v", "s", "p", "u", "a"].includes(key)) {
+      e.preventDefault();
+      return false;
+    }
+  }
+
+  function showPrivacyCurtain(show) {
+    const curtain = document.getElementById("hh-nr-privacy-curtain");
+    if (!curtain) return;
+    curtain.classList.toggle("is-active", Boolean(show));
+  }
+
+  function handleVisibilityBlur() {
+    if (!document.getElementById("hh-novel-reader-modal")) return;
+    if (document.hidden) {
+      showPrivacyCurtain(true);
+    }
+  }
+
+  function handleWindowBlur() {
+    if (!document.getElementById("hh-novel-reader-modal")) return;
+    showPrivacyCurtain(true);
+  }
+
+  document.addEventListener("copy", blockCopyActions);
+  document.addEventListener("cut", blockCopyActions);
+  document.addEventListener("paste", blockCopyActions);
+  document.addEventListener("contextmenu", blockCopyActions);
+  document.addEventListener("selectstart", blockCopyActions);
+  document.addEventListener("dragstart", blockCopyActions);
+  document.addEventListener("keydown", blockKeyShortcuts);
+  document.addEventListener("visibilitychange", handleVisibilityBlur);
+  window.addEventListener("blur", handleWindowBlur);
+
+  function openNovelReader(novelId, forcedChapterIdx) {
+    injectNovelStyles();
+    const novel = getAllNovels().find((n) => n.id === novelId);
+    if (!novel) return;
+
+    activeNovelId = novelId;
+    const chapters = novel.chapters || [];
+    activeChapterIdx =
+      typeof forcedChapterIdx === "number"
+        ? Math.max(0, Math.min(forcedChapterIdx, chapters.length - 1))
+        : Math.min(getSavedChapterIdx(novelId), Math.max(0, chapters.length - 1));
+
+    const existing = document.getElementById("hh-novel-reader-modal");
+    if (existing) existing.remove();
+    const oldCurtain = document.getElementById("hh-nr-privacy-curtain");
+    if (oldCurtain) oldCurtain.remove();
+
+    const prefs = getReaderPrefs();
+    const modal = document.createElement("div");
+    modal.id = "hh-novel-reader-modal";
+    modal.className = `theme-${prefs.theme || "midnight"}`;
+
+    const curtain = document.createElement("div");
+    curtain.id = "hh-nr-privacy-curtain";
+    curtain.innerHTML = `
+      <div>
+        <div style="font-size:32px;margin-bottom:8px;">🛡️</div>
+        <div style="font-size:16px;font-weight:900;margin-bottom:6px;">Him &amp; Him Protected Book</div>
+        <div style="font-size:12px;color:#d8d0e8;margin-bottom:16px;">Reading paused to protect author copyright.</div>
+        <button type="button" id="hh-nr-resume-curtain" class="hh-nr-lock-btn">📖 Resume Reading</button>
+      </div>
+    `;
+    document.body.appendChild(curtain);
+    curtain.querySelector("#hh-nr-resume-curtain").addEventListener("click", () => showPrivacyCurtain(false));
+
+    function renderReaderBody() {
+      const p = getReaderPrefs();
+      modal.className = `theme-${p.theme || "midnight"}`;
+      const ch = chapters[activeChapterIdx] || chapters[0];
+      const vipUnlocked = isVipPassUnlocked();
+      const ageConfirmed = isAge18Confirmed();
+      const needsAgeLock = (novel.isMature18 || (ch && ch.isMature18)) && !ageConfirmed;
+      const needsVipLock = ch && ch.vipOnly && !vipUnlocked;
+      const wmText = `HIM & HIM • ${getTelegramUserLabel()}`;
+      const wmCells = Array.from({ length: 15 }, () => `<span class="hh-nr-wm-item">${wmText}</span>`).join("");
+
+      const chapterTabsHtml = chapters
+        .map((c, idx) => {
+          const lockIco = c.vipOnly && !vipUnlocked ? "🔒 " : "";
+          return `<button type="button" class="hh-nr-ch-pill ${idx === activeChapterIdx ? "is-active" : ""}" data-chidx="${idx}">${lockIco}Ch ${c.num}</button>`;
+        })
+        .join("");
+
+      let pageContentHtml = "";
+      if (!ch) {
+        pageContentHtml = `<div class="hh-nr-lock-card">⏳ Chapters coming soon!</div>`;
+      } else if (needsAgeLock) {
+        pageContentHtml = `
+          <div class="hh-nr-lock-card">
+            <div style="font-size:28px;margin-bottom:6px;">🔞</div>
+            <h3 style="margin:0 0 8px 0;font-size:16px;">18+ Mature Novel Lock</h3>
+            <p style="font-size:12px;line-height:1.6;color:#e4dcf2;margin:0;">
+              This BL novel contains mature themes strictly for readers aged <b>18 and above</b>.<br>
+              මෙම නවකතාව වයස අවුරුදු 18ට වැඩි වැඩිහිටියන්ට පමණක් සුදුසු වේ.
+            </p>
+            <button type="button" class="hh-nr-lock-btn" id="hh-nr-confirm-18">✅ I am 18+ • Unlock Book</button>
+          </div>
+        `;
+      } else if (needsVipLock) {
+        pageContentHtml = `
+          <div class="hh-nr-lock-card">
+            <div style="font-size:28px;margin-bottom:6px;">👑🔒</div>
+            <h3 style="margin:0 0 8px 0;font-size:16px;">VIP Exclusive Chapter</h3>
+            <p style="font-size:12px;line-height:1.6;color:#e4dcf2;margin:0;">
+              <b>${ch.titleSi}</b><br>
+              Unlock full VIP chapters using your active <b>Him &amp; Him VIP Pass</b> via our bot.
+            </p>
+            <button type="button" class="hh-nr-lock-btn" id="hh-nr-go-vip">👑 Unlock via @himandhim_vip_bot</button>
+          </div>
+        `;
+      } else {
+        saveChapterProgress(novel.id, activeChapterIdx);
+        const paras = (ch.content || [])
+          .map((entry) => {
+            if (entry && typeof entry === "object" && entry.img) {
+              const safeCap = entry.caption
+                ? `<figcaption class="hh-nr-figcaption">${entry.caption}</figcaption>`
+                : "";
+              return `
+                <figure class="hh-nr-figure">
+                  <div class="hh-nr-img-frame">
+                    <img class="hh-nr-scene-img" src="${entry.img}" alt="" loading="lazy" draggable="false" onerror="this.closest('.hh-nr-figure').style.display='none'">
+                    <span class="hh-nr-img-badge">HIM &amp; HIM</span>
+                  </div>
+                  ${safeCap}
+                </figure>
+              `;
+            }
+            return `<p>${entry}</p>`;
+          })
+          .join("");
+        pageContentHtml = `
+          <h3 class="hh-nr-ch-heading">${ch.titleSi}<div style="font-size:11.5px;opacity:0.78;margin-top:3px;">${ch.titleEn || ""}</div></h3>
+          <div class="hh-nr-prose" style="font-size:${p.fontSize || 16}px;">${paras}</div>
+          <div class="hh-nr-protect-note">🛡️ Protected Original Work • Copy, Paste &amp; Redistribution Prohibited • © ${novel.author}</div>
+        `;
+      }
+
+      modal.innerHTML = `
+        <div class="hh-nr-topbar">
+          <button type="button" class="hh-nr-close" id="hh-nr-close">❮ Library</button>
+          <div class="hh-nr-controls">
+            <button type="button" class="hh-nr-ctrl-btn" id="hh-nr-font-down">A-</button>
+            <button type="button" class="hh-nr-ctrl-btn" id="hh-nr-font-up">A+</button>
+            <button type="button" class="hh-nr-ctrl-btn ${p.theme === "midnight" ? "is-on" : ""}" data-nrtheme="midnight">🌙</button>
+            <button type="button" class="hh-nr-ctrl-btn ${p.theme === "sepia" ? "is-on" : ""}" data-nrtheme="sepia">📜</button>
+            <button type="button" class="hh-nr-ctrl-btn ${p.theme === "velvet" ? "is-on" : ""}" data-nrtheme="velvet">🖤</button>
+          </div>
+        </div>
+
+        <div class="hh-nr-scroll" id="hh-nr-scroll">
+          <div class="hh-nr-book-shell">
+            <div class="hh-nr-book-header">
+              <img class="hh-nr-book-cover" src="${novel.coverUrl}" alt="${novel.titleEn}" onerror="this.style.display='none'">
+              <div style="min-width:0;">
+                <div class="hh-nr-book-title">${novel.titleSi}</div>
+                <div style="font-size:11.5px;font-weight:700;color:#2ee6d6;">${novel.titleEn}</div>
+                <span class="hh-nr-book-author">✍️ Author: ${novel.author}</span>
+              </div>
+            </div>
+
+            <div class="hh-nr-chapter-bar">${chapterTabsHtml}</div>
+
+            <div class="hh-nr-page-stage">
+              <div class="hh-nr-watermark-grid" aria-hidden="true">${wmCells}</div>
+              ${pageContentHtml}
+            </div>
+
+            <div class="hh-nr-nav-footer">
+              <button type="button" class="hh-nr-nav-btn" id="hh-nr-prev" ${activeChapterIdx <= 0 ? "disabled" : ""}>❮ Prev Chapter</button>
+              <span style="font-size:11px;font-weight:800;color:var(--nr-muted);">${activeChapterIdx + 1} / ${chapters.length}</span>
+              <button type="button" class="hh-nr-nav-btn" id="hh-nr-next" ${activeChapterIdx >= chapters.length - 1 ? "disabled" : ""}>Next Chapter ❯</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      modal.querySelector("#hh-nr-close").addEventListener("click", () => {
+        modal.remove();
+        curtain.remove();
+        renderNovelsShelf();
+      });
+
+      modal.querySelector("#hh-nr-font-down").addEventListener("click", () => {
+        const next = Object.assign({}, getReaderPrefs());
+        next.fontSize = Math.max(13, (next.fontSize || 16) - 1);
+        saveReaderPrefs(next);
+        renderReaderBody();
+      });
+
+      modal.querySelector("#hh-nr-font-up").addEventListener("click", () => {
+        const next = Object.assign({}, getReaderPrefs());
+        next.fontSize = Math.min(24, (next.fontSize || 16) + 1);
+        saveReaderPrefs(next);
+        renderReaderBody();
+      });
+
+      modal.querySelectorAll("[data-nrtheme]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const next = Object.assign({}, getReaderPrefs(), { theme: btn.dataset.nrtheme });
+          saveReaderPrefs(next);
+          renderReaderBody();
+        });
+      });
+
+      modal.querySelectorAll(".hh-nr-ch-pill").forEach((pill) => {
+        pill.addEventListener("click", () => {
+          activeChapterIdx = parseInt(pill.dataset.chidx, 10) || 0;
+          renderReaderBody();
+          const sc = modal.querySelector("#hh-nr-scroll");
+          if (sc) sc.scrollTop = 0;
+        });
+      });
+
+      const prevBtn = modal.querySelector("#hh-nr-prev");
+      const nextBtn = modal.querySelector("#hh-nr-next");
+      if (prevBtn) {
+        prevBtn.addEventListener("click", () => {
+          if (activeChapterIdx > 0) {
+            activeChapterIdx -= 1;
+            renderReaderBody();
+            const sc = modal.querySelector("#hh-nr-scroll");
+            if (sc) sc.scrollTop = 0;
+          }
+        });
+      }
+      if (nextBtn) {
+        nextBtn.addEventListener("click", () => {
+          if (activeChapterIdx < chapters.length - 1) {
+            activeChapterIdx += 1;
+            renderReaderBody();
+            const sc = modal.querySelector("#hh-nr-scroll");
+            if (sc) sc.scrollTop = 0;
+          }
+        });
+      }
+
+      const ageBtn = modal.querySelector("#hh-nr-confirm-18");
+      if (ageBtn) {
+        ageBtn.addEventListener("click", () => {
+          confirmAge18Now();
+          renderReaderBody();
+        });
+      }
+
+      const vipBtn = modal.querySelector("#hh-nr-go-vip");
+      if (vipBtn) {
+        vipBtn.addEventListener("click", () => openBotLink());
+      }
+    }
+
+    renderReaderBody();
+    document.body.appendChild(modal);
+  }
+
+  window.openBLNovelReader = openNovelReader;
+
+  function bootNovelsUniverse() {
+    renderNovelsShelf();
+    const obs = new MutationObserver(() => {
+      const sec = document.getElementById("hh-novels-section");
+      if (sec && !sec.dataset.blUpgraded) {
+        renderNovelsShelf();
+      }
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+    setTimeout(renderNovelsShelf, 350);
+    setTimeout(renderNovelsShelf, 900);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootNovelsUniverse);
+  } else {
+    bootNovelsShelf();
+  }
+})();
