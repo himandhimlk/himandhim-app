@@ -4790,3 +4790,182 @@ window.HHUserStore = (function () {
     mountUniverse();
   }
 })();
+
+// ============================================================================
+// HH_LIVE_18_CUTOUTS_V1: 2 Animated Cutout Characters on the 18+ Notice
+// ============================================================================
+(function initLive18NoticeCutouts() {
+  if (typeof window === "undefined") return;
+
+  function ensureCutoutStyles() {
+    if (document.getElementById("hh-live-18-cutout-styles")) return;
+    const style = document.createElement("style");
+    style.id = "hh-live-18-cutout-styles";
+    style.textContent = `
+      #hh-live-18-cutout-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 8px 0 12px 0;
+        padding: 8px 10px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, rgba(238, 93, 183, 0.16), rgba(14, 9, 28, 0.92), rgba(46, 230, 214, 0.16));
+        border: 1px solid rgba(255, 209, 102, 0.35);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        pointer-events: none;
+      }
+      .hh-18-actor {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+      }
+      .hh-18-actor.is-left {
+        animation: hh18ActorLeft 2.6s ease-in-out infinite;
+      }
+      .hh-18-actor.is-right {
+        flex-direction: row-reverse;
+        text-align: right;
+        animation: hh18ActorRight 2.6s ease-in-out infinite;
+      }
+      .hh-18-cutout-box {
+        position: relative;
+        width: 46px;
+        height: 52px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 13px;
+        background: radial-gradient(circle at 30% 25%, rgba(255, 209, 102, 0.28), rgba(18, 9, 34, 0.95));
+        border: 1px solid rgba(238, 93, 183, 0.55);
+        box-shadow: 0 8px 16px rgba(0, 0, 0, 0.65);
+      }
+      .hh-18-actor.is-right .hh-18-cutout-box {
+        border-color: rgba(46, 230, 214, 0.55);
+      }
+      .hh-18-cutout-img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        border-radius: 12px;
+      }
+      .hh-18-cutout-emoji {
+        font-size: 26px;
+        line-height: 1;
+        animation: hh18Bob 1.9s ease-in-out infinite;
+      }
+      .hh-18-actor.is-right .hh-18-cutout-emoji {
+        animation-delay: 0.45s;
+      }
+      .hh-18-actor-label {
+        font-size: 10px;
+        font-weight: 800;
+        line-height: 1.25;
+        color: #ffe29a;
+      }
+      .hh-18-actor-sub {
+        display: block;
+        font-size: 9px;
+        font-weight: 700;
+        color: #e4dcf2;
+        opacity: 0.9;
+      }
+      @keyframes hh18ActorLeft {
+        0%, 100% { transform: translateX(0px) rotate(-1.5deg); }
+        50% { transform: translateX(4px) rotate(2deg); }
+      }
+      @keyframes hh18ActorRight {
+        0%, 100% { transform: translateX(0px) rotate(1.5deg); }
+        50% { transform: translateX(-4px) rotate(-2deg); }
+      }
+      @keyframes hh18Bob {
+        0%, 100% { transform: translateY(0px) scale(1); }
+        50% { transform: translateY(-3px) scale(1.08); }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function find18PlusModalCard() {
+    const allEls = Array.from(document.querySelectorAll("div, section, article, dialog"));
+    for (const el of allEls) {
+      const txt = el.textContent || "";
+      if (
+        (txt.includes("18+ ADULTS ONLY") || txt.includes("වැඩිහිටියන්ට පමණයි (18+)")) &&
+        (txt.includes("18+") && (txt.includes("Exit") || txt.includes("පිටවන්න"))) &&
+        el.offsetHeight > 220 &&
+        el.offsetHeight < window.innerHeight * 1.15 &&
+        el.offsetWidth > 220 &&
+        el.querySelectorAll("button").length >= 2
+      ) {
+        return el;
+      }
+    }
+    return null;
+  }
+
+  function attachCutoutsTo18Modal() {
+    ensureCutoutStyles();
+    if (document.getElementById("hh-live-18-cutout-banner")) return;
+
+    const card = find18PlusModalCard();
+    if (!card) return;
+
+    const headingEl = Array.from(card.querySelectorAll("h1, h2, h3, h4, p, div")).find((node) => {
+      const t = (node.textContent || "").trim();
+      return (
+        (t.includes("වැඩිහිටියන්ට පමණයි (18+)") || t.includes("18+ Adults Only")) &&
+        node.children.length === 0 &&
+        node.offsetHeight > 0
+      );
+    });
+
+    const banner = document.createElement("div");
+    banner.id = "hh-live-18-cutout-banner";
+    banner.setAttribute("aria-hidden", "true");
+    banner.innerHTML = `
+      <div class="hh-18-actor is-left">
+        <div class="hh-18-cutout-box">
+          <img class="hh-18-cutout-img" src="age18_cutout_left.png" alt="" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';">
+          <span class="hh-18-cutout-emoji">🛡️</span>
+        </div>
+        <div class="hh-18-actor-label">
+          18+ GUARD
+          <span class="hh-18-actor-sub">Age Check</span>
+        </div>
+      </div>
+      <div class="hh-18-actor is-right">
+        <div class="hh-18-cutout-box">
+          <img class="hh-18-cutout-img" src="age18_cutout_right.png" alt="" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';">
+          <span class="hh-18-cutout-emoji">📜</span>
+        </div>
+        <div class="hh-18-actor-label">
+          STORY NOTICE
+          <span class="hh-18-actor-sub">Mature BL</span>
+        </div>
+      </div>
+    `;
+
+    if (headingEl && headingEl.parentNode) {
+      headingEl.parentNode.insertBefore(banner, headingEl.nextSibling);
+    } else {
+      card.prepend(banner);
+    }
+  }
+
+  function startWatcher() {
+    attachCutoutsTo18Modal();
+    const obs = new MutationObserver(() => attachCutoutsTo18Modal());
+    obs.observe(document.body, { childList: true, subtree: true });
+    setTimeout(attachCutoutsTo18Modal, 200);
+    setTimeout(attachCutoutsTo18Modal, 800);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", startWatcher);
+  } else {
+    startWatcher();
+  }
+})();
