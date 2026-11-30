@@ -4136,6 +4136,7 @@ window.HHUserStore = (function () {
 
     const modal = document.createElement("div");
     modal.id = "hh-audio-vip-modal";
+    // HH_VIP_10AM_10PM_NOTICE_V1
     modal.innerHTML = `
       <div class="hh-avg-box">
         <div class="hh-avg-badge">👑 VIP OST LIBRARY</div>
@@ -4144,8 +4145,12 @@ window.HHUserStore = (function () {
           <b>${album.dramaSi}</b> — <i>${track.titleSi}</i><br>
           Full drama soundtrack streaming is reserved for active <b>Him &amp; Him VIP</b> members. We saved your song at <b>${resumeSec}s</b> so you can resume anytime after returning!
         </p>
+        <div style="margin:10px 0 14px 0;padding:10px 12px;border-radius:14px;background:rgba(255,209,102,0.12);border:1px solid rgba(255,209,102,0.42);font-size:11.5px;line-height:1.55;color:#ffe29a;">
+          🕙 <b>First-Time Access &amp; Approvals:</b> You can request your first VIP unlock or join anytime daily between <b>10:00 AM – 10:00 PM</b>.<br>
+          <span style="color:#ffd6ef;font-size:11px;">(පළමු වරට VIP ප්‍රවේශය ඉල්ලුම් කිරීම සහ අනුමත කිරීම් සෑම දිනකම <b>පෙ.ව. 10:00 සිට ප.ව. 10:00 දක්වා</b> සිදු කෙරේ. එක් වරක් සක්‍රිය කළ පසු 24/7 ඕනෑම වේලාවක ඇසිය හැක.)</span>
+        </div>
         <div class="hh-avg-actions">
-          <button type="button" class="hh-avg-btn-vip" id="hh-avg-go-vip">👑 Join / Verify in VIP Bot</button>
+          <button type="button" class="hh-avg-btn-vip" id="hh-avg-go-vip">👑 Request Access / Verify (10 AM – 10 PM)</button>
           ${track.audioUrl && track.previewSec > 0 ? `<button type="button" class="hh-avg-btn-sec" id="hh-avg-preview">▶ Play ${track.previewSec}s Preview</button>` : ""}
           <button type="button" class="hh-avg-btn-sec" id="hh-avg-close">Close</button>
         </div>
@@ -6799,7 +6804,11 @@ window.HHUserStore = (function () {
               <b>${ch.titleSi}</b><br>
               Unlock full VIP chapters using your active <b>Him &amp; Him VIP Pass</b> via our bot.
             </p>
-            <button type="button" class="hh-nr-lock-btn" id="hh-nr-go-vip">👑 Unlock via @himandhim_vip_bot</button>
+            <div style="margin:12px auto 4px auto;max-width:440px;padding:10px 12px;border-radius:14px;background:rgba(255,209,102,0.12);border:1px solid rgba(255,209,102,0.42);font-size:11.5px;line-height:1.55;color:#ffe29a;">
+              🕙 <b>First-Time Access &amp; Approvals:</b> You can request your first VIP unlock or join anytime daily between <b>10:00 AM – 10:00 PM</b>.<br>
+              <span style="color:#ffd6ef;font-size:11px;">(පළමු වරට VIP ප්‍රවේශය ඉල්ලුම් කිරීම සහ අනුමත කිරීම් සෑම දිනකම <b>පෙ.ව. 10:00 සිට ප.ව. 10:00 දක්වා</b> සිදු කෙරේ. එක් වරක් සක්‍රිය කළ පසු 24/7 ඕනෑම වේලාවක කියවිය හැක.)</span>
+            </div>
+            <button type="button" class="hh-nr-lock-btn" id="hh-nr-go-vip">👑 Request Access via @himandhim_vip_bot</button>
           </div>
         `;
       } else {
