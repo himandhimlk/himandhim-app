@@ -8,8 +8,8 @@ window.HH_CUSTOM_AUDIO_ALBUMS = [
     "accentGradient": "linear-gradient(135deg, rgba(124, 50, 17, 0.72), rgba(14, 9, 28, 0.96))",
     "tracks": [
       { "copyright": "© Him & Him (Pixilon) • VIP Personal Listening Only — Recording, downloading, or re-uploading prohibited.", "coverUrl": "", "lyricsEn": "", "lyricsSi": "", "artist": "Him & Him",
-        "titleSi": "01. Virala Husma Theme Song",
-        "titleEn": "Virala Husma Theme Song",
+        "titleSi": "01. විරල හුස්ම තේමා ගීතය",
+        "titleEn": "01. Virala Husma Theme Song",
         "duration": "",
         "audioUrl": "audio/01_virala_husma/virala_husma_theme_song.mp3",
         "vipOnly": true,

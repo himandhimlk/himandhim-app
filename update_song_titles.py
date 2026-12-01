@@ -432,13 +432,12 @@ save_grouped_mappings(grouped_albums, album_map, active_tracks, unmatched_tracks
 SONGS_DATA.write_text(updated_songs_code, encoding="utf-8")
 
 
-# ==================== 2. UPGRADE dramas.js (LANGUAGE-SWITCHER SYNC V2) ====================
+# ==================== 2. UPGRADE dramas.js (PRO PLAYER UI + LANG SYNC V3) ====================
 SONGS_PRO_JS = r'''// ============================================================================
-// HH_SONGS_PRO_UPGRADE_V2:
-// 1) Syncs Track Titles, Album Names, Lyrics Credits, Copyright & Favorites
-//    instantly with the Mini App's Sinhala / English Language Switcher
-// 2) Locked Artist ("Him & Him") + Editable Bilingual "Lyrics by" Credits
-// 3) Visible Copyright Restrictions on every song & bottom music player
+// HH_SONGS_PRO_UPGRADE_V3:
+// 1) Clean 5-Row Spotify-Style Mini Player (Header | Seek | Controls | Volume | Copyright)
+// 2) Full Sinhala / English Language Switcher Sync (Titles, Albums, Credits, Copyright, Favorites)
+// 3) Locked Artist ("Him & Him") + Editable Bilingual "Lyrics by" Credits
 // 4) Separate Album Art per song + Per-Subscriber Favorite Songs section
 // ============================================================================
 (function initSongsProUpgrade() {
@@ -448,6 +447,206 @@ SONGS_PRO_JS = r'''// ==========================================================
   let favSectionExpanded = true;
   let refreshTimer = null;
   let lastLangSeen = "";
+
+  function injectProPlayerStyles() {
+    if (document.getElementById("hh-pro-player-css")) return;
+    const style = document.createElement("style");
+    style.id = "hh-pro-player-css";
+    style.textContent = `
+      .hh-pro-mp-dock {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 10px !important;
+        padding: 14px 16px 12px !important;
+        border-radius: 20px !important;
+        background: linear-gradient(170deg, rgba(22, 16, 42, 0.97) 0%, rgba(10, 8, 22, 0.99) 100%) !important;
+        border: 1px solid rgba(46, 230, 214, 0.28) !important;
+        box-shadow: 0 14px 40px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+        backdrop-filter: blur(18px) !important;
+        -webkit-backdrop-filter: blur(18px) !important;
+        box-sizing: border-box !important;
+        overflow: hidden !important;
+      }
+      .hh-pro-mp-top {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        flex-wrap: nowrap !important;
+        gap: 12px !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      .hh-pro-mp-top > img,
+      .hh-pro-mp-cover {
+        width: 54px !important;
+        height: 54px !important;
+        min-width: 54px !important;
+        max-width: 54px !important;
+        border-radius: 12px !important;
+        object-fit: cover !important;
+        flex-shrink: 0 !important;
+        border: 1px solid rgba(255, 255, 255, 0.2) !important;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45) !important;
+        margin: 0 !important;
+      }
+      .hh-pro-mp-meta {
+        flex: 1 1 0% !important;
+        min-width: 0 !important;
+        width: auto !important;
+        max-width: 100% !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: center !important;
+        gap: 3px !important;
+        overflow: hidden !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .hh-pro-mp-meta .hh-mp-track {
+        display: block !important;
+        font-size: 14.5px !important;
+        font-weight: 800 !important;
+        color: #ffffff !important;
+        line-height: 1.25 !important;
+        letter-spacing: 0.1px !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .hh-pro-mp-meta .hh-mp-album {
+        display: block !important;
+        font-size: 11.5px !important;
+        font-weight: 600 !important;
+        color: #c8bfe8 !important;
+        line-height: 1.25 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .hh-pro-mp-credits {
+        display: block !important;
+        font-size: 10.5px !important;
+        font-weight: 600 !important;
+        color: #5ef2e4 !important;
+        line-height: 1.25 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .hh-pro-mp-right {
+        display: flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        flex-shrink: 0 !important;
+        margin-left: auto !important;
+      }
+      #hh-pro-mp-fav {
+        width: 36px !important;
+        height: 36px !important;
+        min-width: 36px !important;
+        border-radius: 50% !important;
+        border: 1px solid rgba(255, 255, 255, 0.18) !important;
+        background: rgba(255, 255, 255, 0.07) !important;
+        color: #fff !important;
+        font-size: 16px !important;
+        line-height: 1 !important;
+        cursor: pointer !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 0 !important;
+        transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease !important;
+      }
+      #hh-pro-mp-fav:active { transform: scale(0.9); }
+      #hh-pro-mp-fav.is-fav {
+        border-color: rgba(255, 95, 126, 0.8) !important;
+        background: rgba(255, 95, 126, 0.18) !important;
+        box-shadow: 0 0 14px rgba(255, 95, 126, 0.3) !important;
+      }
+      .hh-pro-mp-volrow {
+        display: flex !important;
+        align-items: center !important;
+        gap: 10px !important;
+        width: 100% !important;
+        padding: 6px 12px !important;
+        border-radius: 12px !important;
+        background: rgba(255, 255, 255, 0.045) !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        box-sizing: border-box !important;
+        margin: 0 !important;
+      }
+      .hh-pro-mp-volrow #hh-mp-mute {
+        width: 28px !important;
+        height: 28px !important;
+        min-width: 28px !important;
+        flex-shrink: 0 !important;
+        margin: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+      }
+      .hh-pro-mp-volrow input[type="range"] {
+        flex: 1 1 auto !important;
+        width: 100% !important;
+        max-width: none !important;
+        min-width: 0 !important;
+        margin: 0 !important;
+        accent-color: #2ee6d6 !important;
+        cursor: pointer !important;
+      }
+      .hh-pro-mp-volpct {
+        font-size: 11px !important;
+        font-weight: 700 !important;
+        color: #8ff7ee !important;
+        min-width: 36px !important;
+        text-align: right !important;
+        flex-shrink: 0 !important;
+        font-variant-numeric: tabular-nums !important;
+      }
+      #hh-pro-mp-copyright {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+        width: 100% !important;
+        padding: 6px 10px !important;
+        border-radius: 10px !important;
+        background: rgba(46, 230, 214, 0.06) !important;
+        border: 1px solid rgba(46, 230, 214, 0.16) !important;
+        font-size: 10px !important;
+        line-height: 1.35 !important;
+        color: #d6cef0 !important;
+        cursor: pointer !important;
+        box-sizing: border-box !important;
+        margin: 0 !important;
+      }
+      #hh-pro-mp-copyright:hover {
+        background: rgba(46, 230, 214, 0.12) !important;
+        border-color: rgba(46, 230, 214, 0.32) !important;
+      }
+      .hh-pro-mp-cr-pill {
+        background: rgba(46, 230, 214, 0.14) !important;
+        color: #5ef2e4 !important;
+        font-weight: 700 !important;
+        padding: 2px 8px !important;
+        border-radius: 999px !important;
+        flex-shrink: 0 !important;
+        white-space: nowrap !important;
+      }
+    `;
+    document.head.appendChild(style);
+  }
 
   function escHtml(str) {
     return String(str || "")
@@ -467,34 +666,34 @@ SONGS_PRO_JS = r'''// ==========================================================
   }
 
   function detectActiveLang() {
-    // 1. Check lexical & window language variables used by the Mini App
     const candidates = [];
     try { if (typeof currentLang !== "undefined") candidates.push(currentLang); } catch (e) {}
+    try { if (typeof currentLanguage !== "undefined") candidates.push(currentLanguage); } catch (e) {}
     try { if (typeof appLang !== "undefined") candidates.push(appLang); } catch (e) {}
     try { if (typeof selectedLang !== "undefined") candidates.push(selectedLang); } catch (e) {}
     try { if (typeof activeLang !== "undefined") candidates.push(activeLang); } catch (e) {}
     try { if (typeof lang !== "undefined" && typeof lang === "string") candidates.push(lang); } catch (e) {}
     candidates.push(
       window.currentLang,
+      window.currentLanguage,
       window.appLang,
       window.selectedLang,
       window.activeLang,
       window.hhLang,
-      window.lang
+      window.lang,
+      document.documentElement && document.documentElement.lang
     );
     for (let i = 0; i < candidates.length; i++) {
       const norm = normalizeLangValue(candidates[i]);
       if (norm) return norm;
     }
 
-    // 2. Check data-lang on html or body
     const dLang = normalizeLangValue(
       (document.body && document.body.dataset && document.body.dataset.lang) ||
       (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.lang)
     );
     if (dLang) return dLang;
 
-    // 3. Check localStorage language keys
     try {
       const prefKeys = ["hh_lang", "hhLang", "app_lang", "appLang", "currentLang", "selectedLang", "lang", "language", "site_lang"];
       for (let i = 0; i < prefKeys.length; i++) {
@@ -510,7 +709,6 @@ SONGS_PRO_JS = r'''// ==========================================================
       }
     } catch (e) {}
 
-    // 4. Check active language button in DOM
     try {
       const activeBtn = document.querySelector(
         "[data-lang].active, [data-lang][aria-pressed='true'], .lang-btn.active, .lang-switch .active"
@@ -522,14 +720,13 @@ SONGS_PRO_JS = r'''// ==========================================================
       }
     } catch (e) {}
 
-    // 5. Fallback: inspect visible app UI headers/tabs outside song titles
     try {
       const uiNodes = document.querySelectorAll("header, nav, h1, h2, h3, .tab, .nav-btn, button");
       let siHits = 0;
       let enHits = 0;
       for (let i = 0; i < uiNodes.length; i++) {
         const el = uiNodes[i];
-        if (el.closest(".hh-pro-ui") || el.closest(".hh-mp-track") || el.closest(".hh-mp-album")) continue;
+        if (el.closest(".hh-pro-ui") || el.closest(".hh-pro-mp-dock")) continue;
         if (el.querySelector(".hh-pro-track-marker, .hh-pro-album-marker")) continue;
         const txt = (el.textContent || "").trim();
         if (!txt || txt.length > 80) continue;
@@ -625,9 +822,7 @@ SONGS_PRO_JS = r'''// ==========================================================
     for (let i = 0; i < albums.length; i++) {
       const a = albums[i];
       if (!a) continue;
-      if (a.id === albumKey || a.dramaEn === albumKey || a.dramaSi === albumKey) {
-        return a;
-      }
+      if (a.id === albumKey || a.dramaEn === albumKey || a.dramaSi === albumKey) return a;
     }
     return null;
   }
@@ -643,9 +838,7 @@ SONGS_PRO_JS = r'''// ==========================================================
     }
     const targetFile = targetKey.split("/").pop();
     for (let i = 0; i < entries.length; i++) {
-      if (entries[i].key.split("/").pop() === targetFile) {
-        return entries[i];
-      }
+      if (entries[i].key.split("/").pop() === targetFile) return entries[i];
     }
     return null;
   }
@@ -850,7 +1043,7 @@ SONGS_PRO_JS = r'''// ==========================================================
         const row = findClickableRowForMarker(markers[i]);
         if (row) {
           row.click();
-          setTimeout(() => enhanceMiniPlayer(), 150);
+          setTimeout(() => enhanceMiniPlayer(), 140);
           return;
         }
       }
@@ -870,7 +1063,7 @@ SONGS_PRO_JS = r'''// ==========================================================
                 const row = findClickableRowForMarker(freshMarkers[j]);
                 if (row) {
                   row.click();
-                  setTimeout(() => enhanceMiniPlayer(), 150);
+                  setTimeout(() => enhanceMiniPlayer(), 140);
                   return;
                 }
               }
@@ -898,29 +1091,51 @@ SONGS_PRO_JS = r'''// ==========================================================
     setTimeout(() => enhanceMiniPlayer(entry), 120);
   }
 
-  // ---- Update Album Card Titles to Match Active Language ----
-  function enhanceAlbumHeaders(lang) {
-    document.querySelectorAll(".hh-pro-album-title").forEach((titleEl) => {
-      const aKey = titleEl.getAttribute("data-hh-album");
-      const album = findAlbumByKey(aKey);
-      if (!album) return;
-      const desired = pickAlbumTitle(album, lang);
-      if (desired && titleEl.textContent !== desired) {
-        titleEl.textContent = desired;
+  // ---- Locate the TRUE Outer Mini Player Container (Never Just the Top Row) ----
+  function findOuterMiniPlayer(mpTrackEl) {
+    let cur = mpTrackEl.parentElement;
+    let best = cur;
+    for (let depth = 0; depth < 8 && cur && cur !== document.body; depth++) {
+      const st = window.getComputedStyle(cur);
+      const isFixed = st && (st.position === "fixed" || st.position === "sticky");
+      const idCls = ((cur.id || "") + " " + (typeof cur.className === "string" ? cur.className : "")).toLowerCase();
+      const btnCount = cur.querySelectorAll("button").length;
+      const rangeCount = cur.querySelectorAll('input[type="range"]').length;
+
+      if (btnCount >= 3 && rangeCount >= 1) {
+        best = cur;
+        if (isFixed || /mini|player|dock|audio/.test(idCls)) {
+          return cur;
+        }
       }
-    });
+      cur = cur.parentElement;
+    }
+    return best;
   }
 
-  // ---- Enhance Bottom Mini Player (Language-Synced Single Title + Cover + Heart + Copyright) ----
+  function syncVolumePercentLabel(engine, pctEl, volSlider) {
+    if (!pctEl) return;
+    let pct = 100;
+    if (engine) {
+      pct = engine.muted ? 0 : Math.round((engine.volume || 0) * 100);
+    } else if (volSlider) {
+      const val = parseFloat(volSlider.value || "1");
+      const max = parseFloat(volSlider.max || "1") || 1;
+      pct = Math.round((val / max) * 100);
+    }
+    pctEl.textContent = pct + "%";
+  }
+
+  // ---- Clean 5-Row Mini Player Layout ----
   function enhanceMiniPlayer(forcedEntry) {
+    injectProPlayerStyles();
+
     const mpTrackEl = document.querySelector(".hh-mp-track");
     if (!mpTrackEl) return;
 
-    let dock = mpTrackEl.parentElement;
-    while (dock && dock !== document.body && !dock.querySelector("#hh-mp-mute") && dock.parentElement !== document.body) {
-      dock = dock.parentElement;
-    }
-    if (!dock) return;
+    const outerPlayer = findOuterMiniPlayer(mpTrackEl);
+    if (!outerPlayer) return;
+    outerPlayer.classList.add("hh-pro-mp-dock");
 
     const engine = document.getElementById("hh-spotify-audio-engine");
     const activeSrc = (engine && (engine.currentSrc || engine.getAttribute("src") || engine.dataset.hhFavActiveUrl)) || "";
@@ -934,99 +1149,204 @@ SONGS_PRO_JS = r'''// ==========================================================
     const lyricsText = pickLyricsCredit(entry.track, lang);
     const favNow = isFavorite(entry.track.audioUrl);
 
-    // 1. Single-language track title synced to switcher
+    // 1. Identify text stack (.hh-pro-mp-meta) and top header row (.hh-pro-mp-top)
+    const textWrap = mpTrackEl.parentElement;
+    if (!textWrap) return;
+    textWrap.classList.add("hh-pro-mp-meta");
+
+    let topRow = textWrap.parentElement;
+    if (!topRow || topRow === outerPlayer) {
+      topRow = outerPlayer.querySelector(".hh-pro-mp-top");
+      if (!topRow) {
+        topRow = document.createElement("div");
+        topRow.className = "hh-pro-mp-top";
+        outerPlayer.insertBefore(topRow, outerPlayer.firstChild);
+      }
+      if (textWrap.parentElement !== topRow) topRow.appendChild(textWrap);
+    } else {
+      topRow.classList.add("hh-pro-mp-top");
+    }
+
+    // 2. Relocate Mute Button + Volume Slider into dedicated Row 4 (.hh-pro-mp-volrow)
+    const muteBtn = outerPlayer.querySelector("#hh-mp-mute");
+    if (muteBtn) {
+      let volRow = outerPlayer.querySelector(".hh-pro-mp-volrow");
+      if (!volRow) {
+        volRow = document.createElement("div");
+        volRow.className = "hh-pro-ui hh-pro-mp-volrow";
+        outerPlayer.appendChild(volRow);
+      }
+
+      const oldMuteParent = muteBtn.parentElement;
+      let volSlider =
+        outerPlayer.querySelector('#hh-mp-vol, #hh-mp-volume, input[type="range"][id*="vol"], input[type="range"][class*="vol"]') ||
+        (oldMuteParent && oldMuteParent !== outerPlayer ? oldMuteParent.querySelector('input[type="range"]') : null) ||
+        topRow.querySelector('input[type="range"]');
+
+      if (muteBtn.parentElement !== volRow) {
+        volRow.appendChild(muteBtn);
+      }
+      if (volSlider && volSlider.parentElement !== volRow) {
+        volRow.appendChild(volSlider);
+      }
+
+      let pctEl = volRow.querySelector(".hh-pro-mp-volpct");
+      if (!pctEl) {
+        pctEl = document.createElement("span");
+        pctEl.className = "hh-pro-ui hh-pro-mp-volpct";
+        volRow.appendChild(pctEl);
+      }
+      syncVolumePercentLabel(engine, pctEl, volSlider);
+
+      if (volSlider && !volSlider.dataset.hhPctHooked) {
+        volSlider.dataset.hhPctHooked = "1";
+        volSlider.addEventListener("input", () => syncVolumePercentLabel(engine, pctEl, volSlider));
+      }
+      if (engine && !engine.dataset.hhPctHooked) {
+        engine.dataset.hhPctHooked = "1";
+        engine.addEventListener("volumechange", () => {
+          const livePct = document.querySelector(".hh-pro-mp-volpct");
+          syncVolumePercentLabel(engine, livePct, volSlider);
+        });
+      }
+
+      // Hide old wrapper if it became empty so it doesn't add stray gap inside topRow
+      if (
+        oldMuteParent &&
+        oldMuteParent !== outerPlayer &&
+        oldMuteParent !== topRow &&
+        oldMuteParent !== volRow &&
+        oldMuteParent.children.length === 0
+      ) {
+        oldMuteParent.style.display = "none";
+      }
+    }
+
+    // 3. Per-Song Album Art on the Left of Top Row
+    if (coverUrl) {
+      let img = topRow.querySelector("img") || outerPlayer.querySelector(".hh-pro-mp-cover");
+      if (img) {
+        if (img.parentElement !== topRow) topRow.insertBefore(img, topRow.firstChild);
+        if (img.getAttribute("data-hh-applied-cover") !== coverUrl) {
+          img.src = coverUrl;
+          img.setAttribute("data-hh-applied-cover", coverUrl);
+        }
+        img.classList.add("hh-pro-mp-cover");
+      } else {
+        img = document.createElement("img");
+        img.className = "hh-pro-ui hh-pro-mp-cover";
+        img.src = coverUrl;
+        img.alt = trackTitle;
+        img.setAttribute("data-hh-applied-cover", coverUrl);
+        topRow.insertBefore(img, topRow.firstChild);
+      }
+    }
+
+    // 4. Crisp 3-Line Metadata Stack (Title | Album | Locked Artist + Lyrics)
     if (mpTrackEl.textContent !== trackTitle) {
       mpTrackEl.textContent = trackTitle;
     }
 
-    // 2. Per-song cover art
-    if (coverUrl) {
-      let img = dock.querySelector("img");
-      if (img) {
-        if (img.getAttribute("data-hh-applied-cover") !== coverUrl) {
-          img.src = coverUrl;
-          img.setAttribute("data-hh-applied-cover", coverUrl);
-          img.style.objectFit = "cover";
-        }
-      } else {
-        const textWrap = mpTrackEl.parentElement;
-        if (textWrap && textWrap.parentElement) {
-          img = document.createElement("img");
-          img.className = "hh-pro-ui hh-pro-mp-cover";
-          img.src = coverUrl;
-          img.alt = trackTitle;
-          img.setAttribute("data-hh-applied-cover", coverUrl);
-          img.style.cssText = "width:42px;height:42px;border-radius:8px;object-fit:cover;flex-shrink:0;border:1px solid rgba(255,255,255,0.18);";
-          textWrap.parentElement.insertBefore(img, textWrap);
-        }
-      }
-    }
-
-    // 3. Language-synced album title + Locked Artist ("Him & Him") + Lyrics credit
-    const mpAlbumEl = dock.querySelector(".hh-mp-album");
+    const mpAlbumEl = textWrap.querySelector(".hh-mp-album") || outerPlayer.querySelector(".hh-mp-album");
     if (mpAlbumEl) {
-      const creditHtml =
-        `<div class="hh-pro-ui" style="font-size:10px;color:#8ff7ee;opacity:0.95;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">` +
-        `🎙️ ${escHtml(LOCKED_ARTIST)}${lyricsText ? " • ✍️ " + escHtml(lyricsText) : ""}` +
-        `</div>`;
-      const desiredHtml = `${escHtml(albumTitle)}${creditHtml}`;
-      if (mpAlbumEl.getAttribute("data-hh-mp-meta") !== desiredHtml) {
-        mpAlbumEl.innerHTML = desiredHtml;
-        mpAlbumEl.setAttribute("data-hh-mp-meta", desiredHtml);
+      if (mpAlbumEl.parentElement !== textWrap) textWrap.appendChild(mpAlbumEl);
+      if (mpAlbumEl.textContent !== albumTitle) {
+        mpAlbumEl.textContent = albumTitle;
       }
     }
 
-    // 4. Favorite heart button inside Mini Player
-    let mpFavBtn = dock.querySelector("#hh-pro-mp-fav");
+    let creditsEl = textWrap.querySelector(".hh-pro-mp-credits");
+    if (!creditsEl) {
+      creditsEl = document.createElement("div");
+      creditsEl.className = "hh-pro-ui hh-pro-mp-credits";
+      textWrap.appendChild(creditsEl);
+    }
+    const creditsText = `🎙️ ${LOCKED_ARTIST}${lyricsText ? " • ✍️ " + lyricsText : ""}`;
+    if (creditsEl.textContent !== creditsText) {
+      creditsEl.textContent = creditsText;
+    }
+
+    // 5. Right Action Group inside Top Row (Favorite Heart + Any Native Close Button)
+    let rightGroup = topRow.querySelector(".hh-pro-mp-right");
+    if (!rightGroup) {
+      rightGroup = document.createElement("div");
+      rightGroup.className = "hh-pro-ui hh-pro-mp-right";
+      topRow.appendChild(rightGroup);
+    }
+
+    let mpFavBtn = outerPlayer.querySelector("#hh-pro-mp-fav");
     if (!mpFavBtn) {
       mpFavBtn = document.createElement("button");
       mpFavBtn.type = "button";
       mpFavBtn.id = "hh-pro-mp-fav";
       mpFavBtn.className = "hh-pro-ui";
-      mpFavBtn.style.cssText =
-        "width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,0.2);" +
-        "background:rgba(255,255,255,0.08);color:#fff;font-size:13px;cursor:pointer;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;";
-      const muteBtn = dock.querySelector("#hh-mp-mute");
-      if (muteBtn && muteBtn.parentElement) muteBtn.parentElement.insertBefore(mpFavBtn, muteBtn);
-      else mpTrackEl.parentElement.appendChild(mpFavBtn);
+      mpFavBtn.title = "Save to Favorites";
       mpFavBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         const curKey = mpFavBtn.getAttribute("data-hh-audio");
         if (curKey) toggleFavorite(curKey);
       });
     }
+    if (mpFavBtn.parentElement !== rightGroup) {
+      rightGroup.insertBefore(mpFavBtn, rightGroup.firstChild);
+    }
     mpFavBtn.setAttribute("data-hh-audio", entry.track.audioUrl);
     mpFavBtn.textContent = favNow ? "❤️" : "🤍";
-    mpFavBtn.style.borderColor = favNow ? "rgba(255,95,126,0.75)" : "rgba(255,255,255,0.2)";
+    mpFavBtn.classList.toggle("is-fav", favNow);
 
-    // 5. Language-synced Copyright bar at bottom of Mini Player
-    let crBar = dock.querySelector("#hh-pro-mp-copyright");
+    // Move any stray native close button inside topRow neatly into rightGroup
+    Array.from(topRow.children).forEach((child) => {
+      if (child.tagName === "BUTTON" && child.id !== "hh-pro-mp-fav" && child.id !== "hh-mp-mute") {
+        rightGroup.appendChild(child);
+      }
+    });
+
+    // 6. Full-Width Copyright Footer at the Very Bottom of Outer Player
+    let crBar = outerPlayer.querySelector("#hh-pro-mp-copyright");
     if (!crBar) {
       crBar = document.createElement("div");
       crBar.id = "hh-pro-mp-copyright";
       crBar.className = "hh-pro-ui";
-      crBar.style.cssText =
-        "margin-top:6px;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,0.06);" +
-        "border:1px solid rgba(255,255,255,0.1);font-size:9.5px;line-height:1.35;color:#cfc7ea;" +
-        "display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;";
       crBar.addEventListener("click", (e) => {
         e.stopPropagation();
         const curUrl = (engine && (engine.currentSrc || engine.getAttribute("src"))) || "";
         openCopyrightModal(findTrackEntryByUrl(curUrl) || entry);
       });
-      dock.appendChild(crBar);
+      outerPlayer.appendChild(crBar);
+    } else if (crBar.parentElement !== outerPlayer) {
+      outerPlayer.appendChild(crBar);
     }
+
+    // Ensure Volume Row sits just above Copyright Bar at the bottom of outerPlayer
+    const volRowFinal = outerPlayer.querySelector(".hh-pro-mp-volrow");
+    if (volRowFinal && crBar.previousElementSibling !== volRowFinal) {
+      outerPlayer.insertBefore(volRowFinal, crBar);
+    }
+
     const crText = lang === "en"
-      ? "© Him &amp; Him • VIP Personal Listening Only • No Recording / Re-upload"
-      : "© Him &amp; Him • VIP පෞද්ගලික ශ්‍රවණයට පමණි • පටිගත කිරීම/නැවත පළ කිරීම තහනම්";
+      ? "© Him &amp; Him • VIP Personal Listening Only"
+      : "© Him &amp; Him • VIP පෞද්ගලික ශ්‍රවණයට පමණි";
     const termsLabel = lang === "en" ? "Terms ⓘ" : "විස්තර ⓘ";
-    const crSig = lang + "::cr";
+    const crSig = lang + "::cr_v3";
     if (crBar.getAttribute("data-hh-cr-sig") !== crSig) {
       crBar.setAttribute("data-hh-cr-sig", crSig);
       crBar.innerHTML =
         `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🛡️ ${crText}</span>` +
-        `<span style="color:#2ee6d6;font-weight:700;flex-shrink:0;">${termsLabel}</span>`;
+        `<span class="hh-pro-mp-cr-pill">${termsLabel}</span>`;
     }
+  }
+
+  // ---- Update Album Card Titles to Match Active Language ----
+  function enhanceAlbumHeaders(lang) {
+    document.querySelectorAll(".hh-pro-album-title").forEach((titleEl) => {
+      const aKey = titleEl.getAttribute("data-hh-album");
+      const album = findAlbumByKey(aKey);
+      if (!album) return;
+      const desired = pickAlbumTitle(album, lang);
+      if (desired && titleEl.textContent !== desired) {
+        titleEl.textContent = desired;
+      }
+    });
   }
 
   // ---- Enhance Individual Song Track Rows ----
@@ -1053,7 +1373,6 @@ SONGS_PRO_JS = r'''// ==========================================================
       const coverUrl = getEffectiveCover(entry.album, entry.track);
       const lyricsText = pickLyricsCredit(entry.track, lang);
 
-      // Update per-song cover thumbnail
       if (coverUrl) {
         let thumb = row.querySelector("img.hh-pro-row-thumb") || row.querySelector("img");
         if (thumb) {
@@ -1069,13 +1388,12 @@ SONGS_PRO_JS = r'''// ==========================================================
           thumb.alt = pickTrackTitle(entry.track, lang);
           thumb.setAttribute("data-hh-applied-cover", coverUrl);
           thumb.style.cssText =
-            "width:42px;height:42px;border-radius:8px;object-fit:cover;flex-shrink:0;" +
+            "width:44px;height:44px;border-radius:10px;object-fit:cover;flex-shrink:0;" +
             "margin-right:10px;border:1px solid rgba(255,255,255,0.16);";
           row.insertBefore(thumb, row.firstChild);
         }
       }
 
-      // Language-synced artist + lyrics + copyright meta
       let metaBox = row.querySelector(".hh-pro-row-meta");
       if (!metaBox) {
         metaBox = document.createElement("div");
@@ -1098,14 +1416,13 @@ SONGS_PRO_JS = r'''// ==========================================================
         });
       }
 
-      // Heart button
       let favBtn = row.querySelector(".hh-pro-row-fav");
       if (!favBtn) {
         favBtn = document.createElement("button");
         favBtn.type = "button";
         favBtn.className = "hh-pro-ui hh-pro-row-fav";
         favBtn.style.cssText =
-          "width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,0.18);" +
+          "width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,0.18);" +
           "background:rgba(255,255,255,0.06);color:#fff;font-size:14px;cursor:pointer;flex-shrink:0;" +
           "margin-left:auto;display:inline-flex;align-items:center;justify-content:center;";
         favBtn.addEventListener("click", (e) => {
@@ -1144,7 +1461,7 @@ SONGS_PRO_JS = r'''// ==========================================================
       section.id = "hh-pro-fav-section";
       section.className = "hh-pro-ui";
       section.style.cssText =
-        "margin:10px 0 16px 0;padding:12px 14px;border-radius:14px;" +
+        "margin:10px 0 16px 0;padding:12px 14px;border-radius:16px;" +
         "background:linear-gradient(145deg,rgba(255,77,121,0.14),rgba(46,230,214,0.08));" +
         "border:1px solid rgba(255,107,139,0.32);color:#fff;";
       mountParent.insertBefore(section, hostContainer);
@@ -1176,11 +1493,11 @@ SONGS_PRO_JS = r'''// ==========================================================
             const crSmall = lang === "en" ? "🛡️ © Him &amp; Him • VIP Only" : "🛡️ © Him &amp; Him • VIP පමණි";
             return `
               <div class="hh-pro-fav-item" data-hh-fav-play="${escHtml(item.track.audioUrl)}"
-                   style="display:flex;align-items:center;gap:10px;padding:8px 10px;margin-top:8px;border-radius:11px;background:rgba(15,11,30,0.68);border:1px solid rgba(255,255,255,0.1);cursor:pointer;">
+                   style="display:flex;align-items:center;gap:10px;padding:8px 10px;margin-top:8px;border-radius:12px;background:rgba(15,11,30,0.68);border:1px solid rgba(255,255,255,0.1);cursor:pointer;">
                 ${
                   cov
-                    ? `<img src="${escHtml(cov)}" alt="" style="width:42px;height:42px;border-radius:8px;object-fit:cover;flex-shrink:0;border:1px solid rgba(255,255,255,0.18);">`
-                    : `<div style="width:42px;height:42px;border-radius:8px;background:rgba(46,230,214,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;">🎵</div>`
+                    ? `<img src="${escHtml(cov)}" alt="" style="width:44px;height:44px;border-radius:9px;object-fit:cover;flex-shrink:0;border:1px solid rgba(255,255,255,0.18);">`
+                    : `<div style="width:44px;height:44px;border-radius:9px;background:rgba(46,230,214,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;">🎵</div>`
                 }
                 <div style="flex:1;min-width:0;">
                   <div style="font-size:13px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
@@ -1257,6 +1574,7 @@ SONGS_PRO_JS = r'''// ==========================================================
   }
 
   function bootSongsPro() {
+    injectProPlayerStyles();
     runAllEnhancements();
 
     document.addEventListener(
@@ -1269,7 +1587,6 @@ SONGS_PRO_JS = r'''// ==========================================================
       true
     );
 
-    // Immediately react to any language switcher click
     document.addEventListener(
       "click",
       () => {
@@ -1285,12 +1602,9 @@ SONGS_PRO_JS = r'''// ==========================================================
       true
     );
 
-    // Lightweight watcher for programmatic language switches
     setInterval(() => {
       const curLang = detectActiveLang();
-      if (curLang !== lastLangSeen) {
-        runAllEnhancements();
-      }
+      if (curLang !== lastLangSeen) runAllEnhancements();
     }, 350);
 
     const obs = new MutationObserver((mutations) => {
@@ -1316,7 +1630,7 @@ if DRAMAS_JS.exists():
     d_code = DRAMAS_JS.read_text(encoding="utf-8").replace("\r\n", "\n")
     shutil.copy2(DRAMAS_JS, Path("dramas_bilingual_backup.js"))
 
-    # 1. Remove old V1 static dual-text concatenations so switcher controls single-language display
+    # 1. Clean up any legacy static dual-text concatenations in template strings
     d_code = re.sub(
         r'<!--\s*HH_BILINGUAL_SONG_TITLES_V1\s*-->\s*<div class="hh-mp-track">[\s\S]*?</div>',
         '<div class="hh-mp-track">${track.titleSi}</div>',
@@ -1340,7 +1654,7 @@ if DRAMAS_JS.exists():
         "",
     )
 
-    # 2. Wrap track and album titles in language-swappable spans
+    # 2. Ensure track & album title spans exist for language switching
     new_lines = []
     for ln in d_code.splitlines():
         if "${track.titleSi}" in ln and "hh-mp-track" not in ln and "hh-pro-track-title" not in ln:
@@ -1379,17 +1693,17 @@ if DRAMAS_JS.exists():
 
     d_code = "\n".join(new_lines) + "\n"
 
-    # 3. Install or update HH_SONGS_PRO_UPGRADE_V2 cleanly
+    # 3. Install or upgrade to HH_SONGS_PRO_UPGRADE_V3
     pro_pat = re.compile(
         r"(?:// ={10,}\n)?// HH_SONGS_PRO_UPGRADE_V\d+:[\s\S]*?\(function initSongsProUpgrade\(\) \{[\s\S]*?\n\}\)\(\);",
         re.MULTILINE,
     )
     if pro_pat.search(d_code):
         d_code = pro_pat.sub(lambda _: SONGS_PRO_JS, d_code, count=1)
-        print("✅ Upgraded dramas.js to HH_SONGS_PRO_UPGRADE_V2 (Language Switcher Sync).")
+        print("✅ Upgraded dramas.js to HH_SONGS_PRO_UPGRADE_V3 (Clean 5-Row Mini Player).")
     else:
         d_code = d_code.rstrip() + "\n\n" + SONGS_PRO_JS + "\n"
-        print("✅ Installed HH_SONGS_PRO_UPGRADE_V2 in dramas.js.")
+        print("✅ Installed HH_SONGS_PRO_UPGRADE_V3 in dramas.js.")
 
     DRAMAS_JS.write_text(d_code, encoding="utf-8")
 
@@ -1419,4 +1733,4 @@ if INDEX_HTML.exists():
             print(f"🔄 Bumped index.html to {asset}?v={next_v}")
     INDEX_HTML.write_text(html, encoding="utf-8")
 
-print("🎉 SUCCESS! Put Sinhala on the left of '|' and English on the right in song_titles.txt, then re-run.")
+print("🎉 SUCCESS! Hard-reload http://localhost:8000/index.html (Ctrl + Shift + R) to see the redesigned player.")
