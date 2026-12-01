@@ -4412,8 +4412,7 @@ window.HHUserStore = (function () {
       const clamped = Math.min(1, Math.max(0, vol01));
       window.hhUserSongVolume = clamped;
       player.muted = clamped === 0;
-      const cap = typeof window.hhDuckCap === "number" ? window.hhDuckCap : 0.3;
-      player.volume = window.hhIsTagDucking ? Math.min(clamped, cap) : clamped;
+      player.volume = clamped;
       if (muteBtn) muteBtn.textContent = player.muted ? "🔇" : "🔊";
     };
 
@@ -7121,167 +7120,356 @@ window.HHUserStore = (function () {
 })();
 
 // ============================================================================
-// HH_MID_SONG_TAG_V1: Plays "Him & Him Songs" audio tag once mid-track
-// Place your tag file at audio/him_and_him_songs_tag.mp3 (or .ogg / .m4a).
+// HH_MID_SONG_TAG_V3: Timeline-locked "Him & Him Songs" audio tag (NO ducking)
+// Plays at exact fixed timestamps (~30% and ~70%) even after rewind, forward,
+// or clicking anywhere on the seek bar, without lowering main song volume.
 // ============================================================================
 (function initMidSongAudioTag() {
   if (typeof window === "undefined") return;
 
   const TAG_AUDIO_URL = "audio/him_and_him_songs_tag.mp3";
-  const TAG_VOLUME = 0.85;
-  let tagAudio = null;
-  let lastTaggedSrc = "";
-  let tagPlayedForCurrentTrack = false;
+  const TAG_VOLUME = 1.0;
 
-  function ensureTagAudio() {
-    if (!tagAudio) {
-      tagAudio = new Audio();
-      tagAudio.preload = "auto";
-      tagAudio.volume = TAG_VOLUME;
-    }
-    return tagAudio;
-  }
+  let audioCtx = null;
+  let tagArrayBufferPromise = null;
+  let tagAudioBuffer = null;
+  let fallbackAudio = null;
+  let fallbackUnlocked = false;
 
-  function playFallbackTagChime() {
-    try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      const ctx = new Ctx();
-      if (ctx.state === "suspended") ctx.resume().catch(() => {});
-      const now = ctx.currentTime;
-      [659.25, 880, 1046.5].forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(freq, now + i * 0.08);
-        gain.gain.setValueAtTime(0.0001, now + i * 0.08);
-        gain.gain.linearRampToValueAtTime(0.035, now + i * 0.08 + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 0.32);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + i * 0.08);
-        osc.stop(now + i * 0.08 + 0.34);
+  let activeWebSource = null;
+  let activeTagIdx = -1;
+  let playSequenceToken = 0;
+
+  let lastTrackedSrc = "";
+  let lastCurTime = 0;
+  let isSeeking = false;
+  let tagCooldownUntil = {};
+
+  // Clear legacy ducking globals if any remain
+  window.hhIsTagDucking = false;
+  delete window.hhDuckCap;
+
+  function fetchTagRawBuffer() {
+    if (tagArrayBufferPromise) return tagArrayBufferPromise;
+    tagArrayBufferPromise = fetch(TAG_AUDIO_URL, { cache: "force-cache" })
+      .then((res) => {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.arrayBuffer();
+      })
+      .catch((err) => {
+        console.warn("[HH Tag] Fetch failed, will use HTMLAudio fallback:", err);
+        tagArrayBufferPromise = null;
+        return null;
       });
-    } catch (e) {}
+    return tagArrayBufferPromise;
   }
 
-  // HH_AUDIO_DUCKING_V1 + HH_VOLUME_SLIDER_V1: Sync ducking with user slider volume
-  const DUCK_TARGET_VOLUME = 0.3;
-  let duckRestoreTimer = null;
-  if (typeof window.hhUserSongVolume !== "number") window.hhUserSongVolume = 1;
-  window.hhDuckCap = DUCK_TARGET_VOLUME;
-
-  function duckMainSong(mainAudio) {
-    if (!mainAudio) return null;
-    const userVol = typeof window.hhUserSongVolume === "number" ? window.hhUserSongVolume : mainAudio.volume;
-    if (duckRestoreTimer) {
-      clearTimeout(duckRestoreTimer);
-      duckRestoreTimer = null;
+  function ensureFallbackAudio() {
+    if (!fallbackAudio) {
+      fallbackAudio = new Audio(TAG_AUDIO_URL);
+      fallbackAudio.preload = "auto";
+      fallbackAudio.volume = TAG_VOLUME;
     }
-    window.hhIsTagDucking = true;
+    return fallbackAudio;
+  }
+
+  async function ensureDecodedTagBuffer() {
+    if (tagAudioBuffer) return tagAudioBuffer;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!audioCtx) audioCtx = new Ctx();
+
+    const raw = await fetchTagRawBuffer();
+    if (!raw) return null;
+
     try {
-      mainAudio.volume = Math.min(userVol, DUCK_TARGET_VOLUME);
-    } catch (e) {}
-    return userVol;
+      tagAudioBuffer = await audioCtx.decodeAudioData(raw.slice(0));
+      return tagAudioBuffer;
+    } catch (err) {
+      console.warn("[HH Tag] decodeAudioData failed:", err);
+      return null;
+    }
   }
 
-  function restoreMainSong(mainAudio, prevVol, delayMs) {
-    if (!mainAudio) return;
-    if (duckRestoreTimer) {
-      clearTimeout(duckRestoreTimer);
-      duckRestoreTimer = null;
+  function getEstimatedTagDuration() {
+    if (tagAudioBuffer && Number.isFinite(tagAudioBuffer.duration) && tagAudioBuffer.duration > 0) {
+      return tagAudioBuffer.duration;
     }
-    const applyRestore = () => {
-      duckRestoreTimer = null;
-      window.hhIsTagDucking = false;
-      const latestUserVol = typeof window.hhUserSongVolume === "number"
-        ? window.hhUserSongVolume
-        : (typeof prevVol === "number" ? prevVol : 1);
+    if (fallbackAudio && Number.isFinite(fallbackAudio.duration) && fallbackAudio.duration > 0) {
+      return fallbackAudio.duration;
+    }
+    return 2.5;
+  }
+
+  function getTagPoints(dur) {
+    if (!Number.isFinite(dur) || dur <= 0) return [];
+    if (dur >= 45) return [dur * 0.30, dur * 0.70];
+    if (dur > 30) return [dur * 0.30];
+    if (dur >= 18) return [15];
+    return [dur * 0.45];
+  }
+
+  function unlockAudioOnGesture() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) {
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      ensureDecodedTagBuffer();
+    }
+
+    if (!fallbackUnlocked) {
+      const fb = ensureFallbackAudio();
+      fb.muted = true;
+      const p = fb.play();
+      if (p && typeof p.then === "function") {
+        p.then(() => {
+          fb.pause();
+          fb.currentTime = 0;
+          fb.muted = false;
+          fb.volume = TAG_VOLUME;
+          fallbackUnlocked = true;
+        }).catch(() => {
+          fb.muted = false;
+        });
+      }
+    }
+  }
+
+  ["pointerdown", "touchstart", "click", "keydown"].forEach((evt) => {
+    window.addEventListener(evt, unlockAudioOnGesture, { capture: true, passive: true });
+  });
+
+  function stopActiveTag() {
+    playSequenceToken += 1;
+    activeTagIdx = -1;
+
+    if (activeWebSource) {
       try {
-        mainAudio.volume = Math.min(1, Math.max(0, latestUserVol));
+        activeWebSource.onended = null;
+        activeWebSource.stop(0);
       } catch (e) {}
-    };
-    if (delayMs && delayMs > 0) {
-      duckRestoreTimer = setTimeout(applyRestore, delayMs);
-    } else {
-      applyRestore();
+      activeWebSource = null;
+    }
+
+    if (fallbackAudio && !fallbackAudio.paused) {
+      try {
+        fallbackAudio.pause();
+        fallbackAudio.currentTime = 0;
+      } catch (e) {}
     }
   }
 
-  // HH_TWO_SONG_TAGS_V1: Play tag twice per full track (~30% and ~70%) with ducking
-  let tagPlaysUsed = 0;
-  const MAX_TAGS_PER_TRACK = 2;
-
-  function resetTrackTagState(src) {
-    lastTaggedSrc = src || "";
-    tagPlayedForCurrentTrack = false;
-    tagPlaysUsed = 0;
-  }
-
-  async function triggerMidSongTag() {
-    if (tagPlaysUsed >= MAX_TAGS_PER_TRACK) return;
-    tagPlaysUsed += 1;
-    tagPlayedForCurrentTrack = tagPlaysUsed >= MAX_TAGS_PER_TRACK;
-
+  async function playTagAtTimestamp(tagPoint, tagIdx, forceTest) {
     const mainAudio = document.getElementById("hh-spotify-audio-engine");
-    const prevVol = duckMainSong(mainAudio);
+    if (!forceTest && (!mainAudio || mainAudio.paused || mainAudio.muted)) return;
 
-    const tag = ensureTagAudio();
-    tag.src = TAG_AUDIO_URL;
-    tag.currentTime = 0;
+    stopActiveTag();
+    const myToken = ++playSequenceToken;
+    activeTagIdx = tagIdx;
+    tagCooldownUntil[tagIdx] = Date.now() + 1200;
 
-    let restored = false;
-    const finishDuck = () => {
-      if (restored) return;
-      restored = true;
-      restoreMainSong(mainAudio, prevVol, 250);
-    };
-
-    tag.addEventListener("ended", finishDuck, { once: true });
-    tag.addEventListener("error", finishDuck, { once: true });
-
+    // Primary path: Web Audio API (mixes over main song at exact offset, zero ducking)
     try {
-      await tag.play();
-      const durMs = Number.isFinite(tag.duration) && tag.duration > 0 ? tag.duration * 1000 : 2500;
-      duckRestoreTimer = setTimeout(finishDuck, Math.min(8000, Math.max(1200, durMs)));
-    } catch (e) {
-      playFallbackTagChime();
-      restoreMainSong(mainAudio, prevVol, 900);
+      const buffer = await ensureDecodedTagBuffer();
+      if (myToken !== playSequenceToken) return;
+
+      if (audioCtx && buffer) {
+        if (audioCtx.state === "suspended") {
+          await audioCtx.resume();
+        }
+        if (myToken !== playSequenceToken) return;
+        if (!forceTest && (!mainAudio || mainAudio.paused || mainAudio.muted)) return;
+
+        let offset = 0;
+        if (!forceTest && mainAudio) {
+          offset = (mainAudio.currentTime || 0) - tagPoint;
+          if (offset < -0.35 || offset >= buffer.duration - 0.1) {
+            activeTagIdx = -1;
+            return;
+          }
+          offset = Math.max(0, offset);
+        }
+
+        const source = audioCtx.createBufferSource();
+        const gainNode = audioCtx.createGain();
+        source.buffer = buffer;
+        gainNode.gain.setValueAtTime(TAG_VOLUME, audioCtx.currentTime);
+        source.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        source.onended = () => {
+          if (activeWebSource === source) {
+            activeWebSource = null;
+            activeTagIdx = -1;
+          }
+        };
+        activeWebSource = source;
+        source.start(0, offset);
+        console.log(
+          "[HH Tag] Played tag #" + (tagIdx + 1) + " via Web Audio (offset " + offset.toFixed(2) + "s)"
+        );
+        return;
+      }
+    } catch (err) {
+      console.warn("[HH Tag] Web Audio playback failed, trying fallback:", err);
+    }
+
+    if (myToken !== playSequenceToken) return;
+
+    // Fallback path: Preloaded HTMLAudioElement (zero ducking)
+    try {
+      const fb = ensureFallbackAudio();
+      const fbDur = getEstimatedTagDuration();
+      let offset = 0;
+      if (!forceTest && mainAudio) {
+        offset = (mainAudio.currentTime || 0) - tagPoint;
+        if (offset < -0.35 || offset >= fbDur - 0.1) {
+          activeTagIdx = -1;
+          return;
+        }
+        offset = Math.max(0, offset);
+      }
+
+      fb.muted = false;
+      fb.volume = TAG_VOLUME;
+      fb.currentTime = offset;
+      fb.onended = () => {
+        if (myToken === playSequenceToken) activeTagIdx = -1;
+      };
+      await fb.play();
+      console.log(
+        "[HH Tag] Played tag #" + (tagIdx + 1) + " via HTMLAudio fallback (offset " + offset.toFixed(2) + "s)"
+      );
+    } catch (err) {
+      if (myToken === playSequenceToken) activeTagIdx = -1;
+      console.warn("[HH Tag] Fallback audio blocked:", err);
     }
   }
 
-  function hookMainAudio() {
-    const mainAudio = document.getElementById("hh-spotify-audio-engine");
-    if (!mainAudio || mainAudio.dataset.hhMidTagHooked === "1") return;
-    mainAudio.dataset.hhMidTagHooked = "1";
+  function resetTrackState(mainAudio, srcKey) {
+    stopActiveTag();
+    lastTrackedSrc = srcKey || "";
+    lastCurTime = mainAudio ? (mainAudio.currentTime || 0) : 0;
+    isSeeking = false;
+    tagCooldownUntil = {};
+  }
+
+  function syncTagIfInsideWindow(mainAudio) {
+    if (!mainAudio || mainAudio.paused || mainAudio.muted) return;
+    const dur = Number.isFinite(mainAudio.duration) && mainAudio.duration > 0 ? mainAudio.duration : 0;
+    const points = getTagPoints(dur);
+    if (!points.length) return;
+
+    const cur = mainAudio.currentTime || 0;
+    const tagDur = getEstimatedTagDuration();
+
+    for (let i = 0; i < points.length; i++) {
+      const pt = points[i];
+      if (cur >= pt && cur < pt + Math.max(0.4, tagDur - 0.15)) {
+        playTagAtTimestamp(pt, i, false);
+        return;
+      }
+    }
+  }
+
+  function onTimeUpdate(mainAudio) {
+    if (!mainAudio) return;
+
+    const srcKey = mainAudio.currentSrc || mainAudio.getAttribute("src") || "";
+    if (srcKey && srcKey !== lastTrackedSrc) {
+      resetTrackState(mainAudio, srcKey);
+    }
+
+    const cur = mainAudio.currentTime || 0;
+    if (mainAudio.paused || isSeeking) {
+      lastCurTime = cur;
+      return;
+    }
+
+    const dur = Number.isFinite(mainAudio.duration) && mainAudio.duration > 0 ? mainAudio.duration : 0;
+    const points = getTagPoints(dur);
+    const delta = cur - lastCurTime;
+
+    // Only fire on normal forward playback crossing a tag point (not large seek jumps)
+    if (points.length && delta > 0 && delta < 2.5) {
+      const now = Date.now();
+      for (let i = 0; i < points.length; i++) {
+        const pt = points[i];
+        const cooldownEnd = tagCooldownUntil[i] || 0;
+        if (lastCurTime < pt && cur >= pt && now >= cooldownEnd && activeTagIdx !== i) {
+          playTagAtTimestamp(pt, i, false);
+          break;
+        }
+      }
+    }
+
+    lastCurTime = cur;
+  }
+
+  function hookMainAudio(el) {
+    const mainAudio = el || document.getElementById("hh-spotify-audio-engine");
+    if (!mainAudio || mainAudio.dataset.hhMidTagHookedV3 === "1") return;
+    mainAudio.dataset.hhMidTagHookedV3 = "1";
 
     mainAudio.addEventListener("loadedmetadata", () => {
-      if (mainAudio.currentSrc !== lastTaggedSrc) {
-        resetTrackTagState(mainAudio.currentSrc);
+      const srcKey = mainAudio.currentSrc || mainAudio.getAttribute("src") || "";
+      if (srcKey && srcKey !== lastTrackedSrc) {
+        resetTrackState(mainAudio, srcKey);
       }
     });
 
-    mainAudio.addEventListener("timeupdate", () => {
-      if (mainAudio.paused || tagPlaysUsed >= MAX_TAGS_PER_TRACK) return;
-      const cur = mainAudio.currentTime || 0;
-      const dur = Number.isFinite(mainAudio.duration) && mainAudio.duration > 0 ? mainAudio.duration : 0;
-
-      const firstAt = dur > 30 ? dur * 0.30 : 15;
-      const secondAt = dur >= 60 ? dur * 0.70 : (dur > 45 ? dur * 0.72 : null);
-
-      if (tagPlaysUsed === 0 && cur >= firstAt) {
-        triggerMidSongTag();
-      } else if (tagPlaysUsed === 1 && secondAt !== null && cur >= secondAt) {
-        triggerMidSongTag();
+    mainAudio.addEventListener("play", () => {
+      const srcKey = mainAudio.currentSrc || mainAudio.getAttribute("src") || "";
+      if (srcKey && srcKey !== lastTrackedSrc) {
+        resetTrackState(mainAudio, srcKey);
       }
+      lastCurTime = mainAudio.currentTime || 0;
+      ensureDecodedTagBuffer();
+      syncTagIfInsideWindow(mainAudio);
     });
+
+    mainAudio.addEventListener("pause", () => {
+      stopActiveTag();
+    });
+
+    mainAudio.addEventListener("ended", () => {
+      stopActiveTag();
+    });
+
+    mainAudio.addEventListener("seeking", () => {
+      isSeeking = true;
+      stopActiveTag();
+    });
+
+    mainAudio.addEventListener("seeked", () => {
+      isSeeking = false;
+      tagCooldownUntil = {};
+      lastCurTime = mainAudio.currentTime || 0;
+      syncTagIfInsideWindow(mainAudio);
+    });
+
+    mainAudio.addEventListener("timeupdate", () => onTimeUpdate(mainAudio));
   }
 
+  // Console helper for quick testing
+  window.hhTestSongTag = function () {
+    playTagAtTimestamp(0, 0, true);
+  };
+
   function bootTagWatcher() {
+    fetchTagRawBuffer();
     hookMainAudio();
+
+    document.addEventListener("play", (e) => {
+      if (e.target && e.target.id === "hh-spotify-audio-engine") {
+        hookMainAudio(e.target);
+      }
+    }, true);
+
     const obs = new MutationObserver(() => hookMainAudio());
     obs.observe(document.body, { childList: true, subtree: true });
-    setTimeout(hookMainAudio, 400);
+    setTimeout(() => hookMainAudio(), 400);
   }
 
   if (document.readyState === "loading") {
