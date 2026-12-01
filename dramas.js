@@ -4149,7 +4149,7 @@ window.HHUserStore = (function () {
         <div class="hh-avg-badge">👑 VIP OST LIBRARY</div>
         <h3 class="hh-avg-title">Subscribe to Stream Full Drama Songs</h3>
         <p class="hh-avg-text">
-          <b><span class="hh-pro-album-marker" data-hh-album="${album.id || album.dramaEn || album.dramaSi}" style="display:none;"></span>${album.dramaSi}${album.dramaEn && album.dramaEn !== album.dramaSi ? `<div style="font-size:11.5px;font-weight:700;color:#d6cef0;margin-top:2px;">${album.dramaEn}</div>` : ""}${(album.artistSi || album.artistEn) ? `<div style="font-size:10.5px;font-weight:600;color:#8ff7ee;margin-top:3px;">🎙️ ${[album.artistSi, album.artistEn].filter(Boolean).join(" • ")}</div>` : ""}</b> — <i><span class="hh-pro-track-marker" data-hh-audio="${track.audioUrl}" style="display:none;"></span>${track.titleSi}</i><br>
+          <b><span class="hh-pro-album-marker" data-hh-album="${album.id || album.dramaEn || album.dramaSi}" style="display:none;"></span><span class="hh-pro-album-title" data-hh-album="${album.id || album.dramaEn || album.dramaSi}">${album.dramaSi}</span></b> — <i><span class="hh-pro-track-marker" data-hh-audio="${track.audioUrl}" style="display:none;"></span><span class="hh-pro-track-title" data-hh-audio="${track.audioUrl}">${track.titleSi}</span></i><br>
           Full drama soundtrack streaming is reserved for active <b>Him &amp; Him VIP</b> members. We saved your song at <b>${resumeSec}s</b> so you can resume anytime after returning!
         </p>
         <div style="margin:10px 0 14px 0;padding:10px 12px;border-radius:14px;background:rgba(255,209,102,0.12);border:1px solid rgba(255,209,102,0.42);font-size:11.5px;line-height:1.55;color:#ffe29a;">
@@ -4340,8 +4340,8 @@ window.HHUserStore = (function () {
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
           <img class="hh-mp-art" src="${album.coverUrl}" alt="${album.dramaEn}" onerror="this.style.display='none'">
           <div class="hh-mp-meta" style="flex:1;min-width:0;">
-            <!-- HH_BILINGUAL_SONG_TITLES_V1 --><div class="hh-mp-track">${track.titleSi}${track.titleEn && track.titleEn !== track.titleSi ? ` <span style="opacity:0.82;font-weight:600;">• ${track.titleEn}</span>` : ""}</div>
-            <!-- HH_BILINGUAL_ALBUM_CREDITS_V1 --><div class="hh-mp-album">${album.dramaSi}${album.dramaEn && album.dramaEn !== album.dramaSi ? ` • ${album.dramaEn}` : ""}${(album.artistSi || album.artistEn) ? `<div style="font-size:10px;color:#8ff7ee;opacity:0.92;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🎙️ ${[album.artistSi, album.artistEn].filter(Boolean).join(" • ")}</div>` : ""}</div>
+            <div class="hh-mp-track">${track.titleSi}</div>
+            <div class="hh-mp-album">${album.dramaSi}</div>
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
             <button type="button" id="hh-mp-mute" title="Mute / Unmute" style="width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-size:12px;cursor:pointer;">
@@ -5010,7 +5010,7 @@ window.HHUserStore = (function () {
       <div class="hh-album-hero" style="background:${album.accentGradient};">
         <img class="hh-album-cover" src="${album.coverUrl}" alt="${album.dramaEn}" onerror="this.style.display='none'">
         <div>
-          <div style="font-size:15px;font-weight:900;color:#ffffff;"><span class="hh-pro-album-marker" data-hh-album="${album.id || album.dramaEn || album.dramaSi}" style="display:none;"></span>${album.dramaSi}${album.dramaEn && album.dramaEn !== album.dramaSi ? `<div style="font-size:11.5px;font-weight:700;color:#d6cef0;margin-top:2px;">${album.dramaEn}</div>` : ""}${(album.artistSi || album.artistEn) ? `<div style="font-size:10.5px;font-weight:600;color:#8ff7ee;margin-top:3px;">🎙️ ${[album.artistSi, album.artistEn].filter(Boolean).join(" • ")}</div>` : ""}</div>
+          <div style="font-size:15px;font-weight:900;color:#ffffff;"><span class="hh-pro-album-marker" data-hh-album="${album.id || album.dramaEn || album.dramaSi}" style="display:none;"></span><span class="hh-pro-album-title" data-hh-album="${album.id || album.dramaEn || album.dramaSi}">${album.dramaSi}</span></div>
           <div style="font-size:11.5px;font-weight:700;color:#ffe29a;">${album.dramaEn} • ${(album.tracks || []).length} Tracks</div>
         </div>
       </div>
@@ -7480,21 +7480,20 @@ window.HHUserStore = (function () {
 })();
 
 // ============================================================================
-// HH_SONGS_PRO_UPGRADE_V1:
-// 1) Locked Artist ("Him & Him") + Editable Bilingual "Lyrics by" Credits
-// 2) Visible Copyright Restrictions on every song & bottom music player (+ modal)
-// 3) Separate Album Art per song (track list thumbnail + live Mini Player art)
-// 4) Per-Subscriber Favorite Songs section (heart toggle + VIP-checked playback)
+// HH_SONGS_PRO_UPGRADE_V2:
+// 1) Syncs Track Titles, Album Names, Lyrics Credits, Copyright & Favorites
+//    instantly with the Mini App's Sinhala / English Language Switcher
+// 2) Locked Artist ("Him & Him") + Editable Bilingual "Lyrics by" Credits
+// 3) Visible Copyright Restrictions on every song & bottom music player
+// 4) Separate Album Art per song + Per-Subscriber Favorite Songs section
 // ============================================================================
 (function initSongsProUpgrade() {
   if (typeof window === "undefined") return;
 
   const LOCKED_ARTIST = "Him & Him";
-  const COPYRIGHT_SHORT = "© Him & Him • VIP Personal Listening Only • No Recording / Re-upload";
-  const COPYRIGHT_SHORT_SI = "© Him & Him • VIP පෞද්ගලික ශ්‍රවණයට පමණි • බාගත කිරීම/නැවත පළ කිරීම තහනම්";
-
   let favSectionExpanded = true;
   let refreshTimer = null;
+  let lastLangSeen = "";
 
   function escHtml(str) {
     return String(str || "")
@@ -7505,12 +7504,113 @@ window.HHUserStore = (function () {
       .replace(/'/g, "&#39;");
   }
 
+  function normalizeLangValue(raw) {
+    const v = String(raw || "").toLowerCase().trim();
+    if (!v) return "";
+    if (v === "si" || v === "sinhala" || v === "si-lk" || v === "sin") return "si";
+    if (v === "en" || v === "english" || v === "en-us" || v === "en-gb" || v === "eng") return "en";
+    return "";
+  }
+
+  function detectActiveLang() {
+    // 1. Check lexical & window language variables used by the Mini App
+    const candidates = [];
+    try { if (typeof currentLang !== "undefined") candidates.push(currentLang); } catch (e) {}
+    try { if (typeof appLang !== "undefined") candidates.push(appLang); } catch (e) {}
+    try { if (typeof selectedLang !== "undefined") candidates.push(selectedLang); } catch (e) {}
+    try { if (typeof activeLang !== "undefined") candidates.push(activeLang); } catch (e) {}
+    try { if (typeof lang !== "undefined" && typeof lang === "string") candidates.push(lang); } catch (e) {}
+    candidates.push(
+      window.currentLang,
+      window.appLang,
+      window.selectedLang,
+      window.activeLang,
+      window.hhLang,
+      window.lang
+    );
+    for (let i = 0; i < candidates.length; i++) {
+      const norm = normalizeLangValue(candidates[i]);
+      if (norm) return norm;
+    }
+
+    // 2. Check data-lang on html or body
+    const dLang = normalizeLangValue(
+      (document.body && document.body.dataset && document.body.dataset.lang) ||
+      (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.lang)
+    );
+    if (dLang) return dLang;
+
+    // 3. Check localStorage language keys
+    try {
+      const prefKeys = ["hh_lang", "hhLang", "app_lang", "appLang", "currentLang", "selectedLang", "lang", "language", "site_lang"];
+      for (let i = 0; i < prefKeys.length; i++) {
+        const norm = normalizeLangValue(localStorage.getItem(prefKeys[i]));
+        if (norm) return norm;
+      }
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || "";
+        if (/lang/i.test(k)) {
+          const norm = normalizeLangValue(localStorage.getItem(k));
+          if (norm) return norm;
+        }
+      }
+    } catch (e) {}
+
+    // 4. Check active language button in DOM
+    try {
+      const activeBtn = document.querySelector(
+        "[data-lang].active, [data-lang][aria-pressed='true'], .lang-btn.active, .lang-switch .active"
+      );
+      if (activeBtn) {
+        const dl = activeBtn.getAttribute("data-lang") || activeBtn.textContent || "";
+        if (/[\u0D80-\u0DFF]/.test(dl) || /\bsi\b|sinhala/i.test(dl)) return "si";
+        if (/\ben\b|english/i.test(dl)) return "en";
+      }
+    } catch (e) {}
+
+    // 5. Fallback: inspect visible app UI headers/tabs outside song titles
+    try {
+      const uiNodes = document.querySelectorAll("header, nav, h1, h2, h3, .tab, .nav-btn, button");
+      let siHits = 0;
+      let enHits = 0;
+      for (let i = 0; i < uiNodes.length; i++) {
+        const el = uiNodes[i];
+        if (el.closest(".hh-pro-ui") || el.closest(".hh-mp-track") || el.closest(".hh-mp-album")) continue;
+        if (el.querySelector(".hh-pro-track-marker, .hh-pro-album-marker")) continue;
+        const txt = (el.textContent || "").trim();
+        if (!txt || txt.length > 80) continue;
+        if (/^(si|en|සිංහල|english|si\s*\/\s*en|en\s*\/\s*si|🌐.*)$/i.test(txt)) continue;
+        if (/[\u0D80-\u0DFF]/.test(txt)) siHits++;
+        else if (/[A-Za-z]{3,}/.test(txt)) enHits++;
+      }
+      if (siHits > 0 && siHits >= enHits * 0.25) return "si";
+      if (enHits > 0) return "en";
+    } catch (e) {}
+
+    return "si";
+  }
+
+  function pickTrackTitle(track, lang) {
+    if (!track) return "";
+    return lang === "en" ? (track.titleEn || track.titleSi || "") : (track.titleSi || track.titleEn || "");
+  }
+
+  function pickAlbumTitle(album, lang) {
+    if (!album) return "";
+    return lang === "en" ? (album.dramaEn || album.dramaSi || "") : (album.dramaSi || album.dramaEn || "");
+  }
+
+  function pickLyricsCredit(track, lang) {
+    if (!track) return "";
+    const si = (track.lyricsSi || "").trim();
+    const en = (track.lyricsEn || "").trim();
+    return lang === "en" ? (en || si) : (si || en);
+  }
+
   function normalizeAudioKey(url) {
     if (!url) return "";
     let clean = String(url).split("?")[0].split("#")[0].replace(/\\/g, "/").trim();
-    try {
-      clean = decodeURIComponent(clean);
-    } catch (e) {}
+    try { clean = decodeURIComponent(clean); } catch (e) {}
     const idx = clean.toLowerCase().indexOf("audio/");
     if (idx !== -1) return clean.slice(idx);
     return clean.split("/").pop() || clean;
@@ -7520,7 +7620,6 @@ window.HHUserStore = (function () {
     if (Array.isArray(window.__HH_SONGS_CATALOG__) && window.__HH_SONGS_CATALOG__.length) {
       return window.__HH_SONGS_CATALOG__;
     }
-    // Auto-discover from window if catalog export wasn't matched
     const keys = Object.keys(window);
     for (let i = 0; i < keys.length; i++) {
       try {
@@ -7566,6 +7665,19 @@ window.HHUserStore = (function () {
     return list;
   }
 
+  function findAlbumByKey(albumKey) {
+    if (!albumKey) return null;
+    const albums = getCatalogAlbums();
+    for (let i = 0; i < albums.length; i++) {
+      const a = albums[i];
+      if (!a) continue;
+      if (a.id === albumKey || a.dramaEn === albumKey || a.dramaSi === albumKey) {
+        return a;
+      }
+    }
+    return null;
+  }
+
   function findTrackEntryByUrl(url) {
     const targetKey = normalizeAudioKey(url);
     if (!targetKey) return null;
@@ -7584,19 +7696,10 @@ window.HHUserStore = (function () {
     return null;
   }
 
-  function formatLyricsCredit(track) {
-    const si = (track.lyricsSi || "").trim();
-    const en = (track.lyricsEn || "").trim();
-    if (!si && !en) return "";
-    if (si && en && si !== en) return si + " • " + en;
-    return si || en;
-  }
-
   function getEffectiveCover(album, track) {
     return (track && track.coverUrl && track.coverUrl.trim()) || (album && album.coverUrl && album.coverUrl.trim()) || "";
   }
 
-  // ---- Per-Subscriber Identification & VIP Validity Check ----
   function getSubscriberId() {
     try {
       const tgUid = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user && window.Telegram.WebApp.initDataUnsafe.user.id;
@@ -7622,17 +7725,13 @@ window.HHUserStore = (function () {
   }
 
   function isVipSubscriptionActive() {
-    // Allow full preview on local development server
     const host = (window.location && window.location.hostname) || "";
     if (host === "localhost" || host === "127.0.0.1") return true;
 
     const nowSec = Math.floor(Date.now() / 1000);
-    let foundAnyPass = false;
-
     const checkToken = (raw) => {
       const m = String(raw || "").match(/vip_(\d+)_(\d+)_[a-f0-9]{8,}/i);
       if (m) {
-        foundAnyPass = true;
         const expSec = parseInt(m[2], 10);
         if (Number.isFinite(expSec) && expSec > nowSec) return true;
       }
@@ -7641,9 +7740,7 @@ window.HHUserStore = (function () {
 
     try {
       const urlParams = new URLSearchParams(window.location.search);
-      if (checkToken(urlParams.get("tgWebAppStartParam")) || checkToken(urlParams.get("startapp"))) {
-        return true;
-      }
+      if (checkToken(urlParams.get("tgWebAppStartParam")) || checkToken(urlParams.get("startapp"))) return true;
       const tgStart = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.start_param;
       if (checkToken(tgStart)) return true;
     } catch (e) {}
@@ -7657,25 +7754,17 @@ window.HHUserStore = (function () {
           try {
             const parsed = JSON.parse(v);
             const expVal = Number(parsed.exp || parsed.expiry || parsed.expUnix || parsed.validUntil || 0);
-            if (expVal > 0) {
-              foundAnyPass = true;
-              const expMs = expVal > 1e12 ? expVal : expVal * 1000;
-              if (expMs > Date.now()) return true;
-            }
+            if (expVal > 0 && (expVal > 1e12 ? expVal : expVal * 1000) > Date.now()) return true;
           } catch (e) {}
         }
         if (/vip.*exp/i.test(k)) {
           const num = Number(v);
-          if (Number.isFinite(num) && num > 1e9) {
-            foundAnyPass = true;
-            const expMs = num > 1e12 ? num : num * 1000;
-            if (expMs > Date.now()) return true;
-          }
+          if (Number.isFinite(num) && num > 1e9 && (num > 1e12 ? num : num * 1000) > Date.now()) return true;
         }
       }
     } catch (e) {}
 
-    return !foundAnyPass ? false : false;
+    return false;
   }
 
   function getFavStorageKey() {
@@ -7709,28 +7798,20 @@ window.HHUserStore = (function () {
     if (!key) return false;
     const list = getFavoritesList();
     const idx = list.indexOf(key);
-    let nowFav = false;
-    if (idx >= 0) {
-      list.splice(idx, 1);
-      nowFav = false;
-    } else {
-      list.unshift(key);
-      nowFav = true;
-    }
+    if (idx >= 0) list.splice(idx, 1);
+    else list.unshift(key);
     saveFavoritesList(list);
     scheduleRefresh();
-    return nowFav;
+    return idx < 0;
   }
 
-  // ---- Copyright Notice Modal ----
   function openCopyrightModal(entry) {
     const existing = document.getElementById("hh-pro-copyright-modal");
     if (existing) existing.remove();
 
-    const titleLine = entry
-      ? `${escHtml(entry.track.titleSi)}${entry.track.titleEn && entry.track.titleEn !== entry.track.titleSi ? " • " + escHtml(entry.track.titleEn) : ""}`
-      : "Him & Him VIP Songs";
-    const lyricsText = entry ? formatLyricsCredit(entry.track) : "";
+    const lang = detectActiveLang();
+    const titleLine = entry ? escHtml(pickTrackTitle(entry.track, lang)) : "Him & Him VIP Songs";
+    const lyricsText = entry ? pickLyricsCredit(entry.track, lang) : "";
 
     const modal = document.createElement("div");
     modal.id = "hh-pro-copyright-modal";
@@ -7742,20 +7823,20 @@ window.HHUserStore = (function () {
     modal.innerHTML = `
       <div style="width:100%;max-width:390px;background:linear-gradient(160deg,#1a1430,#110d20);border:1px solid rgba(46,230,214,0.35);border-radius:16px;padding:18px;color:#f4f1ff;box-shadow:0 18px 48px rgba(0,0,0,0.65);font-family:inherit;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
-          <div style="font-size:14px;font-weight:800;color:#2ee6d6;">🛡️ Copyright &amp; Licensing Notice</div>
+          <div style="font-size:14px;font-weight:800;color:#2ee6d6;">🛡️ ${lang === "en" ? "Copyright &amp; Licensing Notice" : "ප්‍රකාශන හිමිකම් දැනුම්දීම"}</div>
           <button type="button" id="hh-pro-cr-close" style="background:rgba(255,255,255,0.1);border:none;color:#fff;width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:14px;">✕</button>
         </div>
         <div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:6px;">🎵 ${titleLine}</div>
         <div style="font-size:12px;color:#b8f7f0;margin-bottom:10px;">
-          🎙️ <b>Artist:</b> ${escHtml(LOCKED_ARTIST)} (AI Vocals)${lyricsText ? `<br>✍️ <b>Lyrics:</b> ${escHtml(lyricsText)}` : ""}
+          🎙️ <b>${lang === "en" ? "Artist:" : "ගායනය:"}</b> ${escHtml(LOCKED_ARTIST)} (AI Vocals)${lyricsText ? `<br>✍️ <b>${lang === "en" ? "Lyrics:" : "පද රචනය:"}</b> ${escHtml(lyricsText)}` : ""}
         </div>
         <div style="font-size:12px;line-height:1.5;color:#dfd9f4;background:rgba(255,255,255,0.05);border-radius:10px;padding:10px 12px;margin-bottom:10px;">
           <b>© Him &amp; Him (Pixilon) — All Rights Reserved.</b><br>
-          This audio track is licensed exclusively for <b>active VIP subscribers' personal listening</b> inside this Mini App. Screen recording, downloading, ripping, redistributing, or re-uploading to YouTube, TikTok, Telegram, or any other platform is strictly prohibited and subject to DMCA takedown &amp; permanent VIP ban.
+          Licensed exclusively for active VIP subscribers' personal listening inside this Mini App. Recording, downloading, ripping, or re-uploading to any platform is strictly prohibited.
         </div>
         <div style="font-size:11.5px;line-height:1.55;color:#cfc7ea;background:rgba(46,230,214,0.08);border-radius:10px;padding:10px 12px;">
           <b>© Him &amp; Him (Pixilon) — සියලුම හිමිකම් ඇවිරිණි.</b><br>
-          මෙම ගීතය සක්‍රිය VIP සාමාජිකයින්ගේ පෞද්ගලික ශ්‍රවණය සඳහා පමණි. මෙය පටිගත කිරීම, බාගත කිරීම හෝ YouTube, TikTok, Telegram වැනි වෙනත් වේදිකාවල නැවත පළ කිරීම සපුරා තහනම් වේ.
+          මෙම ගීතය සක්‍රිය VIP සාමාජිකයින්ගේ පෞද්ගලික ශ්‍රවණය සඳහා පමණි. පටිගත කිරීම, බාගත කිරීම හෝ වෙනත් වේදිකාවල නැවත පළ කිරීම සපුරා තහනම් වේ.
         </div>
       </div>
     `;
@@ -7769,6 +7850,7 @@ window.HHUserStore = (function () {
   function showVipLockedAlert() {
     const existing = document.getElementById("hh-pro-vip-alert");
     if (existing) existing.remove();
+    const lang = detectActiveLang();
     const box = document.createElement("div");
     box.id = "hh-pro-vip-alert";
     box.className = "hh-pro-ui";
@@ -7778,10 +7860,11 @@ window.HHUserStore = (function () {
     box.innerHTML = `
       <div style="width:100%;max-width:360px;background:#1a1430;border:1px solid rgba(255,107,139,0.45);border-radius:16px;padding:18px;color:#fff;text-align:center;">
         <div style="font-size:24px;margin-bottom:6px;">🔒</div>
-        <div style="font-size:14px;font-weight:800;margin-bottom:8px;">Active VIP Subscription Required</div>
+        <div style="font-size:14px;font-weight:800;margin-bottom:8px;">${lang === "en" ? "Active VIP Subscription Required" : "සක්‍රිය VIP සාමාජිකත්වයක් අවශ්‍යයි"}</div>
         <div style="font-size:12px;line-height:1.5;color:#dcd6f2;margin-bottom:12px;">
-          Your Favorite Songs remain saved here, and full playback unlocks automatically during your active VIP subscription period.<br><br>
-          <i>ඔබගේ ප්‍රියතම ගීත සුරැකී ඇත. සම්පූර්ණ ගීත ඇසීමට VIP Bot හරහා <b>🎧 Unlock VIP Songs</b> සක්‍රිය කරන්න.</i>
+          ${lang === "en"
+            ? "Your Favorite Songs remain saved here, and full playback unlocks automatically during your active VIP subscription period."
+            : "ඔබගේ ප්‍රියතම ගීත සුරැකී ඇත. සම්පූර්ණ ගීත ඇසීමට VIP Bot හරහා <b>🎧 Unlock VIP Songs</b> සක්‍රිය කරන්න."}
         </div>
         <button type="button" id="hh-pro-vip-close" style="padding:8px 18px;border-radius:999px;border:none;background:#2ee6d6;color:#0b1020;font-weight:800;cursor:pointer;">OK</button>
       </div>
@@ -7792,7 +7875,6 @@ window.HHUserStore = (function () {
     document.body.appendChild(box);
   }
 
-  // ---- Play a Song From Favorites (Uses Native Row First, VIP-Checked Fallback Second) ----
   function findClickableRowForMarker(marker) {
     let el = marker.parentElement;
     for (let depth = 0; depth < 6 && el && el !== document.body; depth++) {
@@ -7808,8 +7890,6 @@ window.HHUserStore = (function () {
 
   function playFavoriteEntry(entry) {
     if (!entry || !entry.track) return;
-
-    // 1. If the song's native row is currently rendered in the DOM, click it (runs 100% native VIP & UI logic)
     const markers = document.querySelectorAll(".hh-pro-track-marker");
     for (let i = 0; i < markers.length; i++) {
       if (normalizeAudioKey(markers[i].getAttribute("data-hh-audio")) === entry.key) {
@@ -7822,7 +7902,6 @@ window.HHUserStore = (function () {
       }
     }
 
-    // 2. If another album is open, try clicking its album card first, then its track row
     const albumMarkers = document.querySelectorAll(".hh-pro-album-marker");
     for (let i = 0; i < albumMarkers.length; i++) {
       const aAttr = albumMarkers[i].getAttribute("data-hh-album") || "";
@@ -7849,7 +7928,6 @@ window.HHUserStore = (function () {
       }
     }
 
-    // 3. Direct playback fallback (strictly checks active VIP subscription period)
     playFavoriteDirectWithVipCheck(entry);
   }
 
@@ -7866,12 +7944,24 @@ window.HHUserStore = (function () {
     setTimeout(() => enhanceMiniPlayer(entry), 120);
   }
 
-  // ---- Enhance Bottom Mini Player (Per-Song Art + Artist/Lyrics + Heart + Copyright Bar) ----
+  // ---- Update Album Card Titles to Match Active Language ----
+  function enhanceAlbumHeaders(lang) {
+    document.querySelectorAll(".hh-pro-album-title").forEach((titleEl) => {
+      const aKey = titleEl.getAttribute("data-hh-album");
+      const album = findAlbumByKey(aKey);
+      if (!album) return;
+      const desired = pickAlbumTitle(album, lang);
+      if (desired && titleEl.textContent !== desired) {
+        titleEl.textContent = desired;
+      }
+    });
+  }
+
+  // ---- Enhance Bottom Mini Player (Language-Synced Single Title + Cover + Heart + Copyright) ----
   function enhanceMiniPlayer(forcedEntry) {
     const mpTrackEl = document.querySelector(".hh-mp-track");
     if (!mpTrackEl) return;
 
-    // Locate the mini player dock container
     let dock = mpTrackEl.parentElement;
     while (dock && dock !== document.body && !dock.querySelector("#hh-mp-mute") && dock.parentElement !== document.body) {
       dock = dock.parentElement;
@@ -7883,19 +7973,19 @@ window.HHUserStore = (function () {
     const entry = forcedEntry || findTrackEntryByUrl(activeSrc);
     if (!entry) return;
 
+    const lang = detectActiveLang();
     const coverUrl = getEffectiveCover(entry.album, entry.track);
-    const lyricsText = formatLyricsCredit(entry.track);
+    const trackTitle = pickTrackTitle(entry.track, lang);
+    const albumTitle = pickAlbumTitle(entry.album, lang);
+    const lyricsText = pickLyricsCredit(entry.track, lang);
     const favNow = isFavorite(entry.track.audioUrl);
 
-    // 1. Sync Mini Player Title if played directly from Favorites
-    if (forcedEntry) {
-      const enSub = entry.track.titleEn && entry.track.titleEn !== entry.track.titleSi
-        ? ` <span style="opacity:0.82;font-weight:600;">• ${escHtml(entry.track.titleEn)}</span>`
-        : "";
-      mpTrackEl.innerHTML = `${escHtml(entry.track.titleSi)}${enSub}`;
+    // 1. Single-language track title synced to switcher
+    if (mpTrackEl.textContent !== trackTitle) {
+      mpTrackEl.textContent = trackTitle;
     }
 
-    // 2. Separate Per-Song Album Art inside Mini Player
+    // 2. Per-song cover art
     if (coverUrl) {
       let img = dock.querySelector("img");
       if (img) {
@@ -7910,7 +8000,7 @@ window.HHUserStore = (function () {
           img = document.createElement("img");
           img.className = "hh-pro-ui hh-pro-mp-cover";
           img.src = coverUrl;
-          img.alt = entry.track.titleEn || entry.track.titleSi;
+          img.alt = trackTitle;
           img.setAttribute("data-hh-applied-cover", coverUrl);
           img.style.cssText = "width:42px;height:42px;border-radius:8px;object-fit:cover;flex-shrink:0;border:1px solid rgba(255,255,255,0.18);";
           textWrap.parentElement.insertBefore(img, textWrap);
@@ -7918,38 +8008,33 @@ window.HHUserStore = (function () {
       }
     }
 
-    // 3. Locked Artist ("Him & Him") + Editable Lyrics Credit line inside Mini Player
+    // 3. Language-synced album title + Locked Artist ("Him & Him") + Lyrics credit
     const mpAlbumEl = dock.querySelector(".hh-mp-album");
     if (mpAlbumEl) {
-      const albumTitle = `${escHtml(entry.album.dramaSi)}${entry.album.dramaEn && entry.album.dramaEn !== entry.album.dramaSi ? " • " + escHtml(entry.album.dramaEn) : ""}`;
       const creditHtml =
         `<div class="hh-pro-ui" style="font-size:10px;color:#8ff7ee;opacity:0.95;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">` +
         `🎙️ ${escHtml(LOCKED_ARTIST)}${lyricsText ? " • ✍️ " + escHtml(lyricsText) : ""}` +
         `</div>`;
-      const desiredHtml = `${albumTitle}${creditHtml}`;
+      const desiredHtml = `${escHtml(albumTitle)}${creditHtml}`;
       if (mpAlbumEl.getAttribute("data-hh-mp-meta") !== desiredHtml) {
         mpAlbumEl.innerHTML = desiredHtml;
         mpAlbumEl.setAttribute("data-hh-mp-meta", desiredHtml);
       }
     }
 
-    // 4. One-Tap Favorite Heart Button inside Mini Player
+    // 4. Favorite heart button inside Mini Player
     let mpFavBtn = dock.querySelector("#hh-pro-mp-fav");
     if (!mpFavBtn) {
       mpFavBtn = document.createElement("button");
       mpFavBtn.type = "button";
       mpFavBtn.id = "hh-pro-mp-fav";
       mpFavBtn.className = "hh-pro-ui";
-      mpFavBtn.title = "Add / Remove Favorite";
       mpFavBtn.style.cssText =
         "width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,0.2);" +
         "background:rgba(255,255,255,0.08);color:#fff;font-size:13px;cursor:pointer;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;";
       const muteBtn = dock.querySelector("#hh-mp-mute");
-      if (muteBtn && muteBtn.parentElement) {
-        muteBtn.parentElement.insertBefore(mpFavBtn, muteBtn);
-      } else {
-        mpTrackEl.parentElement.appendChild(mpFavBtn);
-      }
+      if (muteBtn && muteBtn.parentElement) muteBtn.parentElement.insertBefore(mpFavBtn, muteBtn);
+      else mpTrackEl.parentElement.appendChild(mpFavBtn);
       mpFavBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         const curKey = mpFavBtn.getAttribute("data-hh-audio");
@@ -7960,7 +8045,7 @@ window.HHUserStore = (function () {
     mpFavBtn.textContent = favNow ? "❤️" : "🤍";
     mpFavBtn.style.borderColor = favNow ? "rgba(255,95,126,0.75)" : "rgba(255,255,255,0.2)";
 
-    // 5. Visible Copyright Restriction Strip at bottom of Mini Player (Tap for full notice)
+    // 5. Language-synced Copyright bar at bottom of Mini Player
     let crBar = dock.querySelector("#hh-pro-mp-copyright");
     if (!crBar) {
       crBar = document.createElement("div");
@@ -7970,9 +8055,6 @@ window.HHUserStore = (function () {
         "margin-top:6px;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,0.06);" +
         "border:1px solid rgba(255,255,255,0.1);font-size:9.5px;line-height:1.35;color:#cfc7ea;" +
         "display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;";
-      crBar.innerHTML =
-        `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🛡️ ${escHtml(COPYRIGHT_SHORT)}</span>` +
-        `<span style="color:#2ee6d6;font-weight:700;flex-shrink:0;">Terms ⓘ</span>`;
       crBar.addEventListener("click", (e) => {
         e.stopPropagation();
         const curUrl = (engine && (engine.currentSrc || engine.getAttribute("src"))) || "";
@@ -7980,10 +8062,30 @@ window.HHUserStore = (function () {
       });
       dock.appendChild(crBar);
     }
+    const crText = lang === "en"
+      ? "© Him &amp; Him • VIP Personal Listening Only • No Recording / Re-upload"
+      : "© Him &amp; Him • VIP පෞද්ගලික ශ්‍රවණයට පමණි • පටිගත කිරීම/නැවත පළ කිරීම තහනම්";
+    const termsLabel = lang === "en" ? "Terms ⓘ" : "විස්තර ⓘ";
+    const crSig = lang + "::cr";
+    if (crBar.getAttribute("data-hh-cr-sig") !== crSig) {
+      crBar.setAttribute("data-hh-cr-sig", crSig);
+      crBar.innerHTML =
+        `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🛡️ ${crText}</span>` +
+        `<span style="color:#2ee6d6;font-weight:700;flex-shrink:0;">${termsLabel}</span>`;
+    }
   }
 
-  // ---- Enhance Individual Song Track Rows (Cover Art + Lyrics + Copyright + Heart Icon) ----
-  function enhanceTrackRows() {
+  // ---- Enhance Individual Song Track Rows ----
+  function enhanceTrackRows(lang) {
+    document.querySelectorAll(".hh-pro-track-title").forEach((titleEl) => {
+      const entry = findTrackEntryByUrl(titleEl.getAttribute("data-hh-audio"));
+      if (!entry) return;
+      const desired = pickTrackTitle(entry.track, lang);
+      if (desired && titleEl.textContent !== desired) {
+        titleEl.textContent = desired;
+      }
+    });
+
     const markers = document.querySelectorAll(".hh-pro-track-marker");
     markers.forEach((marker) => {
       const audioUrl = marker.getAttribute("data-hh-audio");
@@ -7995,9 +8097,9 @@ window.HHUserStore = (function () {
 
       const favNow = isFavorite(entry.track.audioUrl);
       const coverUrl = getEffectiveCover(entry.album, entry.track);
-      const lyricsText = formatLyricsCredit(entry.track);
+      const lyricsText = pickLyricsCredit(entry.track, lang);
 
-      // Update or inject individual per-song cover thumbnail
+      // Update per-song cover thumbnail
       if (coverUrl) {
         let thumb = row.querySelector("img.hh-pro-row-thumb") || row.querySelector("img");
         if (thumb) {
@@ -8010,7 +8112,7 @@ window.HHUserStore = (function () {
           thumb = document.createElement("img");
           thumb.className = "hh-pro-ui hh-pro-row-thumb";
           thumb.src = coverUrl;
-          thumb.alt = entry.track.titleEn || entry.track.titleSi;
+          thumb.alt = pickTrackTitle(entry.track, lang);
           thumb.setAttribute("data-hh-applied-cover", coverUrl);
           thumb.style.cssText =
             "width:42px;height:42px;border-radius:8px;object-fit:cover;flex-shrink:0;" +
@@ -8019,29 +8121,35 @@ window.HHUserStore = (function () {
         }
       }
 
-      // Inject Locked Artist + Editable Lyrics Credit + Visible Copyright micro-line
+      // Language-synced artist + lyrics + copyright meta
       let metaBox = row.querySelector(".hh-pro-row-meta");
       if (!metaBox) {
         metaBox = document.createElement("div");
         metaBox.className = "hh-pro-ui hh-pro-row-meta";
         metaBox.style.cssText = "margin-top:4px;display:flex;flex-direction:column;gap:2px;";
+        marker.parentElement.appendChild(metaBox);
+      }
+      const metaSig = lang + "::" + lyricsText;
+      if (metaBox.getAttribute("data-hh-meta-sig") !== metaSig) {
+        metaBox.setAttribute("data-hh-meta-sig", metaSig);
+        const rowCr = lang === "en"
+          ? "🛡️ © Him &amp; Him • VIP Personal Listening Only (No Recording / Re-upload)"
+          : "🛡️ © Him &amp; Him • VIP පෞද්ගලික ශ්‍රවණයට පමණි (බාගත කිරීම/නැවත පළ කිරීම තහනම්)";
         metaBox.innerHTML =
           `<div style="font-size:10.5px;color:#8ff7ee;font-weight:600;">🎙️ ${escHtml(LOCKED_ARTIST)}${lyricsText ? ` • ✍️ ${escHtml(lyricsText)}` : ""}</div>` +
-          `<div class="hh-pro-row-cr" style="font-size:9.5px;color:#a9a0c9;opacity:0.9;cursor:pointer;">🛡️ © Him &amp; Him • VIP Personal Listening Only (No Recording / Re-upload)</div>`;
+          `<div class="hh-pro-row-cr" style="font-size:9.5px;color:#a9a0c9;opacity:0.9;cursor:pointer;">${rowCr}</div>`;
         metaBox.querySelector(".hh-pro-row-cr").addEventListener("click", (e) => {
           e.stopPropagation();
           openCopyrightModal(entry);
         });
-        marker.parentElement.appendChild(metaBox);
       }
 
-      // Inject One-Tap Favorite Heart Button on the track row
+      // Heart button
       let favBtn = row.querySelector(".hh-pro-row-fav");
       if (!favBtn) {
         favBtn = document.createElement("button");
         favBtn.type = "button";
         favBtn.className = "hh-pro-ui hh-pro-row-fav";
-        favBtn.title = "Save to Favorites";
         favBtn.style.cssText =
           "width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,0.18);" +
           "background:rgba(255,255,255,0.06);color:#fff;font-size:14px;cursor:pointer;flex-shrink:0;" +
@@ -8058,20 +8166,16 @@ window.HHUserStore = (function () {
     });
   }
 
-  // ---- Dedicated Per-Subscriber Favorite Songs Section ----
-  function renderFavoritesSection() {
-    // Only render when the Songs view (album cards or track rows) is currently visible
+  // ---- Language-Synced Per-Subscriber Favorite Songs Section ----
+  function renderFavoritesSection(lang) {
     const anchorMarker = document.querySelector(".hh-pro-album-marker") || document.querySelector(".hh-pro-track-marker");
     if (!anchorMarker) return;
 
-    // Walk up to the Songs list/grid wrapper
     let hostContainer = anchorMarker.parentElement;
     for (let i = 0; i < 6 && hostContainer && hostContainer.parentElement && hostContainer.parentElement !== document.body; i++) {
       const siblingCount = hostContainer.parentElement.querySelectorAll(".hh-pro-album-marker, .hh-pro-track-marker").length;
       if (siblingCount >= 1 && hostContainer.parentElement.children.length >= 1) {
-        if (hostContainer.classList && /grid|list|album|song/i.test(hostContainer.className)) {
-          break;
-        }
+        if (hostContainer.classList && /grid|list|album|song/i.test(hostContainer.className)) break;
       }
       hostContainer = hostContainer.parentElement;
     }
@@ -8092,15 +8196,30 @@ window.HHUserStore = (function () {
       mountParent.insertBefore(section, hostContainer);
     }
 
+    const signature = lang + "::" + favKeys.join("|") + "::" + (favSectionExpanded ? "1" : "0");
+    if (section.getAttribute("data-hh-fav-sig") === signature) return;
+    section.setAttribute("data-hh-fav-sig", signature);
+
+    const headingTitle = lang === "en" ? "❤️ My Favorite Songs" : "❤️ ඔබගේ ප්‍රියතම ගීත";
+    const headingSub = lang === "en"
+      ? "Listen anytime during your active VIP subscription"
+      : "ඔබගේ VIP සාමාජික කාලය තුළ ඕනෑම වේලාවක ඇසිය හැක";
+    const toggleLbl = lang === "en"
+      ? (favSectionExpanded ? "Hide ▲" : "Show ▼")
+      : (favSectionExpanded ? "සඟවන්න ▲" : "පෙන්වන්න ▼");
+
     const listHtml = !favEntries.length
       ? `<div style="font-size:12px;color:#d6cef0;padding:6px 2px 2px 2px;line-height:1.45;">
-           Tap the <b>🤍</b> icon on any song to save it here for quick listening during your VIP subscription.<br>
-           <span style="opacity:0.85;">ඕනෑම ගීතයක ඇති <b>🤍</b> සලකුණ ඔබා ඔබගේ ප්‍රියතම ගීත මෙහි එකතු කරගන්න.</span>
+           ${lang === "en"
+             ? "Tap the <b>🤍</b> icon on any song to save it here for quick listening during your VIP subscription."
+             : "ඕනෑම ගීතයක ඇති <b>🤍</b> සලකුණ ඔබා ඔබගේ ප්‍රියතම ගීත මෙහි එකතු කරගන්න."}
          </div>`
       : favEntries
           .map((item) => {
             const cov = getEffectiveCover(item.album, item.track);
-            const lyr = formatLyricsCredit(item.track);
+            const tTitle = pickTrackTitle(item.track, lang);
+            const lyr = pickLyricsCredit(item.track, lang);
+            const crSmall = lang === "en" ? "🛡️ © Him &amp; Him • VIP Only" : "🛡️ © Him &amp; Him • VIP පමණි";
             return `
               <div class="hh-pro-fav-item" data-hh-fav-play="${escHtml(item.track.audioUrl)}"
                    style="display:flex;align-items:center;gap:10px;padding:8px 10px;margin-top:8px;border-radius:11px;background:rgba(15,11,30,0.68);border:1px solid rgba(255,255,255,0.1);cursor:pointer;">
@@ -8111,40 +8230,29 @@ window.HHUserStore = (function () {
                 }
                 <div style="flex:1;min-width:0;">
                   <div style="font-size:13px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                    ${escHtml(item.track.titleSi)}
+                    ${escHtml(tTitle)}
                   </div>
-                  ${
-                    item.track.titleEn && item.track.titleEn !== item.track.titleSi
-                      ? `<div style="font-size:11px;color:#cfc7ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(item.track.titleEn)}</div>`
-                      : ""
-                  }
-                  <div style="font-size:10px;color:#8ff7ee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;">
+                  <div style="font-size:10px;color:#8ff7ee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">
                     🎙️ ${escHtml(LOCKED_ARTIST)}${lyr ? " • ✍️ " + escHtml(lyr) : ""}
                   </div>
-                  <div style="font-size:9px;color:#9e95be;margin-top:1px;">🛡️ © Him &amp; Him • VIP Only</div>
+                  <div style="font-size:9px;color:#9e95be;margin-top:1px;">${crSmall}</div>
                 </div>
                 <button type="button" class="hh-pro-fav-playbtn" data-hh-fav-play="${escHtml(item.track.audioUrl)}"
-                        title="Play Song"
                         style="width:30px;height:30px;border-radius:50%;border:none;background:#2ee6d6;color:#0b1020;font-weight:800;font-size:12px;cursor:pointer;flex-shrink:0;">▶</button>
                 <button type="button" class="hh-pro-fav-rmbtn" data-hh-fav-rm="${escHtml(item.track.audioUrl)}"
-                        title="Remove from Favorites"
                         style="width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,95,126,0.55);background:rgba(255,95,126,0.14);color:#fff;font-size:13px;cursor:pointer;flex-shrink:0;">❤️</button>
               </div>
             `;
           })
           .join("");
 
-    const signature = favKeys.join("|") + "::" + (favSectionExpanded ? "1" : "0");
-    if (section.getAttribute("data-hh-fav-sig") === signature) return;
-    section.setAttribute("data-hh-fav-sig", signature);
-
     section.innerHTML = `
       <div id="hh-pro-fav-toggle" style="display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;">
         <div>
-          <div style="font-size:14px;font-weight:800;color:#fff;">❤️ My Favorite Songs <span style="font-size:12px;color:#ff8ea8;">(${favEntries.length})</span></div>
-          <div style="font-size:11px;color:#d8cff4;">ඔබගේ ප්‍රියතම ගීත • Active during your VIP subscription</div>
+          <div style="font-size:14px;font-weight:800;color:#fff;">${headingTitle} <span style="font-size:12px;color:#ff8ea8;">(${favEntries.length})</span></div>
+          <div style="font-size:11px;color:#d8cff4;">${headingSub}</div>
         </div>
-        <div style="font-size:12px;color:#2ee6d6;font-weight:700;">${favSectionExpanded ? "Hide ▲" : "Show ▼"}</div>
+        <div style="font-size:12px;color:#2ee6d6;font-weight:700;">${toggleLbl}</div>
       </div>
       <div id="hh-pro-fav-body" style="display:${favSectionExpanded ? "block" : "none"};margin-top:6px;">
         ${listHtml}
@@ -8156,7 +8264,7 @@ window.HHUserStore = (function () {
       toggleEl.addEventListener("click", () => {
         favSectionExpanded = !favSectionExpanded;
         section.removeAttribute("data-hh-fav-sig");
-        renderFavoritesSection();
+        renderFavoritesSection(detectActiveLang());
       });
     }
 
@@ -8178,8 +8286,11 @@ window.HHUserStore = (function () {
   }
 
   function runAllEnhancements() {
-    enhanceTrackRows();
-    renderFavoritesSection();
+    const lang = detectActiveLang();
+    lastLangSeen = lang;
+    enhanceAlbumHeaders(lang);
+    enhanceTrackRows(lang);
+    renderFavoritesSection(lang);
     enhanceMiniPlayer();
   }
 
@@ -8188,13 +8299,12 @@ window.HHUserStore = (function () {
     refreshTimer = setTimeout(() => {
       refreshTimer = null;
       runAllEnhancements();
-    }, 60);
+    }, 50);
   }
 
   function bootSongsPro() {
     runAllEnhancements();
 
-    // Update Mini Player art & credits immediately when any song starts playing
     document.addEventListener(
       "play",
       (e) => {
@@ -8204,6 +8314,30 @@ window.HHUserStore = (function () {
       },
       true
     );
+
+    // Immediately react to any language switcher click
+    document.addEventListener(
+      "click",
+      () => {
+        setTimeout(() => {
+          const curLang = detectActiveLang();
+          if (curLang !== lastLangSeen) runAllEnhancements();
+        }, 40);
+        setTimeout(() => {
+          const curLang = detectActiveLang();
+          if (curLang !== lastLangSeen) runAllEnhancements();
+        }, 200);
+      },
+      true
+    );
+
+    // Lightweight watcher for programmatic language switches
+    setInterval(() => {
+      const curLang = detectActiveLang();
+      if (curLang !== lastLangSeen) {
+        runAllEnhancements();
+      }
+    }, 350);
 
     const obs = new MutationObserver((mutations) => {
       for (let i = 0; i < mutations.length; i++) {

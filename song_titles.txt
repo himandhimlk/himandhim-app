@@ -1,27 +1,17 @@
 # ============================================================================
-# Him & Him VIP Songs — Bilingual Titles, Lyrics Credits & Per-Song Album Art
+# Him & Him VIP Songs — Language-Synced Titles, Lyrics Credits & Song Covers
 # ============================================================================
-# NOTES:
-#   • Artist is automatically LOCKED to 'Him & Him' for all AI-voiced songs.
-#   • Copyright restrictions are automatically displayed on every song & player.
+# IMPORTANT FOR LANGUAGE SWITCHING:
+#   • Put the SINHALA name on the LEFT of '|' and the ENGLISH name on the RIGHT of '|'.
+#   • Album line: @album <Key> = සිංහල නාට්‍ය නම | English Drama Name
+#   • Song line : audio/song.mp3 = 01. සිංහල නම | 01. English Name || පද රචනය: RoH | Lyrics by RoH || cover: covers/song.webp
 #
-# HOW TO EDIT (Only edit text AFTER '='):
-#   1) Album line:
-#      @album <Key> = සිංහල නාට්‍ය නම | English Drama Name
-#
-#   2) Individual Song line (Title || Lyrics By || Separate Song Cover Art):
-#      audio/song.mp3 = සිංහල නම | English Name || පද රචනය: RoH | Lyrics by RoH || cover: covers/song1.webp
-#      (Leave Lyrics blank if none; leave 'cover:' blank to use the default drama album cover)
-#
-# WORKFLOW:
-#   1) Put new mp3s in _song_drafts/ and run: python publish_songs.py
-#   2) Run: python update_song_titles.py
-#   3) Edit titles, lyrics credits & covers below, save, then re-run: python update_song_titles.py
+# After editing this file, run: python update_song_titles.py
 # ============================================================================
 
 # ==================== ALBUM: album_virala ====================
 @album album_virala = විරල හුස්ම — OST Album | Virala Husma Soundtrack
-audio/virala_husma_theme_song.mp3 = 01. විරල හුස්ම තේමා ගීතය | Virala Husma Theme Song ||  || cover: covers/virala_theme.webp
+audio/01_virala_husma/virala_husma_theme_song.mp3 = 01. විරල හුස්ම තේමා ගීතය | 01. Virala Husma Theme Song ||  || cover: 
 
 # --- UNMATCHED / SAMPLE LINES (Not found in songs_data.js — safe to delete) ---
 
