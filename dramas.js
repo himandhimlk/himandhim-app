@@ -1001,6 +1001,7 @@ window.HHUserStore = (function () {
   if (typeof window === "undefined") return;
   const VERIFIED_KEY = "hh_18plus_verified_v1";
   let isVerifiedCache = false;
+  let nativeConfirmTriggered = false;
 
   function getTgWebApp() {
     return window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
@@ -1122,21 +1123,12 @@ window.HHUserStore = (function () {
           node.classList.remove(cls);
         }
       });
-      node.style.overflow = "";
-      node.style.overflowY = "";
-      node.style.position = "";
-      node.style.top = "";
-      node.style.height = "";
-      node.style.maxHeight = "";
-      node.style.touchAction = "";
+      if (node.style.overflow === "hidden") node.style.overflow = "";
+      if (node.style.overflowY === "hidden") node.style.overflowY = "";
+      if (node.style.position === "fixed") node.style.position = "";
+      if (node.style.height === "100%" || node.style.height === "100vh") node.style.height = "";
       node.classList.add("hh-scroll-unlocked");
     });
-
-    const homeView = document.getElementById("home-view");
-    if (homeView) {
-      if (homeView.style.overflow === "hidden") homeView.style.overflow = "";
-      if (homeView.style.position === "fixed") homeView.style.position = "";
-    }
   }
 
   function findExternal18PlusOverlay() {
@@ -1156,8 +1148,7 @@ window.HHUserStore = (function () {
       if (
         (txt.includes("18+ ADULTS ONLY") || txt.includes("වැඩිහිටියන්ට පමණයි (18+)") || txt.includes("18+ Adults Only")) &&
         (txt.includes("Exit") || txt.includes("පිටවන්න")) &&
-        el.querySelectorAll("button").length >= 2 &&
-        el.offsetHeight > 180
+        el.querySelectorAll("button").length >= 2
       ) {
         let target = el;
         let cur = el;
@@ -1175,22 +1166,40 @@ window.HHUserStore = (function () {
     return null;
   }
 
-  function dismissExternal18PlusOverlay() {
+  function findConfirmButtonIn(overlayEl) {
+    if (!overlayEl) return null;
+    const buttons = Array.from(overlayEl.querySelectorAll("button"));
+    const nonExit = buttons.filter((btn) => {
+      const t = (btn.textContent || "").toLowerCase();
+      return !t.includes("exit") && !t.includes("පිටවන්න") && !t.includes("leave");
+    });
+    const preferred = nonExit.find((btn) => {
+      const t = (btn.textContent || "").toLowerCase();
+      return /18\+|enter|continue|confirm|agree|yes|ඇතුළු|පිවිසෙ|තහවුරු|ඔව්/.test(t);
+    });
+    return preferred || nonExit[0] || null;
+  }
+
+  function dismissExternal18PlusOverlay(allowClick) {
     const ext = findExternal18PlusOverlay();
-    if (ext) {
-      const confirmBtn = Array.from(ext.querySelectorAll("button")).find((btn) => {
-        const t = (btn.textContent || "").toLowerCase();
-        return !t.includes("exit") && !t.includes("පිටවන්න");
-      });
-      if (confirmBtn && !ext.dataset.hhAutoClicked) {
-        ext.dataset.hhAutoClicked = "1";
-        try { confirmBtn.click(); } catch (e) {}
-      }
-      if (ext.isConnected) {
-        ext.style.setProperty("display", "none", "important");
-        ext.remove();
+    if (!ext) {
+      unlockPageScroll();
+      return;
+    }
+
+    // Hide visually right away WITHOUT removing from DOM so index.html scripts never hit null errors
+    ext.classList.add("hh-ext-age-hidden");
+
+    if (allowClick && !nativeConfirmTriggered) {
+      const confirmBtn = findConfirmButtonIn(ext);
+      if (confirmBtn) {
+        nativeConfirmTriggered = true;
+        try {
+          confirmBtn.click();
+        } catch (e) {}
       }
     }
+
     unlockPageScroll();
   }
 
@@ -1199,16 +1208,15 @@ window.HHUserStore = (function () {
     if (!ext || ext.dataset.hhAgeOnceHooked === "1") return;
     ext.dataset.hhAgeOnceHooked = "1";
 
-    ext.querySelectorAll("button").forEach((btn) => {
-      const txt = (btn.textContent || "").toLowerCase();
-      if (txt.includes("exit") || txt.includes("පිටවන්න")) return;
-      btn.addEventListener("click", () => {
+    const confirmBtn = findConfirmButtonIn(ext);
+    if (confirmBtn) {
+      confirmBtn.addEventListener("click", () => {
         saveVerifiedEverywhere();
         const own = document.getElementById("hh-agegate-overlay");
         if (own) own.remove();
-        setTimeout(unlockPageScroll, 60);
+        setTimeout(unlockPageScroll, 80);
       }, true);
-    });
+    }
   }
 
   function injectAgeGateStyles() {
@@ -1219,6 +1227,12 @@ window.HHUserStore = (function () {
       document.head.appendChild(style);
     }
     style.textContent = `
+      .hh-ext-age-hidden {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
       html.hh-scroll-unlocked,
       body.hh-scroll-unlocked {
         overflow-y: auto !important;
@@ -1227,7 +1241,6 @@ window.HHUserStore = (function () {
         top: auto !important;
         height: auto !important;
         max-height: none !important;
-        touch-action: pan-y !important;
       }
       #hh-agegate-overlay {
         position: fixed;
@@ -1437,9 +1450,14 @@ window.HHUserStore = (function () {
     if (!forceShow) {
       const alreadyVerified = await checkVerifiedEverywhere();
       if (alreadyVerified) {
-        dismissExternal18PlusOverlay();
-        setTimeout(unlockPageScroll, 150);
-        setTimeout(unlockPageScroll, 500);
+        // Hide visually immediately, then trigger native confirm after page scripts finish binding
+        dismissExternal18PlusOverlay(false);
+        const runNativeConfirm = () => dismissExternal18PlusOverlay(true);
+        if (document.readyState === "complete") {
+          setTimeout(runNativeConfirm, 80);
+        } else {
+          window.addEventListener("load", () => setTimeout(runNativeConfirm, 80), { once: true });
+        }
         return;
       }
       if (findExternal18PlusOverlay()) {
@@ -1507,7 +1525,7 @@ window.HHUserStore = (function () {
     overlay.querySelector("#hh-age-confirm").addEventListener("click", () => {
       saveVerifiedEverywhere();
       overlay.remove();
-      dismissExternal18PlusOverlay();
+      dismissExternal18PlusOverlay(true);
       if (window.HHBLAudio) window.HHBLAudio.chime();
       setTimeout(unlockPageScroll, 60);
     });
@@ -1528,31 +1546,18 @@ window.HHUserStore = (function () {
 
     if (readLocalVerified()) {
       isVerifiedCache = true;
-      dismissExternal18PlusOverlay();
+      dismissExternal18PlusOverlay(false);
+    } else {
+      hookExternal18PlusButtons();
     }
 
-    const obs = new MutationObserver(() => {
-      if (isVerifiedCache || readLocalVerified()) {
-        if (findExternal18PlusOverlay()) {
-          dismissExternal18PlusOverlay();
-        } else {
-          unlockPageScroll();
-        }
-      } else {
-        hookExternal18PlusButtons();
-      }
-    });
-    obs.observe(document.body, { childList: true, subtree: true });
-
     showAgeGate(false);
-    setTimeout(() => {
-      if (isVerifiedCache || readLocalVerified()) dismissExternal18PlusOverlay();
-    }, 300);
   }
 
   window.showAgeGate18Plus = () => showAgeGate(true);
   window.hhResetAgeGate18Plus = function () {
     isVerifiedCache = false;
+    nativeConfirmTriggered = false;
     try { localStorage.removeItem(VERIFIED_KEY); } catch (e) {}
     const cs = getCloudStorage();
     if (cs && typeof cs.removeItem === "function") {
