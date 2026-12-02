@@ -7528,10 +7528,9 @@ window.HHUserStore = (function () {
 })();
 
 // ============================================================================
-// HH_SONGS_PRO_UPGRADE_V9:
-// 1) Structural Track Row Detection + Exact Audio-URL Play/Pause & Border Sync
-//    (eliminates ghost pink border & Pause icon when switching to another album)
-// 2) Cross-album click protection (tapping track #1 in another album plays it)
+// HH_SONGS_PRO_UPGRADE_V10:
+// 1) Subtle "Now Playing" equalizer badge + pulsing dot & teal glow on the playing album card
+// 2) Structural + Exact Audio-URL Track Row Sync (connected to native player hooks)
 // 3) Instant, zero-blink Close/Exit (✕) button + hard stop to 0:00 + icon reset
 // 4) 2-Column Visual Album Card Grid + Live Language Sync + 5-Row Mini Player + Favorites
 // ============================================================================
@@ -7576,7 +7575,7 @@ window.HHUserStore = (function () {
         justify-content: center !important;
       }
 
-      /* === VISUAL 2-COLUMN ALBUM CARD SELECTOR === */
+      /* === VISUAL 2-COLUMN ALBUM CARD SELECTOR + NOW PLAYING INDICATOR === */
       .hh-pro-albums-header {
         display: flex !important;
         align-items: center !important;
@@ -7639,6 +7638,19 @@ window.HHUserStore = (function () {
         border: 1.5px solid #ff5fa2 !important;
         box-shadow: 0 0 18px rgba(255, 95, 162, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
       }
+      .hh-pro-album-card.is-playing-album:not(.is-active) {
+        background: linear-gradient(145deg, rgba(24, 38, 60, 0.95), rgba(16, 14, 34, 0.97)) !important;
+        border: 1.5px solid rgba(46, 230, 214, 0.8) !important;
+        box-shadow: 0 0 16px rgba(46, 230, 214, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+      }
+      .hh-pro-album-thumb-wrap {
+        position: relative !important;
+        width: 42px !important;
+        height: 42px !important;
+        min-width: 42px !important;
+        flex-shrink: 0 !important;
+        pointer-events: none !important;
+      }
       .hh-pro-album-thumb {
         width: 42px !important;
         height: 42px !important;
@@ -7665,6 +7677,51 @@ window.HHUserStore = (function () {
         font-size: 18px !important;
         flex-shrink: 0 !important;
         pointer-events: none !important;
+      }
+      .hh-pro-album-np-eq {
+        position: absolute !important;
+        right: -3px !important;
+        bottom: -3px !important;
+        width: 18px !important;
+        height: 18px !important;
+        border-radius: 50% !important;
+        background: #0b1022 !important;
+        border: 1.5px solid #2ee6d6 !important;
+        box-shadow: 0 0 10px rgba(46, 230, 214, 0.75) !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 1.5px !important;
+        pointer-events: none !important;
+      }
+      .hh-pro-album-np-eq span {
+        display: block !important;
+        width: 2px !important;
+        border-radius: 2px !important;
+        background: #2ee6d6 !important;
+        animation: hhProEqBounce 0.9s ease-in-out infinite !important;
+      }
+      .hh-pro-album-np-eq span:nth-child(1) { height: 5px !important; animation-delay: 0s !important; }
+      .hh-pro-album-np-eq span:nth-child(2) { height: 9px !important; animation-delay: 0.2s !important; }
+      .hh-pro-album-np-eq span:nth-child(3) { height: 6px !important; animation-delay: 0.4s !important; }
+      @keyframes hhProEqBounce {
+        0%, 100% { transform: scaleY(0.45); opacity: 0.8; }
+        50% { transform: scaleY(1.15); opacity: 1; }
+      }
+      .hh-pro-album-np-dot {
+        display: inline-block !important;
+        width: 6px !important;
+        height: 6px !important;
+        border-radius: 50% !important;
+        background: #2ee6d6 !important;
+        box-shadow: 0 0 8px #2ee6d6 !important;
+        margin-right: 4px !important;
+        vertical-align: middle !important;
+        animation: hhProNpPulse 1.2s ease-in-out infinite !important;
+      }
+      @keyframes hhProNpPulse {
+        0%, 100% { transform: scale(0.8); opacity: 0.65; }
+        50% { transform: scale(1.25); opacity: 1; }
       }
       .hh-pro-album-card-info {
         flex: 1 1 0% !important;
@@ -7699,6 +7756,10 @@ window.HHUserStore = (function () {
         pointer-events: none !important;
       }
       .hh-pro-album-card.is-active .hh-pro-album-card-sub { color: #ffd3e8 !important; }
+      .hh-pro-album-card.is-playing-album .hh-pro-album-card-sub {
+        color: #5ef2e4 !important;
+        font-weight: 700 !important;
+      }
 
       /* === CLEAN 5-ROW MINI PLAYER === */
       .hh-pro-mp-dock {
@@ -8093,6 +8154,15 @@ window.HHUserStore = (function () {
     return "";
   }
 
+  function albumsMatch(a, b) {
+    if (!a || !b) return false;
+    if (a === b) return true;
+    if (a.id && b.id && a.id === b.id) return true;
+    if (a.dramaSi && b.dramaSi && a.dramaSi.trim() === b.dramaSi.trim()) return true;
+    if (a.dramaEn && b.dramaEn && a.dramaEn.trim() === b.dramaEn.trim()) return true;
+    return false;
+  }
+
   function normalizeAudioKey(url) {
     if (!url) return "";
     let clean = String(url).split("?")[0].split("#")[0].replace(/\\/g, "/").trim();
@@ -8191,6 +8261,15 @@ window.HHUserStore = (function () {
       if (entries[i].key.split("/").pop() === targetFile) return entries[i];
     }
     return null;
+  }
+
+  function getCurrentlyPlayingAlbum() {
+    if (playerClosedByUser) return null;
+    const engine = document.getElementById("hh-spotify-audio-engine");
+    if (!engine || engine.paused || engine.ended) return null;
+    const rawSrc = engine.currentSrc || engine.getAttribute("src") || engine.dataset.hhFavActiveUrl || "";
+    const entry = findTrackEntryByUrl(rawSrc);
+    return entry ? entry.album : null;
   }
 
   function getEffectiveCover(album, track) {
@@ -8308,12 +8387,10 @@ window.HHUserStore = (function () {
     return rect.width > 0 && rect.height > 0;
   }
 
-  // ---- Identify Which Album Is Currently Displayed on Screen ----
   function detectDisplayedAlbum() {
     const albums = getCatalogAlbums();
     if (!albums.length) return null;
 
-    // 1. Check the Album Hero Banner shown directly above the tracks (most authoritative)
     const heroCandidates = document.querySelectorAll("div, section, header, h1, h2, h3, h4");
     for (let i = 0; i < heroCandidates.length; i++) {
       const el = heroCandidates[i];
@@ -8333,7 +8410,6 @@ window.HHUserStore = (function () {
       }
     }
 
-    // 2. Fallback: active card in the 2-column album grid
     const activeCard = document.querySelector(".hh-pro-album-card.is-active");
     if (activeCard) {
       const alb = findAlbumByKey(activeCard.getAttribute("data-hh-album"));
@@ -8376,7 +8452,6 @@ window.HHUserStore = (function () {
     return best || marker.parentElement;
   }
 
-  // ---- Structural Track Row Finder (Works Even Without Template Markers) ----
   function findStructuralTrackCards() {
     const cardSet = new Set();
     const badges = document.querySelectorAll("div, span, p, button");
@@ -8390,13 +8465,11 @@ window.HHUserStore = (function () {
       if (!/Stream Only|VIP UNLOCKED|VIP LOCKED|30s Preview|Preview Only/i.test(txt)) continue;
       if (!isElementVisible(el)) continue;
 
-      // Walk up to the individual track card container
       let cur = el.parentElement;
       let candidate = null;
       for (let depth = 0; depth < 6 && cur && cur !== document.body; depth++) {
         const curText = cur.textContent || "";
         const streamHits = (curText.match(/Stream Only|VIP UNLOCKED|VIP LOCKED/gi) || []).length;
-        // Stop if we climbed into the whole track list wrapper containing multiple tracks
         if (streamHits > 2) break;
 
         const rect = cur.getBoundingClientRect();
@@ -8417,7 +8490,6 @@ window.HHUserStore = (function () {
   function getVisibleTrackRowsMap() {
     const rowMap = new Map();
 
-    // Strategy 1: Explicit row/marker attributes injected into dramas.js
     document.querySelectorAll("[data-hh-row-audio]").forEach((row) => {
       if (row.closest(".hh-pro-ui") || row.closest(".hh-pro-mp-dock") || !isElementVisible(row)) return;
       const entry = findTrackEntryByUrl(row.getAttribute("data-hh-row-audio"));
@@ -8436,7 +8508,6 @@ window.HHUserStore = (function () {
 
     if (rowMap.size > 0) return rowMap;
 
-    // Strategy 2: Structural detection via Stream Only / VIP cards + Open Album tracks
     const openAlbum = detectDisplayedAlbum();
     if (!openAlbum || !Array.isArray(openAlbum.tracks) || !openAlbum.tracks.length) return rowMap;
 
@@ -8454,7 +8525,6 @@ window.HHUserStore = (function () {
       const cardTextNorm = normalizeTextForMatch(card.textContent || "");
       let matched = null;
 
-      // Try matching by Sinhala or English title inside the open album first
       for (let t = 0; t < albumEntries.length; t++) {
         const cand = albumEntries[t];
         const siN = normalizeTextForMatch(cand.track.titleSi);
@@ -8465,14 +8535,11 @@ window.HHUserStore = (function () {
         }
       }
 
-      // Positional fallback within the open album
       if (!matched && idx < albumEntries.length) {
         matched = albumEntries[idx];
       }
 
-      if (matched) {
-        rowMap.set(card, matched);
-      }
+      if (matched) rowMap.set(card, matched);
     });
 
     return rowMap;
@@ -8485,7 +8552,6 @@ window.HHUserStore = (function () {
 
     const nodes = row.querySelectorAll("button, div, span");
 
-    // 1. Direct play/pause glyph match
     for (let i = 0; i < nodes.length; i++) {
       const el = nodes[i];
       if (el.closest(".hh-pro-ui")) continue;
@@ -8496,7 +8562,6 @@ window.HHUserStore = (function () {
       }
     }
 
-    // 2. Leftmost circular play/pause circle (26-62px square/circle on left half of track row)
     const rowRect = row.getBoundingClientRect();
     let bestCircle = null;
     for (let i = 0; i < nodes.length; i++) {
@@ -8513,7 +8578,6 @@ window.HHUserStore = (function () {
       const txt = (el.textContent || "").trim();
       if (radius >= 12 || hasSvg || /^(▶|▶️|►|⏸|⏸️|❚❚|\|\|)$/.test(txt)) {
         bestCircle = el;
-        // Prefer the outer styled circle container over an inner tiny span
         if (radius >= 14) break;
       }
     }
@@ -8529,14 +8593,11 @@ window.HHUserStore = (function () {
     if (!iconEl) return;
     const desiredState = isPlaying ? "pause" : "play";
     const hasOurSvg = Boolean(iconEl.querySelector(".hh-pro-svg-icon"));
-    if (iconEl.getAttribute("data-hh-icon-state") === desiredState && hasOurSvg) {
-      return;
-    }
+    if (iconEl.getAttribute("data-hh-icon-state") === desiredState && hasOurSvg) return;
     iconEl.setAttribute("data-hh-icon-state", desiredState);
     iconEl.innerHTML = isPlaying ? SVG_PAUSE : SVG_PLAY;
   }
 
-  // ---- Enforce Exact Playing State Across All Albums ----
   function syncTrackRowPlayingStates() {
     const engine = document.getElementById("hh-spotify-audio-engine");
     const rawSrc = (engine && (engine.currentSrc || engine.getAttribute("src") || engine.dataset.hhFavActiveUrl)) || "";
@@ -8626,9 +8687,11 @@ window.HHUserStore = (function () {
       outerPlayer.dataset.hhClosedByUser = "1";
     }
 
+    enhanceAlbumSelector(detectActiveLang());
     syncTrackRowPlayingStates();
     setTimeout(() => {
       if (playerClosedByUser) {
+        enhanceAlbumSelector(detectActiveLang());
         syncTrackRowPlayingStates();
         document.querySelectorAll(".hh-pro-mp-dock").forEach((dock) => {
           dock.classList.add("hh-pro-mp-closed");
@@ -8719,7 +8782,11 @@ window.HHUserStore = (function () {
     if (!entry || !entry.track) return;
     reopenMiniPlayer();
     if (typeof window.hhPlayTrackByAudioUrl === "function" && window.hhPlayTrackByAudioUrl(entry.track.audioUrl)) {
-      setTimeout(() => { enhanceMiniPlayer(); syncTrackRowPlayingStates(); }, 120);
+      setTimeout(() => {
+        enhanceMiniPlayer();
+        enhanceAlbumSelector(detectActiveLang());
+        syncTrackRowPlayingStates();
+      }, 120);
       return;
     }
 
@@ -8727,7 +8794,11 @@ window.HHUserStore = (function () {
     for (const [row, rowEntry] of rowMap.entries()) {
       if (rowEntry.key === entry.key) {
         row.click();
-        setTimeout(() => { enhanceMiniPlayer(); syncTrackRowPlayingStates(); }, 140);
+        setTimeout(() => {
+          enhanceMiniPlayer();
+          enhanceAlbumSelector(detectActiveLang());
+          syncTrackRowPlayingStates();
+        }, 140);
         return;
       }
     }
@@ -8745,7 +8816,11 @@ window.HHUserStore = (function () {
             for (const [row, rowEntry] of freshMap.entries()) {
               if (rowEntry.key === entry.key) {
                 row.click();
-                setTimeout(() => { enhanceMiniPlayer(); syncTrackRowPlayingStates(); }, 140);
+                setTimeout(() => {
+                  enhanceMiniPlayer();
+                  enhanceAlbumSelector(detectActiveLang());
+                  syncTrackRowPlayingStates();
+                }, 140);
                 return;
               }
             }
@@ -8770,10 +8845,14 @@ window.HHUserStore = (function () {
     engine.src = entry.track.audioUrl;
     engine.dataset.hhFavActiveUrl = entry.track.audioUrl;
     engine.play().catch(() => {});
-    setTimeout(() => { enhanceMiniPlayer(entry); syncTrackRowPlayingStates(); }, 120);
+    setTimeout(() => {
+      enhanceMiniPlayer(entry);
+      enhanceAlbumSelector(detectActiveLang());
+      syncTrackRowPlayingStates();
+    }, 120);
   }
 
-  // ---- Transform Text-Only Album Pills into a 2-Column Visual Card Grid ----
+  // ---- Transform Album Pills into 2-Column Visual Card Grid with "Now Playing" Indicator ----
   function isPillNativeActive(pillEl) {
     const cls = (typeof pillEl.className === "string" ? pillEl.className : "").toLowerCase();
     if (/\b(active|selected|current)\b/.test(cls)) return true;
@@ -8825,6 +8904,7 @@ window.HHUserStore = (function () {
     });
 
     const displayedAlb = detectDisplayedAlbum();
+    const playingAlb = getCurrentlyPlayingAlbum();
 
     groups.forEach((items, container) => {
       const looksLikeTabBar =
@@ -8860,32 +8940,38 @@ window.HHUserStore = (function () {
 
         let isActive = isPillNativeActive(pill);
         if (!anyNativeActive && displayedAlb) {
-          isActive =
-            displayedAlb === album ||
-            (displayedAlb.id && displayedAlb.id === album.id) ||
-            displayedAlb.dramaSi === album.dramaSi;
+          isActive = albumsMatch(displayedAlb, album);
         }
+        const isPlayingAlbum = albumsMatch(album, playingAlb);
 
         pill.classList.add("hh-pro-album-card");
         pill.classList.toggle("is-active", isActive);
+        pill.classList.toggle("is-playing-album", isPlayingAlbum);
         pill.setAttribute("data-hh-album", albumKey);
 
-        const countText = lang === "en"
-          ? `🎵 ${count} ${count === 1 ? "Song" : "Songs"}${isActive ? " • Open" : ""}`
-          : `🎵 ගීත ${count}ක්${isActive ? " • සක්‍රියයි" : ""}`;
+        const subHtml = isPlayingAlbum
+          ? `<span class="hh-pro-album-np-dot"></span>${lang === "en" ? "Now Playing" : "වාදනය වේ"}`
+          : escHtml(
+              lang === "en"
+                ? `🎵 ${count} ${count === 1 ? "Song" : "Songs"}${isActive ? " • Open" : ""}`
+                : `🎵 ගීත ${count}ක්${isActive ? " • සක්‍රියයි" : ""}`
+            );
 
-        const cardSig = `${lang}::${titleText}::${thumbUrl}::${count}::${isActive ? 1 : 0}`;
+        const cardSig = `${lang}::${titleText}::${thumbUrl}::${count}::${isActive ? 1 : 0}::${isPlayingAlbum ? 1 : 0}`;
         if (pill.getAttribute("data-hh-card-sig") !== cardSig) {
           pill.setAttribute("data-hh-card-sig", cardSig);
-          const thumbHtml = thumbUrl
+          const thumbCore = thumbUrl
             ? `<img class="hh-pro-ui hh-pro-album-thumb" src="${escHtml(thumbUrl)}" alt="">`
             : `<div class="hh-pro-ui hh-pro-album-thumb-fallback">🎵</div>`;
+          const eqBadge = isPlayingAlbum
+            ? `<div class="hh-pro-ui hh-pro-album-np-eq" aria-hidden="true"><span></span><span></span><span></span></div>`
+            : "";
           pill.innerHTML =
             `<span class="hh-pro-album-marker" data-hh-album="${escHtml(albumKey)}" style="display:none;"></span>` +
-            thumbHtml +
+            `<div class="hh-pro-ui hh-pro-album-thumb-wrap">${thumbCore}${eqBadge}</div>` +
             `<div class="hh-pro-ui hh-pro-album-card-info">` +
               `<div class="hh-pro-album-card-title">${escHtml(titleText)}</div>` +
-              `<div class="hh-pro-album-card-sub">${escHtml(countText)}</div>` +
+              `<div class="hh-pro-album-card-sub">${subHtml}</div>` +
             `</div>`;
         }
       });
@@ -8925,7 +9011,6 @@ window.HHUserStore = (function () {
     if (pctEl.textContent !== label) pctEl.textContent = label;
   }
 
-  // ---- Clean 5-Row Mini Player Layout ----
   function enhanceMiniPlayer(forcedEntry) {
     injectProPlayerStyles();
 
@@ -9138,7 +9223,7 @@ window.HHUserStore = (function () {
       ? "© Him &amp; Him • VIP Personal Listening Only"
       : "© Him &amp; Him • VIP පෞද්ගලික ශ්‍රවණයට පමණි";
     const termsLabel = lang === "en" ? "Terms ⓘ" : "විස්තර ⓘ";
-    const crSig = lang + "::cr_v9";
+    const crSig = lang + "::cr_v10";
     if (crBar.getAttribute("data-hh-cr-sig") !== crSig) {
       crBar.setAttribute("data-hh-cr-sig", crSig);
       crBar.innerHTML =
@@ -9280,6 +9365,7 @@ window.HHUserStore = (function () {
               engine.play().catch(() => {});
               enhanceMiniPlayer(entry);
             }
+            enhanceAlbumSelector(detectActiveLang());
             syncTrackRowPlayingStates();
           }, 120);
         }, true);
@@ -9452,9 +9538,13 @@ window.HHUserStore = (function () {
 
   window.hhDebugRows = function () {
     const alb = detectDisplayedAlbum();
+    const playingAlb = getCurrentlyPlayingAlbum();
     const rows = getVisibleTrackRowsMap();
-    const engine = document.getElementById("hh-spotify-audio-engine");
-    console.log("[HH Row Debug] openAlbum =", alb ? alb.dramaEn : null, "| matchedRows =", rows.size, "| playing =", engine ? normalizeAudioKey(engine.currentSrc || engine.src) : null);
+    console.log(
+      "[HH Row Debug] openAlbum =", alb ? alb.dramaEn : null,
+      "| playingAlbum =", playingAlb ? playingAlb.dramaEn : null,
+      "| matchedRows =", rows.size
+    );
     return rows.size;
   };
 
@@ -9462,7 +9552,6 @@ window.HHUserStore = (function () {
     injectProPlayerStyles();
     runAllEnhancements();
 
-    // Instant Close/Exit handler in capture phase
     const handleCloseTrigger = (e) => {
       const btn = e.target && e.target.closest && e.target.closest("#hh-pro-mp-close");
       if (!btn) return;
@@ -9476,7 +9565,6 @@ window.HHUserStore = (function () {
     document.addEventListener("pointerdown", handleCloseTrigger, true);
     document.addEventListener("click", handleCloseTrigger, true);
 
-    // Sync active track highlight & Mini Player on every audio state change
     ["play", "playing", "pause", "ended", "loadedmetadata", "loadstart"].forEach((evt) => {
       document.addEventListener(
         evt,
@@ -9491,6 +9579,7 @@ window.HHUserStore = (function () {
           }
           setTimeout(() => {
             enhanceMiniPlayer();
+            enhanceAlbumSelector(detectActiveLang());
             syncTrackRowPlayingStates();
           }, 50);
         },
@@ -9508,7 +9597,6 @@ window.HHUserStore = (function () {
       true
     );
 
-    // Lightweight watcher for language switches & auto-next track changes
     setInterval(() => {
       const curLang = detectActiveLang();
       const engine = document.getElementById("hh-spotify-audio-engine");
@@ -9519,6 +9607,7 @@ window.HHUserStore = (function () {
         runAllEnhancements();
       } else if (curKey !== lastSyncedKey || curPlaying !== lastSyncedPlaying) {
         enhanceMiniPlayer();
+        enhanceAlbumSelector(curLang);
         syncTrackRowPlayingStates();
       }
     }, 300);
