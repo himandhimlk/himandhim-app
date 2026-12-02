@@ -1000,6 +1000,157 @@ window.HHUserStore = (function () {
 (function initAgeGate18Plus() {
   if (typeof window === "undefined") return;
   const VERIFIED_KEY = "hh_18plus_verified_v1";
+  let isVerifiedCache = false;
+
+  function getTgWebApp() {
+    return window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  }
+
+  function getCloudStorage() {
+    const tg = getTgWebApp();
+    if (!tg || !tg.CloudStorage || typeof tg.CloudStorage.getItem !== "function") return null;
+    if (typeof tg.isVersionAtLeast === "function" && !tg.isVersionAtLeast("6.9")) return null;
+    return tg.CloudStorage;
+  }
+
+  function getDeviceStorage() {
+    const tg = getTgWebApp();
+    if (!tg || !tg.DeviceStorage || typeof tg.DeviceStorage.getItem !== "function") return null;
+    return tg.DeviceStorage;
+  }
+
+  function readLocalVerified() {
+    try {
+      return localStorage.getItem(VERIFIED_KEY) === "1";
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function writeLocalVerified() {
+    try {
+      localStorage.setItem(VERIFIED_KEY, "1");
+    } catch (e) {}
+  }
+
+  function readTgStorageKey(storageObj, key) {
+    return new Promise((resolve) => {
+      if (!storageObj || typeof storageObj.getItem !== "function") {
+        resolve("");
+        return;
+      }
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          resolve("");
+        }
+      }, 1200);
+      try {
+        storageObj.getItem(key, (err, val) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(!err && typeof val === "string" ? val : "");
+        });
+      } catch (e) {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve("");
+        }
+      }
+    });
+  }
+
+  function saveVerifiedEverywhere() {
+    isVerifiedCache = true;
+    writeLocalVerified();
+
+    const cs = getCloudStorage();
+    if (cs && typeof cs.setItem === "function") {
+      try { cs.setItem(VERIFIED_KEY, "1", () => {}); } catch (e) {}
+    }
+
+    const ds = getDeviceStorage();
+    if (ds && typeof ds.setItem === "function") {
+      try { ds.setItem(VERIFIED_KEY, "1", () => {}); } catch (e) {}
+    }
+  }
+
+  async function checkVerifiedEverywhere() {
+    if (isVerifiedCache || readLocalVerified()) {
+      saveVerifiedEverywhere();
+      return true;
+    }
+
+    const [cloudVal, deviceVal] = await Promise.all([
+      readTgStorageKey(getCloudStorage(), VERIFIED_KEY),
+      readTgStorageKey(getDeviceStorage(), VERIFIED_KEY),
+    ]);
+
+    if (cloudVal === "1" || deviceVal === "1") {
+      saveVerifiedEverywhere();
+      return true;
+    }
+    return false;
+  }
+
+  function findExternal18PlusOverlay() {
+    const nodes = document.querySelectorAll("div, section, article, dialog");
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (!el || el.id === "hh-agegate-overlay" || el.closest("#hh-agegate-overlay") || el.closest("#hh-novel-reader-modal")) {
+        continue;
+      }
+      const txt = el.textContent || "";
+      if (
+        (txt.includes("18+ ADULTS ONLY") || txt.includes("වැඩිහිටියන්ට පමණයි (18+)") || txt.includes("18+ Adults Only")) &&
+        (txt.includes("Exit") || txt.includes("පිටවන්න")) &&
+        el.querySelectorAll("button").length >= 2 &&
+        el.offsetHeight > 180
+      ) {
+        // Climb to the fixed backdrop overlay if present
+        let target = el;
+        let cur = el;
+        for (let depth = 0; depth < 6 && cur && cur !== document.body; depth++) {
+          const st = window.getComputedStyle(cur);
+          if (st && st.position === "fixed") {
+            target = cur;
+          }
+          cur = cur.parentElement;
+        }
+        return target;
+      }
+    }
+    return null;
+  }
+
+  function dismissExternal18PlusOverlay() {
+    const ext = findExternal18PlusOverlay();
+    if (ext) {
+      ext.style.setProperty("display", "none", "important");
+      ext.remove();
+      document.body.style.overflow = "";
+      document.documentElement.style.overflow = "";
+    }
+  }
+
+  function hookExternal18PlusButtons() {
+    const ext = findExternal18PlusOverlay();
+    if (!ext || ext.dataset.hhAgeOnceHooked === "1") return;
+    ext.dataset.hhAgeOnceHooked = "1";
+
+    ext.querySelectorAll("button").forEach((btn) => {
+      const txt = (btn.textContent || "").toLowerCase();
+      if (txt.includes("exit") || txt.includes("පිටවන්න")) return;
+      btn.addEventListener("click", () => {
+        saveVerifiedEverywhere();
+        const own = document.getElementById("hh-agegate-overlay");
+        if (own) own.remove();
+      }, true);
+    });
+  }
 
   function injectAgeGateStyles() {
     if (document.getElementById("hh-agegate-styles")) return;
@@ -1071,12 +1222,8 @@ window.HHUserStore = (function () {
         justify-content: flex-end;
         filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.85));
       }
-      .hh-age-cutout.left-guard {
-        animation: hhCutoutNoticeLeft 2.8s ease-in-out infinite;
-      }
-      .hh-age-cutout.right-guard {
-        animation: hhCutoutNoticeRight 2.8s ease-in-out infinite;
-      }
+      .hh-age-cutout.left-guard { animation: hhCutoutNoticeLeft 2.8s ease-in-out infinite; }
+      .hh-age-cutout.right-guard { animation: hhCutoutNoticeRight 2.8s ease-in-out infinite; }
       .hh-age-cutout-fig {
         width: 84px;
         height: 98px;
@@ -1213,12 +1360,20 @@ window.HHUserStore = (function () {
     document.head.appendChild(style);
   }
 
-  function showAgeGate(forceShow) {
+  async function showAgeGate(forceShow) {
     injectAgeGateStyles();
+
     if (!forceShow) {
-      try {
-        if (localStorage.getItem(VERIFIED_KEY) === "1") return;
-      } catch (e) {}
+      const alreadyVerified = await checkVerifiedEverywhere();
+      if (alreadyVerified) {
+        dismissExternal18PlusOverlay();
+        return;
+      }
+      // If index.html already displays its own 18+ popup on first login, hook it instead of stacking two popups
+      if (findExternal18PlusOverlay()) {
+        hookExternal18PlusButtons();
+        return;
+      }
     }
 
     const existing = document.getElementById("hh-agegate-overlay");
@@ -1265,7 +1420,7 @@ window.HHUserStore = (function () {
             <b>වැඩිහිටියන්ට පමණයි (18+):</b> Him &amp; Him සිංහල BL නාට්‍ය මාලාවන් තුළ වැඩිහිටියන්ට සුදුසු ආදර ජවනිකා සහ ෆැන්ටසි තේමාවන් අඩංගු වේ. මෙයට පිවිසීමට ඔබ <b>වයස අවුරුදු 18ට වැඩි</b> අයෙකු විය යුතුය.
           </div>
           <div class="hh-age-actions">
-            <button type="button" class="hh-age-enter-btn" id="hh-age-confirm">✨ I am 18+ • Enter Fantasy World (ඇතුළු වන්න)</button>
+            <button type="button" class="hh-age-enter-btn" id="hh-age-confirm">✨ I am 18+ • Remember &amp; Enter (ඇතුළු වන්න)</button>
             <button type="button" class="hh-age-exit-btn" id="hh-age-exit">Exit Mini App (පිටවන්න)</button>
           </div>
         </div>
@@ -1275,15 +1430,14 @@ window.HHUserStore = (function () {
     document.body.appendChild(overlay);
 
     overlay.querySelector("#hh-age-confirm").addEventListener("click", () => {
-      try {
-        localStorage.setItem(VERIFIED_KEY, "1");
-      } catch (e) {}
+      saveVerifiedEverywhere();
+      dismissExternal18PlusOverlay();
       if (window.HHBLAudio) window.HHBLAudio.chime();
       overlay.remove();
     });
 
     overlay.querySelector("#hh-age-exit").addEventListener("click", () => {
-      const tg = window.Telegram && window.Telegram.WebApp;
+      const tg = getTgWebApp();
       if (tg && typeof tg.close === "function") {
         tg.close();
       } else {
@@ -1292,12 +1446,44 @@ window.HHUserStore = (function () {
     });
   }
 
+  function bootAgeGateOnce() {
+    if (readLocalVerified()) {
+      isVerifiedCache = true;
+      dismissExternal18PlusOverlay();
+    }
+
+    const obs = new MutationObserver(() => {
+      if (isVerifiedCache || readLocalVerified()) {
+        dismissExternal18PlusOverlay();
+      } else {
+        hookExternal18PlusButtons();
+      }
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+
+    showAgeGate(false);
+  }
+
+  // Helpers for manual testing
   window.showAgeGate18Plus = () => showAgeGate(true);
+  window.hhResetAgeGate18Plus = function () {
+    isVerifiedCache = false;
+    try { localStorage.removeItem(VERIFIED_KEY); } catch (e) {}
+    const cs = getCloudStorage();
+    if (cs && typeof cs.removeItem === "function") {
+      try { cs.removeItem(VERIFIED_KEY, () => {}); } catch (e) {}
+    }
+    const ds = getDeviceStorage();
+    if (ds && typeof ds.removeItem === "function") {
+      try { ds.removeItem(VERIFIED_KEY, () => {}); } catch (e) {}
+    }
+    console.log("[HH 18+ Gate] Reset complete — reload the app to see the first-login notice again.");
+  };
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => showAgeGate(false));
+    document.addEventListener("DOMContentLoaded", bootAgeGateOnce);
   } else {
-    showAgeGate(false);
+    bootAgeGateOnce();
   }
 })();
 
