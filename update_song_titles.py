@@ -1506,6 +1506,9 @@ SONGS_PRO_JS = r'''// ==========================================================
   function closeMiniPlayer() {
     playerClosedByUser = true;
     lastCloseTs = Date.now();
+    if (typeof window.hhStopAndCloseAudioPlayer === "function") {
+      try { window.hhStopAndCloseAudioPlayer(); } catch (e) {}
+    }
 
     const mpTrackEl = document.querySelector(".hh-mp-track");
     const outerPlayer = mpTrackEl ? findOuterMiniPlayer(mpTrackEl) : document.querySelector(".hh-pro-mp-dock");
@@ -1633,6 +1636,10 @@ SONGS_PRO_JS = r'''// ==========================================================
   function playFavoriteEntry(entry) {
     if (!entry || !entry.track) return;
     reopenMiniPlayer();
+    if (typeof window.hhPlayTrackByAudioUrl === "function" && window.hhPlayTrackByAudioUrl(entry.track.audioUrl)) {
+      setTimeout(() => { enhanceMiniPlayer(); syncTrackRowPlayingStates(); }, 120);
+      return;
+    }
 
     const rowMap = getVisibleTrackRowsMap();
     for (const [row, rowEntry] of rowMap.entries()) {

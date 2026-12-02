@@ -3858,8 +3858,9 @@ window.HHUserStore = (function () {
   if (typeof window === "undefined") return;
 
   let audioEl = null;
-  let activeAlbumIdx = 0;
-  let activeTrackIdx = 0;
+  let activeAlbumIdx = 0;      // Currently viewed album tab
+  let playingAlbumIdx = -1;    // Album of the currently playing track
+  let playingTrackIdx = -1;    // Track index inside playingAlbumIdx
   let isPlaying = false;
 
   function getAudioEngine() {
@@ -3874,12 +3875,12 @@ window.HHUserStore = (function () {
       audioEl.addEventListener("timeupdate", () => {
         syncMiniPlayerProgress();
         const saved = window.HHUserStore.getPendingAudioTrack();
-        const album = DRAMA_AUDIO_ALBUMS[activeAlbumIdx];
-        const track = album && album.tracks[activeTrackIdx];
+        const album = DRAMA_AUDIO_ALBUMS[playingAlbumIdx];
+        const track = album && album.tracks[playingTrackIdx];
         if (track && isPlaying) {
           window.HHUserStore.savePendingAudioTrack({
-            albumIdx: activeAlbumIdx,
-            trackIdx: activeTrackIdx,
+            albumIdx: playingAlbumIdx,
+            trackIdx: playingTrackIdx,
             trackTitle: track.titleSi,
             albumTitle: album.dramaSi,
             positionSec: Math.floor(audioEl.currentTime || 0),
@@ -3891,15 +3892,16 @@ window.HHUserStore = (function () {
               audioEl.pause();
               isPlaying = false;
               window.HHUserStore.savePendingAudioTrack({
-                albumIdx: activeAlbumIdx,
-                trackIdx: activeTrackIdx,
+                albumIdx: playingAlbumIdx,
+                trackIdx: playingTrackIdx,
                 trackTitle: track.titleSi,
                 albumTitle: album.dramaSi,
                 positionSec: track.previewSec,
                 wasVipLocked: true
               });
               renderMiniPlayer();
-              openVipAudioGateModal(album, track, track.previewSec);
+              renderAudioLibrary();
+              openVipAudioGateModal(album, track, track.previewSec, playingAlbumIdx, playingTrackIdx);
             }
           }
         }
@@ -4128,13 +4130,13 @@ window.HHUserStore = (function () {
     return false;
   }
 
-  function openVipAudioGateModal(album, track, resumeSec = 0) {
+  function openVipAudioGateModal(album, track, resumeSec = 0, lockedAlbumIdx = activeAlbumIdx, lockedTrackIdx = 0) {
     const existing = document.getElementById("hh-audio-vip-modal");
     if (existing) existing.remove();
 
     window.HHUserStore.savePendingAudioTrack({
-      albumIdx: activeAlbumIdx,
-      trackIdx: activeTrackIdx,
+      albumIdx: lockedAlbumIdx,
+      trackIdx: lockedTrackIdx,
       trackTitle: track.titleSi,
       albumTitle: album.dramaSi,
       positionSec: resumeSec,
@@ -4179,15 +4181,21 @@ window.HHUserStore = (function () {
     if (prevBtn) {
       prevBtn.addEventListener("click", () => {
         modal.remove();
-        startAudioStream(album, track, 0, true);
+        startAudioStream(album, track, 0, true, lockedAlbumIdx, lockedTrackIdx);
       });
     }
   }
 
-  async function startAudioStream(album, track, startAtSec = 0, allowPreview = false) {
+  async function startAudioStream(album, track, startAtSec = 0, allowPreview = false, targetAlbumIdx, targetTrackIdx) {
+    let albIdx = typeof targetAlbumIdx === "number" ? targetAlbumIdx : DRAMA_AUDIO_ALBUMS.indexOf(album);
+    if (albIdx < 0) albIdx = activeAlbumIdx;
+    const resolvedAlbum = DRAMA_AUDIO_ALBUMS[albIdx] || album;
+    let trIdx = typeof targetTrackIdx === "number" ? targetTrackIdx : (resolvedAlbum && Array.isArray(resolvedAlbum.tracks) ? resolvedAlbum.tracks.indexOf(track) : 0);
+    if (trIdx < 0) trIdx = 0;
+
     const hasVip = await verifyVipAccess();
     if (track.vipOnly && !hasVip && !allowPreview) {
-      openVipAudioGateModal(album, track, startAtSec);
+      openVipAudioGateModal(resolvedAlbum, track, startAtSec, albIdx, trIdx);
       return;
     }
 
@@ -4195,6 +4203,9 @@ window.HHUserStore = (function () {
       openExternal(YOUTUBE_CHANNEL_URL);
       return;
     }
+
+    playingAlbumIdx = albIdx;
+    playingTrackIdx = trIdx;
 
     const player = getAudioEngine();
     if (player.src !== new URL(track.audioUrl, window.location.href).href) {
@@ -4210,10 +4221,10 @@ window.HHUserStore = (function () {
     }
 
     window.HHUserStore.savePendingAudioTrack({
-      albumIdx: activeAlbumIdx,
-      trackIdx: activeTrackIdx,
+      albumIdx: playingAlbumIdx,
+      trackIdx: playingTrackIdx,
       trackTitle: track.titleSi,
-      albumTitle: album.dramaSi,
+      albumTitle: resolvedAlbum.dramaSi,
       positionSec: Math.floor(player.currentTime || 0),
       wasVipLocked: false
     });
@@ -4222,10 +4233,49 @@ window.HHUserStore = (function () {
     renderMiniPlayer();
   }
 
+  function stopAndClosePlayer() {
+    const player = getAudioEngine();
+    try {
+      player.pause();
+      player.currentTime = 0;
+    } catch (e) {}
+    isPlaying = false;
+    playingAlbumIdx = -1;
+    playingTrackIdx = -1;
+    const dock = document.getElementById("hh-spotify-miniplayer");
+    if (dock) dock.remove();
+    renderAudioLibrary();
+  }
+
+  function playTrackByAudioUrl(audioUrl) {
+    if (!audioUrl) return false;
+    const cleanTarget = String(audioUrl).split("?")[0].replace(/\\/g, "/").trim();
+    for (let a = 0; a < DRAMA_AUDIO_ALBUMS.length; a++) {
+      const alb = DRAMA_AUDIO_ALBUMS[a];
+      if (!alb || !Array.isArray(alb.tracks)) continue;
+      for (let t = 0; t < alb.tracks.length; t++) {
+        const tr = alb.tracks[t];
+        const cleanCand = String((tr && tr.audioUrl) || "").split("?")[0].replace(/\\/g, "/").trim();
+        if (cleanCand && (cleanCand === cleanTarget || cleanCand.endsWith("/" + cleanTarget) || cleanTarget.endsWith("/" + cleanCand))) {
+          if (a === playingAlbumIdx && t === playingTrackIdx) {
+            togglePlayPause();
+          } else {
+            startAudioStream(alb, tr, 0, false, a, t);
+          }
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  window.hhStopAndCloseAudioPlayer = stopAndClosePlayer;
+  window.hhPlayTrackByAudioUrl = playTrackByAudioUrl;
+
   function togglePlayPause() {
     const player = getAudioEngine();
-    const album = DRAMA_AUDIO_ALBUMS[activeAlbumIdx];
-    const track = album && album.tracks[activeTrackIdx];
+    const album = DRAMA_AUDIO_ALBUMS[playingAlbumIdx];
+    const track = album && album.tracks[playingTrackIdx];
     if (!album || !track) return;
 
     if (isPlaying) {
@@ -4234,23 +4284,22 @@ window.HHUserStore = (function () {
       renderMiniPlayer();
       renderAudioLibrary();
     } else {
-      startAudioStream(album, track, Math.floor(player.currentTime || 0), true);
+      startAudioStream(album, track, Math.floor(player.currentTime || 0), true, playingAlbumIdx, playingTrackIdx);
     }
   }
 
   function playNextTrack(autoAdvance = false) {
-    const album = DRAMA_AUDIO_ALBUMS[activeAlbumIdx];
+    const album = DRAMA_AUDIO_ALBUMS[playingAlbumIdx];
     if (!album || !album.tracks.length) return;
-    const nextIdx = (activeTrackIdx + 1) % album.tracks.length;
-    activeTrackIdx = nextIdx;
-    const nextTrack = album.tracks[activeTrackIdx];
+    const nextIdx = (playingTrackIdx + 1) % album.tracks.length;
+    const nextTrack = album.tracks[nextIdx];
     if (autoAdvance && nextTrack.vipOnly && !hasValidLocalVipPass() && !window.HHUserStore.isSessionVipVerified()) {
       isPlaying = false;
       renderMiniPlayer();
       renderAudioLibrary();
       return;
     }
-    startAudioStream(album, nextTrack, 0, false);
+    startAudioStream(album, nextTrack, 0, false, playingAlbumIdx, nextIdx);
   }
 
   // HH_FULL_MUSIC_PLAYER_V1: Full Seekable Progress Bar + Prev / -10s / Play / +10s / Next / Mute
@@ -4262,8 +4311,8 @@ window.HHUserStore = (function () {
 
   function seekAudioTo(targetSec) {
     const player = getAudioEngine();
-    const album = DRAMA_AUDIO_ALBUMS[activeAlbumIdx];
-    const track = album && album.tracks[activeTrackIdx];
+    const album = DRAMA_AUDIO_ALBUMS[playingAlbumIdx];
+    const track = album && album.tracks[playingTrackIdx];
     if (!player || !track) return;
 
     const dur = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : 0;
@@ -4274,7 +4323,8 @@ window.HHUserStore = (function () {
       player.pause();
       isPlaying = false;
       renderMiniPlayer();
-      openVipAudioGateModal(album, track, track.previewSec);
+      renderAudioLibrary();
+      openVipAudioGateModal(album, track, track.previewSec, playingAlbumIdx, playingTrackIdx);
       return;
     }
 
@@ -4290,11 +4340,11 @@ window.HHUserStore = (function () {
       seekAudioTo(0);
       return;
     }
-    const album = DRAMA_AUDIO_ALBUMS[activeAlbumIdx];
+    const album = DRAMA_AUDIO_ALBUMS[playingAlbumIdx];
     if (!album || !album.tracks.length) return;
-    activeTrackIdx = (activeTrackIdx - 1 + album.tracks.length) % album.tracks.length;
-    const prevTrack = album.tracks[activeTrackIdx];
-    startAudioStream(album, prevTrack, 0, false);
+    const prevIdx = (playingTrackIdx - 1 + album.tracks.length) % album.tracks.length;
+    const prevTrack = album.tracks[prevIdx];
+    startAudioStream(album, prevTrack, 0, false, playingAlbumIdx, prevIdx);
   }
 
   function syncMiniPlayerProgress() {
@@ -4321,10 +4371,10 @@ window.HHUserStore = (function () {
 
   function renderMiniPlayer() {
     let dock = document.getElementById("hh-spotify-miniplayer");
-    const album = DRAMA_AUDIO_ALBUMS[activeAlbumIdx];
-    const track = album && album.tracks[activeTrackIdx];
+    const album = DRAMA_AUDIO_ALBUMS[playingAlbumIdx];
+    const track = album && album.tracks[playingTrackIdx];
     const player = getAudioEngine();
-    if (!album || !track || (!isPlaying && !(player.currentTime > 0))) {
+    if (playingAlbumIdx < 0 || playingTrackIdx < 0 || !album || !track || (!isPlaying && !(player.currentTime > 0))) {
       if (dock) dock.remove();
       return;
     }
@@ -4978,11 +5028,11 @@ window.HHUserStore = (function () {
               : `<span class="hh-track-vip-tag">🔒 👑 VIP</span>`)
           : `<span class="hh-track-open-tag">✨ OPEN</span>`;
         return `
-          <div class="hh-track-row ${isCurrent ? "is-active" : ""}" data-tidx="${tIdx}">
+          <div class="hh-track-row ${isCurrent ? "is-active" : ""}" data-tidx="${tIdx}" data-aidx="${activeAlbumIdx}" data-hh-row-audio="${tr.audioUrl || ""}">
             <div class="hh-track-left">
               <div class="hh-track-play-ico">${isCurrent && isPlaying ? "❚❚" : "▶"}</div>
               <div style="min-width:0;">
-                <div class="hh-track-title">${tr.titleSi}</div>
+                <div class="hh-track-title"><span class="hh-pro-track-title" data-hh-audio="${tr.audioUrl || ""}">${tr.titleSi}</span></div>
                 <div class="hh-track-sub">${tr.titleEn} • Stream Only</div>
               </div>
             </div>
@@ -5020,7 +5070,6 @@ window.HHUserStore = (function () {
     audioSec.querySelectorAll(".hh-album-pill").forEach((pill) => {
       pill.addEventListener("click", () => {
         activeAlbumIdx = parseInt(pill.dataset.aidx, 10) || 0;
-        activeTrackIdx = 0;
         renderAudioLibrary();
       });
     });
@@ -5032,10 +5081,9 @@ window.HHUserStore = (function () {
           togglePlayPause();
           return;
         }
-        activeTrackIdx = tIdx;
         const chosenTrack = album.tracks[tIdx];
         if (chosenTrack) {
-          startAudioStream(album, chosenTrack, 0, false);
+          startAudioStream(album, chosenTrack, 0, false, activeAlbumIdx, tIdx);
         }
       });
     });
@@ -5043,12 +5091,13 @@ window.HHUserStore = (function () {
     const resBtn = audioSec.querySelector("#hh-resume-saved-btn");
     if (resBtn && savedTrack) {
       resBtn.addEventListener("click", () => {
-        activeAlbumIdx = savedTrack.albumIdx || 0;
-        activeTrackIdx = savedTrack.trackIdx || 0;
-        const rAlbum = DRAMA_AUDIO_ALBUMS[activeAlbumIdx];
-        const rTrack = rAlbum && rAlbum.tracks[activeTrackIdx];
+        const rAlbIdx = savedTrack.albumIdx || 0;
+        const rTrIdx = savedTrack.trackIdx || 0;
+        activeAlbumIdx = rAlbIdx;
+        const rAlbum = DRAMA_AUDIO_ALBUMS[rAlbIdx];
+        const rTrack = rAlbum && rAlbum.tracks[rTrIdx];
         if (rAlbum && rTrack) {
-          startAudioStream(rAlbum, rTrack, savedTrack.positionSec || 0, false);
+          startAudioStream(rAlbum, rTrack, savedTrack.positionSec || 0, false, rAlbIdx, rTrIdx);
         }
       });
     }
@@ -5062,7 +5111,7 @@ window.HHUserStore = (function () {
   }
 
   function idxMatchesCurrent(aIdx, tIdx) {
-    return aIdx === activeAlbumIdx && tIdx === activeTrackIdx;
+    return aIdx === playingAlbumIdx && tIdx === playingTrackIdx;
   }
 
   function buildUniverseShelvesAndNav() {
@@ -5242,8 +5291,7 @@ window.HHUserStore = (function () {
         e.preventDefault();
         e.stopPropagation();
         if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
-        activeTrackIdx = Number.isNaN(tIdx) ? 0 : tIdx;
-        openVipAudioGateModal(album, track, 0);
+        openVipAudioGateModal(album, track, 0, activeAlbumIdx, Number.isNaN(tIdx) ? 0 : tIdx);
       }
     },
     true
@@ -8540,6 +8588,9 @@ window.HHUserStore = (function () {
   function closeMiniPlayer() {
     playerClosedByUser = true;
     lastCloseTs = Date.now();
+    if (typeof window.hhStopAndCloseAudioPlayer === "function") {
+      try { window.hhStopAndCloseAudioPlayer(); } catch (e) {}
+    }
 
     const mpTrackEl = document.querySelector(".hh-mp-track");
     const outerPlayer = mpTrackEl ? findOuterMiniPlayer(mpTrackEl) : document.querySelector(".hh-pro-mp-dock");
@@ -8667,6 +8718,10 @@ window.HHUserStore = (function () {
   function playFavoriteEntry(entry) {
     if (!entry || !entry.track) return;
     reopenMiniPlayer();
+    if (typeof window.hhPlayTrackByAudioUrl === "function" && window.hhPlayTrackByAudioUrl(entry.track.audioUrl)) {
+      setTimeout(() => { enhanceMiniPlayer(); syncTrackRowPlayingStates(); }, 120);
+      return;
+    }
 
     const rowMap = getVisibleTrackRowsMap();
     for (const [row, rowEntry] of rowMap.entries()) {
