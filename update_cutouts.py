@@ -108,7 +108,7 @@ if age_left or age_right:
 
     if age_left:
         code = re.sub(
-            r'(<div class="hh-age-cutout left-guard">[\s\S]{0,220}?<img class="hh-age-cutout-fig" src=")([^"]*)(")',
+            r'(<img class="hh-age-stage-img is-left" src=")([^"]*)(")',
             lambda m: f"{m.group(1)}{age_left}{m.group(3)}",
             code,
         )
@@ -119,7 +119,7 @@ if age_left or age_right:
         )
     if age_right:
         code = re.sub(
-            r'(<div class="hh-age-cutout right-guard">[\s\S]{0,220}?<img class="hh-age-cutout-fig" src=")([^"]*)(")',
+            r'(<img class="hh-age-stage-img is-right" src=")([^"]*)(")',
             lambda m: f"{m.group(1)}{age_right}{m.group(3)}",
             code,
         )

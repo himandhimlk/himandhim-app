@@ -999,12 +999,30 @@ window.HHUserStore = (function () {
 // ============================================================================
 (function initAgeGate18Plus() {
   if (typeof window === "undefined") return;
-  const VERIFIED_KEY = "hh_18plus_verified_v1";
-  let isVerifiedCache = false;
+
+  const LEGACY_VERIFIED_KEY = "hh_18plus_verified_v1";
+  const SESSION_18_KEY = "hh_18plus_session_v1";
+  const LOCAL_TEST_VIP_KEY = "hh_local_test_vip_v1";
+  const PASS_KEY = typeof VIP_AUDIO_PASS_KEY !== "undefined" ? VIP_AUDIO_PASS_KEY : "hh_vip_audio_pass_v1";
+  const PASS_SECRET = typeof VIP_AUDIO_PASS_SECRET !== "undefined" ? VIP_AUDIO_PASS_SECRET : "HH_VIP_AUDIO_2026_9f8a7b3c";
+  const BOT_BASE = typeof VIP_BOT_URL !== "undefined" ? VIP_BOT_URL : "https://t.me/himandhim_vip_bot";
+  const VIP_LOGIN_BOT_URL = BOT_BASE.includes("?") ? BOT_BASE : (BOT_BASE + "?start=vip_login");
+
   let nativeConfirmTriggered = false;
+
+  function isLocalDevHost() {
+    const h = (window.location && window.location.hostname) || "";
+    return h === "localhost" || h === "127.0.0.1";
+  }
 
   function getTgWebApp() {
     return window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  }
+
+  function getTgUserId() {
+    const tg = getTgWebApp();
+    const uid = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : null;
+    return uid ? String(uid) : "";
   }
 
   function getCloudStorage() {
@@ -1014,87 +1032,169 @@ window.HHUserStore = (function () {
     return tg.CloudStorage;
   }
 
-  function getDeviceStorage() {
+  function openBotExternal(url) {
+    if (!url) return;
     const tg = getTgWebApp();
-    if (!tg || !tg.DeviceStorage || typeof tg.DeviceStorage.getItem !== "function") return null;
-    return tg.DeviceStorage;
-  }
-
-  function readLocalVerified() {
-    try {
-      return localStorage.getItem(VERIFIED_KEY) === "1";
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function writeLocalVerified() {
-    try {
-      localStorage.setItem(VERIFIED_KEY, "1");
-    } catch (e) {}
-  }
-
-  function readTgStorageKey(storageObj, key) {
-    return new Promise((resolve) => {
-      if (!storageObj || typeof storageObj.getItem !== "function") {
-        resolve("");
+    if (tg) {
+      if (url.startsWith("https://t.me/") && typeof tg.openTelegramLink === "function") {
+        tg.openTelegramLink(url);
         return;
       }
+      if (typeof tg.openLink === "function") {
+        tg.openLink(url);
+        return;
+      }
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  function formatExpDate(expSec) {
+    if (!expSec || !Number.isFinite(Number(expSec))) return "";
+    const dt = new Date(Number(expSec) * 1000);
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, "0");
+    const d = String(dt.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  async function signVipPayload(payload) {
+    if (!window.crypto || !window.crypto.subtle) return "";
+    const enc = new TextEncoder();
+    const key = await window.crypto.subtle.importKey(
+      "raw",
+      enc.encode(PASS_SECRET),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"]
+    );
+    const sigBuf = await window.crypto.subtle.sign("HMAC", key, enc.encode(payload));
+    return Array.from(new Uint8Array(sigBuf))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("")
+      .slice(0, 16);
+  }
+
+  function readCloudKey(key) {
+    return new Promise((resolve) => {
+      const cs = getCloudStorage();
+      if (!cs) { resolve(""); return; }
       let settled = false;
       const timer = setTimeout(() => {
-        if (!settled) {
-          settled = true;
-          resolve("");
-        }
-      }, 1200);
+        if (!settled) { settled = true; resolve(""); }
+      }, 1500);
       try {
-        storageObj.getItem(key, (err, val) => {
+        cs.getItem(key, (err, val) => {
           if (settled) return;
           settled = true;
           clearTimeout(timer);
           resolve(!err && typeof val === "string" ? val : "");
         });
       } catch (e) {
-        if (!settled) {
-          settled = true;
-          clearTimeout(timer);
-          resolve("");
-        }
+        if (!settled) { settled = true; clearTimeout(timer); resolve(""); }
       }
     });
   }
 
-  function saveVerifiedEverywhere() {
-    isVerifiedCache = true;
-    writeLocalVerified();
-
+  function saveVipPassEverywhere(uid, expUnix) {
+    const raw = JSON.stringify({ uid: String(uid), exp: Number(expUnix) });
+    try { localStorage.setItem(PASS_KEY, raw); } catch (e) {}
     const cs = getCloudStorage();
     if (cs && typeof cs.setItem === "function") {
-      try { cs.setItem(VERIFIED_KEY, "1", () => {}); } catch (e) {}
+      try { cs.setItem(PASS_KEY, raw, () => {}); } catch (e) {}
     }
-
-    const ds = getDeviceStorage();
-    if (ds && typeof ds.setItem === "function") {
-      try { ds.setItem(VERIFIED_KEY, "1", () => {}); } catch (e) {}
+    if (window.HHUserStore && typeof window.HHUserStore.setSessionVipVerified === "function") {
+      window.HHUserStore.setSessionVipVerified(true);
     }
   }
 
-  async function checkVerifiedEverywhere() {
-    if (isVerifiedCache || readLocalVerified()) {
-      saveVerifiedEverywhere();
-      return true;
+  function clearExpiredVipPass() {
+    try { localStorage.removeItem(PASS_KEY); } catch (e) {}
+    const cs = getCloudStorage();
+    if (cs && typeof cs.removeItem === "function") {
+      try { cs.removeItem(PASS_KEY, () => {}); } catch (e) {}
+    }
+    if (window.HHUserStore && typeof window.HHUserStore.setSessionVipVerified === "function") {
+      window.HHUserStore.setSessionVipVerified(false);
+    }
+  }
+
+  function validateSavedPassRaw(raw, currentUid) {
+    if (!raw || !currentUid) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed || String(parsed.uid) !== currentUid) return null;
+      const expSec = Number(parsed.exp);
+      if (Number.isFinite(expSec) && expSec * 1000 > Date.now()) {
+        return { uid: currentUid, exp: expSec, expLabel: formatExpDate(expSec) };
+      }
+      if (Number.isFinite(expSec) && expSec * 1000 <= Date.now()) {
+        clearExpiredVipPass();
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  async function verifyVipStatusForPortal() {
+    if (isLocalDevHost()) {
+      try {
+        if (localStorage.getItem(LOCAL_TEST_VIP_KEY) === "1") {
+          if (window.HHUserStore && typeof window.HHUserStore.setSessionVipVerified === "function") {
+            window.HHUserStore.setSessionVipVerified(true);
+          }
+          return { active: true, expLabel: "LOCAL TEST" };
+        }
+      } catch (e) {}
     }
 
-    const [cloudVal, deviceVal] = await Promise.all([
-      readTgStorageKey(getCloudStorage(), VERIFIED_KEY),
-      readTgStorageKey(getDeviceStorage(), VERIFIED_KEY),
-    ]);
+    const currentUid = getTgUserId();
+    const tg = getTgWebApp();
+    const urlParam = new URLSearchParams(window.location.search).get("tgWebAppStartParam") || "";
+    const startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || urlParam || "";
 
-    if (cloudVal === "1" || deviceVal === "1") {
-      saveVerifiedEverywhere();
-      return true;
+    if (startParam.startsWith("vip_") && currentUid) {
+      const parts = startParam.split("_");
+      if (parts.length === 4) {
+        const tokenUid = parts[1];
+        const expUnix = Number(parts[2]);
+        const receivedSig = parts[3];
+        if (tokenUid === currentUid && Number.isFinite(expUnix) && expUnix * 1000 > Date.now()) {
+          try {
+            const expectedSig = await signVipPayload(`${tokenUid}:${expUnix}`);
+            if (expectedSig && expectedSig === receivedSig) {
+              saveVipPassEverywhere(tokenUid, expUnix);
+              return { active: true, expLabel: formatExpDate(expUnix) };
+            }
+          } catch (e) {}
+        }
+      }
     }
-    return false;
+
+    try {
+      const localMatch = validateSavedPassRaw(localStorage.getItem(PASS_KEY), currentUid);
+      if (localMatch) {
+        saveVipPassEverywhere(localMatch.uid, localMatch.exp);
+        return { active: true, expLabel: localMatch.expLabel };
+      }
+    } catch (e) {}
+
+    if (currentUid) {
+      const cloudRaw = await readCloudKey(PASS_KEY);
+      const cloudMatch = validateSavedPassRaw(cloudRaw, currentUid);
+      if (cloudMatch) {
+        saveVipPassEverywhere(cloudMatch.uid, cloudMatch.exp);
+        return { active: true, expLabel: cloudMatch.expLabel };
+      }
+    }
+
+    return { active: false, expLabel: "" };
+  }
+
+  function clearLegacyGuest18Storage() {
+    try { localStorage.removeItem(LEGACY_VERIFIED_KEY); } catch (e) {}
+    const cs = getCloudStorage();
+    if (cs && typeof cs.removeItem === "function") {
+      try { cs.removeItem(LEGACY_VERIFIED_KEY, () => {}); } catch (e) {}
+    }
   }
 
   function hasAnyOpenModal() {
@@ -1155,9 +1255,7 @@ window.HHUserStore = (function () {
         for (let depth = 0; depth < 6 && cur && cur !== document.body; depth++) {
           if (cur.querySelector("#home-view, .vip-showcase, #hh-sunday-billboard-section")) break;
           const st = window.getComputedStyle(cur);
-          if (st && st.position === "fixed") {
-            target = cur;
-          }
+          if (st && st.position === "fixed") target = cur;
           cur = cur.parentElement;
         }
         return target;
@@ -1180,43 +1278,37 @@ window.HHUserStore = (function () {
     return preferred || nonExit[0] || null;
   }
 
-  function dismissExternal18PlusOverlay(allowClick) {
+  function suppressExternal18PlusModal(allowClick) {
     const ext = findExternal18PlusOverlay();
     if (!ext) {
       unlockPageScroll();
       return;
     }
-
-    // Hide visually right away WITHOUT removing from DOM so index.html scripts never hit null errors
     ext.classList.add("hh-ext-age-hidden");
 
     if (allowClick && !nativeConfirmTriggered) {
       const confirmBtn = findConfirmButtonIn(ext);
       if (confirmBtn) {
         nativeConfirmTriggered = true;
-        try {
-          confirmBtn.click();
-        } catch (e) {}
+        try { confirmBtn.click(); } catch (e) {}
       }
     }
-
     unlockPageScroll();
   }
 
-  function hookExternal18PlusButtons() {
-    const ext = findExternal18PlusOverlay();
-    if (!ext || ext.dataset.hhAgeOnceHooked === "1") return;
-    ext.dataset.hhAgeOnceHooked = "1";
+  function showVipWelcomeToast(expLabel) {
+    const old = document.getElementById("hh-vip-welcome-toast");
+    if (old) old.remove();
 
-    const confirmBtn = findConfirmButtonIn(ext);
-    if (confirmBtn) {
-      confirmBtn.addEventListener("click", () => {
-        saveVerifiedEverywhere();
-        const own = document.getElementById("hh-agegate-overlay");
-        if (own) own.remove();
-        setTimeout(unlockPageScroll, 80);
-      }, true);
-    }
+    const toast = document.createElement("div");
+    toast.id = "hh-vip-welcome-toast";
+    toast.innerHTML = expLabel
+      ? `👑 <b>Welcome back, VIP</b> • Active until <span>${expLabel}</span>`
+      : `👑 <b>Welcome back, VIP</b> • Full Access Unlocked`;
+    document.body.appendChild(toast);
+
+    setTimeout(() => toast.classList.add("is-fade"), 2600);
+    setTimeout(() => toast.remove(), 3200);
   }
 
   function injectAgeGateStyles() {
@@ -1227,7 +1319,8 @@ window.HHUserStore = (function () {
       document.head.appendChild(style);
     }
     style.textContent = `
-      .hh-ext-age-hidden {
+      .hh-ext-age-hidden,
+      #hh-agegate-overlay #hh-live-18-cutout-banner {
         display: none !important;
         visibility: hidden !important;
         opacity: 0 !important;
@@ -1242,204 +1335,304 @@ window.HHUserStore = (function () {
         height: auto !important;
         max-height: none !important;
       }
-      #hh-agegate-overlay {
+      #hh-vip-welcome-toast {
         position: fixed;
-        inset: 0;
-        z-index: 99999;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 18px;
-        background: radial-gradient(circle at 50% 25%, rgba(48, 12, 68, 0.94) 0%, rgba(5, 3, 10, 0.98) 78%);
-        backdrop-filter: blur(18px);
-        -webkit-backdrop-filter: blur(18px);
-        animation: hhFadeIn 0.35s ease;
+        top: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 99990;
+        padding: 9px 16px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #ffffff;
+        background: linear-gradient(135deg, rgba(22, 14, 42, 0.96), rgba(14, 34, 48, 0.96));
+        border: 1px solid rgba(46, 230, 214, 0.65);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72), 0 0 18px rgba(46, 230, 214, 0.25);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        white-space: nowrap;
+        pointer-events: none;
+        transition: opacity 0.5s ease, transform 0.5s ease;
+        animation: hhVipToastIn 0.35s ease;
       }
-      @keyframes hhFadeIn {
+      #hh-vip-welcome-toast span { color: #8ff7ee; font-weight: 800; }
+      #hh-vip-welcome-toast.is-fade { opacity: 0; transform: translateX(-50%) translateY(-10px); }
+      @keyframes hhVipToastIn {
+        from { opacity: 0; transform: translateX(-50%) translateY(-12px); }
+        to { opacity: 1; transform: translateX(-50%) translateY(0); }
+      }
+
+      /* === PROFESSIONAL CENTERED 18+ PORTAL === */
+      #hh-agegate-overlay {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 99999 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 16px !important;
+        box-sizing: border-box !important;
+        overflow-y: auto !important;
+        background:
+          radial-gradient(circle at 22% 18%, rgba(238, 93, 183, 0.20) 0%, transparent 45%),
+          radial-gradient(circle at 78% 18%, rgba(46, 230, 214, 0.16) 0%, transparent 45%),
+          rgba(7, 5, 16, 0.94) !important;
+        backdrop-filter: blur(20px) !important;
+        -webkit-backdrop-filter: blur(20px) !important;
+        animation: hhPortalFadeIn 0.28s ease !important;
+      }
+      @keyframes hhPortalFadeIn {
         from { opacity: 0; }
         to { opacity: 1; }
       }
       .hh-age-prism {
-        width: 100%;
-        max-width: 420px;
-        padding: 2px;
-        border-radius: 26px;
-        background: linear-gradient(135deg, #ff5c8a 0%, #ff6d00 48%, #2ee6d6 100%);
-        box-shadow: 0 28px 70px rgba(0, 0, 0, 0.95), 0 0 40px rgba(238, 93, 183, 0.35);
-        perspective: 1000px;
+        width: 100% !important;
+        max-width: 376px !important;
+        margin: auto !important;
+        padding: 1.5px !important;
+        border-radius: 26px !important;
+        box-sizing: border-box !important;
+        background: linear-gradient(145deg, rgba(255, 95, 158, 0.85) 0%, rgba(168, 85, 247, 0.55) 50%, rgba(46, 230, 214, 0.8) 100%) !important;
+        box-shadow: 0 28px 70px rgba(0, 0, 0, 0.92), 0 0 42px rgba(238, 93, 183, 0.22) !important;
       }
       .hh-age-card {
-        border-radius: 24px;
-        background: radial-gradient(circle at 50% 0%, rgba(52, 16, 74, 0.96) 0%, rgba(10, 6, 20, 0.99) 70%);
-        padding: 18px 18px 22px 18px;
-        text-align: center;
-        overflow: hidden;
+        width: 100% !important;
+        box-sizing: border-box !important;
+        border-radius: 24.5px !important;
+        background: linear-gradient(180deg, #170f2b 0%, #0d081c 56%, #090614 100%) !important;
+        overflow: hidden !important;
+        text-align: center !important;
       }
-      .hh-age-stage-wrap {
-        position: relative;
-        height: 136px;
-        margin: -6px -8px 12px -8px;
-        border-radius: 18px;
+
+      /* Clean Cinematic Character Stage (Zero Overlapping SVGs) */
+      .hh-age-hero {
+        position: relative !important;
+        width: 100% !important;
+        height: 138px !important;
         background:
-          radial-gradient(ellipse at 22% 35%, rgba(255, 92, 138, 0.34), transparent 56%),
-          radial-gradient(ellipse at 78% 35%, rgba(46, 230, 214, 0.30), transparent 56%),
-          rgba(7, 4, 15, 0.9);
-        border: 1px solid rgba(255, 209, 102, 0.28);
-        overflow: hidden;
+          radial-gradient(ellipse at 18% 58%, rgba(255, 92, 138, 0.30) 0%, transparent 56%),
+          radial-gradient(ellipse at 82% 58%, rgba(46, 230, 214, 0.28) 0%, transparent 56%),
+          linear-gradient(180deg, #21133b 0%, #120a24 100%) !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+        overflow: hidden !important;
       }
-      .hh-age-cutout-layer {
-        position: absolute;
-        inset: 0;
-        z-index: 4;
-        pointer-events: none;
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        padding: 0 10px;
+      .hh-age-hero::after {
+        content: "" !important;
+        position: absolute !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        height: 36px !important;
+        background: linear-gradient(180deg, transparent 0%, rgba(18, 10, 36, 0.92) 100%) !important;
+        pointer-events: none !important;
+        z-index: 3 !important;
       }
-      .hh-age-cutout {
-        position: relative;
-        width: 118px;
-        height: 122px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: flex-end;
-        filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.85));
+      .hh-age-stage-slot {
+        position: absolute !important;
+        bottom: 0 !important;
+        width: 52% !important;
+        height: 132px !important;
+        display: flex !important;
+        align-items: flex-end !important;
+        pointer-events: none !important;
+        z-index: 2 !important;
       }
-      .hh-age-cutout.left-guard { animation: hhCutoutNoticeLeft 2.8s ease-in-out infinite; }
-      .hh-age-cutout.right-guard { animation: hhCutoutNoticeRight 2.8s ease-in-out infinite; }
-      .hh-age-cutout-fig {
-        width: 84px;
-        height: 98px;
-        object-fit: contain;
-        border-radius: 14px;
+      .hh-age-stage-slot.is-left {
+        left: 0 !important;
+        justify-content: flex-start !important;
+        animation: hhPortalSwayL 3.6s ease-in-out infinite alternate !important;
       }
-      .hh-age-cutout-fallback {
-        width: 82px;
-        height: 96px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: flex-end;
-        padding: 6px;
-        border-radius: 16px;
-        background: linear-gradient(165deg, rgba(255, 92, 138, 0.24), rgba(18, 9, 34, 0.94));
-        border: 1.5px solid rgba(255, 209, 102, 0.55);
+      .hh-age-stage-slot.is-right {
+        right: 0 !important;
+        justify-content: flex-end !important;
+        animation: hhPortalSwayR 3.6s ease-in-out infinite alternate !important;
       }
-      .hh-age-cutout.right-guard .hh-age-cutout-fallback {
-        background: linear-gradient(165deg, rgba(46, 230, 214, 0.22), rgba(18, 9, 34, 0.94));
-        border-color: rgba(46, 230, 214, 0.6);
+      .hh-age-stage-img {
+        max-width: 100% !important;
+        max-height: 130px !important;
+        width: auto !important;
+        height: 130px !important;
+        object-fit: contain !important;
+        object-position: bottom center !important;
+        filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.72)) !important;
       }
-      .hh-age-cutout-avatar {
-        font-size: 34px;
-        line-height: 1.05;
-        animation: hhHeadNod 2.2s ease-in-out infinite;
+      .hh-age-stage-fallback {
+        display: none !important;
+        width: 64px !important;
+        height: 64px !important;
+        margin: 0 22px 26px !important;
+        border-radius: 50% !important;
+        background: rgba(255, 255, 255, 0.06) !important;
+        border: 1px solid rgba(255, 255, 255, 0.16) !important;
+        align-items: center !important;
+        justify-content: center !important;
+        font-size: 26px !important;
       }
-      .hh-age-cutout-prop {
-        margin-top: 2px;
-        padding: 2px 7px;
-        border-radius: 999px;
-        font-size: 9.5px;
-        font-weight: 900;
-        color: #ffe29a;
-        background: rgba(9, 5, 20, 0.9);
-        border: 1px solid rgba(255, 209, 102, 0.5);
-        white-space: nowrap;
+      .hh-age-stage-fallback.is-shown {
+        display: flex !important;
       }
-      .hh-age-cutout-tag {
-        position: absolute;
-        top: 4px;
-        padding: 2px 7px;
-        border-radius: 999px;
-        font-size: 8.5px;
-        font-weight: 900;
-        letter-spacing: 0.04em;
-        color: #ffffff;
-        background: linear-gradient(135deg, #ee5db7, #ff6d00);
-        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.65);
-        white-space: nowrap;
+      .hh-age-crest {
+        position: absolute !important;
+        top: 32% !important;
+        left: 50% !important;
+        transform: translate(-50%, -50%) !important;
+        z-index: 4 !important;
+        width: 46px !important;
+        height: 46px !important;
+        border-radius: 50% !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        font-size: 14px !important;
+        font-weight: 900 !important;
+        letter-spacing: -0.02em !important;
+        color: #ffffff !important;
+        background: radial-gradient(circle at 30% 30%, #ff4d7d 0%, #b91c4a 100%) !important;
+        border: 2px solid rgba(255, 214, 130, 0.85) !important;
+        box-shadow: 0 0 26px rgba(255, 77, 125, 0.75), 0 6px 16px rgba(0, 0, 0, 0.75) !important;
       }
-      .hh-age-cutout.right-guard .hh-age-cutout-tag {
-        background: linear-gradient(135deg, #2ee6d6, #8b5cf6);
+      @keyframes hhPortalSwayL {
+        0% { transform: translateX(-2px) translateY(1px); }
+        100% { transform: translateX(4px) translateY(-2px); }
       }
-      @keyframes hhCutoutNoticeLeft {
-        0%, 100% { transform: translate(0px, 0px) rotate(-2deg); }
-        50% { transform: translate(6px, -5px) rotate(2.5deg); }
+      @keyframes hhPortalSwayR {
+        0% { transform: translateX(2px) translateY(1px); }
+        100% { transform: translateX(-4px) translateY(-2px); }
       }
-      @keyframes hhCutoutNoticeRight {
-        0%, 100% { transform: translate(0px, 0px) rotate(2deg); }
-        50% { transform: translate(-6px, -5px) rotate(-2.5deg); }
+
+      /* Card Content Area */
+      .hh-age-body {
+        padding: 16px 18px 18px 18px !important;
+        box-sizing: border-box !important;
       }
-      @keyframes hhHeadNod {
-        0%, 100% { transform: translateY(0px) scale(1); }
-        50% { transform: translateY(-2px) scale(1.05); }
-      }
-      .hh-age-badge-3d {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 5px 14px;
-        border-radius: 999px;
-        font-size: 11px;
-        font-weight: 900;
-        letter-spacing: 0.08em;
-        color: #ffe29a;
-        background: linear-gradient(135deg, rgba(244, 63, 94, 0.35), rgba(255, 109, 0, 0.35));
-        border: 1px solid rgba(255, 209, 102, 0.65);
-        box-shadow: 0 6px 18px rgba(244, 63, 94, 0.4);
-        margin-bottom: 10px;
+      .hh-age-kicker {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        padding: 4px 12px !important;
+        border-radius: 999px !important;
+        font-size: 10px !important;
+        font-weight: 800 !important;
+        letter-spacing: 0.1em !important;
+        text-transform: uppercase !important;
+        color: #ffd98a !important;
+        background: rgba(255, 92, 138, 0.14) !important;
+        border: 1px solid rgba(255, 209, 102, 0.36) !important;
+        margin-bottom: 10px !important;
       }
       .hh-age-title {
-        font-size: 19px;
-        font-weight: 900;
-        color: #ffffff;
-        margin: 0 0 8px 0;
-        text-shadow: 0 2px 12px rgba(238, 93, 183, 0.55);
+        margin: 0 0 7px 0 !important;
+        font-size: 19px !important;
+        font-weight: 900 !important;
+        line-height: 1.2 !important;
+        letter-spacing: -0.01em !important;
+        color: #ffffff !important;
       }
       .hh-age-desc {
-        font-size: 12px;
-        line-height: 1.55;
-        color: #e6def5;
-        margin: 0 0 14px 0;
+        margin: 0 0 11px 0 !important;
+        font-size: 12px !important;
+        line-height: 1.5 !important;
+        color: #d6cee8 !important;
       }
       .hh-age-desc-si {
-        font-size: 11.5px;
-        line-height: 1.55;
-        color: #ffd6ef;
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid rgba(238, 93, 183, 0.28);
-        border-radius: 14px;
-        padding: 10px 12px;
-        margin-bottom: 16px;
+        margin: 0 0 15px 0 !important;
+        padding: 9px 12px !important;
+        border-radius: 12px !important;
+        font-size: 11.2px !important;
+        line-height: 1.55 !important;
+        color: #f4d8ea !important;
+        background: rgba(255, 255, 255, 0.045) !important;
+        border: 1px solid rgba(255, 255, 255, 0.09) !important;
       }
+
+      /* Structured Action Buttons */
       .hh-age-actions {
-        display: flex;
-        flex-direction: column;
-        gap: 9px;
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 9px !important;
+      }
+      .hh-age-enter-btn,
+      .hh-age-vip-verify-btn {
+        width: 100% !important;
+        box-sizing: border-box !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 2px !important;
+        padding: 11px 14px !important;
+        border-radius: 14px !important;
+        cursor: pointer !important;
+        transition: transform 0.14s ease, filter 0.18s ease !important;
+      }
+      .hh-age-enter-btn:active,
+      .hh-age-vip-verify-btn:active,
+      .hh-age-getvip-btn:active,
+      .hh-age-exit-btn:active {
+        transform: scale(0.98) !important;
       }
       .hh-age-enter-btn {
-        width: 100%;
-        padding: 12px 16px;
-        border: none;
-        border-radius: 14px;
-        font-size: 13px;
-        font-weight: 900;
-        color: #ffffff;
-        background: linear-gradient(135deg, #ee5db7 0%, #ff6d00 55%, #ffd166 100%);
-        box-shadow: 0 10px 26px rgba(238, 93, 183, 0.52), inset 0 1px 1px rgba(255, 255, 255, 0.5);
-        cursor: pointer;
+        border: none !important;
+        color: #ffffff !important;
+        background: linear-gradient(135deg, #f43f8e 0%, #ff6b35 100%) !important;
+        box-shadow: 0 10px 24px rgba(244, 63, 142, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+      }
+      .hh-age-vip-verify-btn {
+        color: #9ff8ef !important;
+        background: linear-gradient(135deg, rgba(46, 230, 214, 0.14) 0%, rgba(139, 92, 246, 0.22) 100%) !important;
+        border: 1.5px solid rgba(46, 230, 214, 0.55) !important;
+        box-shadow: 0 6px 18px rgba(46, 230, 214, 0.14) !important;
+      }
+      .hh-age-btn-main {
+        font-size: 13px !important;
+        font-weight: 800 !important;
+        line-height: 1.25 !important;
+      }
+      .hh-age-btn-sub {
+        font-size: 10.5px !important;
+        font-weight: 600 !important;
+        opacity: 0.9 !important;
+        line-height: 1.2 !important;
+      }
+      .hh-age-vip-note {
+        font-size: 10px !important;
+        color: #a99ec8 !important;
+        margin: -2px 0 3px 0 !important;
+      }
+      .hh-age-bottom-row {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 8px !important;
+      }
+      .hh-age-getvip-btn,
+      .hh-age-exit-btn {
+        box-sizing: border-box !important;
+        padding: 9px 10px !important;
+        border-radius: 12px !important;
+        font-size: 11px !important;
+        font-weight: 800 !important;
+        line-height: 1.25 !important;
+        white-space: nowrap !important;
+        cursor: pointer !important;
+        transition: transform 0.14s ease !important;
+      }
+      .hh-age-getvip-btn {
+        color: #ffe29a !important;
+        background: rgba(255, 209, 102, 0.11) !important;
+        border: 1px solid rgba(255, 209, 102, 0.4) !important;
       }
       .hh-age-exit-btn {
-        width: 100%;
-        padding: 9px 14px;
-        border-radius: 12px;
-        font-size: 11.5px;
-        font-weight: 700;
-        color: rgba(255, 255, 255, 0.72);
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid rgba(255, 255, 255, 0.16);
-        cursor: pointer;
+        color: #cfc6e4 !important;
+        background: rgba(255, 255, 255, 0.05) !important;
+        border: 1px solid rgba(255, 255, 255, 0.15) !important;
+      }
+      @media (max-height: 670px) {
+        .hh-age-hero { height: 112px !important; }
+        .hh-age-stage-slot { height: 106px !important; }
+        .hh-age-stage-img { max-height: 104px !important; height: 104px !important; }
+        .hh-age-body { padding: 13px 15px 15px 15px !important; }
       }
     `;
   }
@@ -1447,27 +1640,37 @@ window.HHUserStore = (function () {
   async function showAgeGate(forceShow) {
     injectAgeGateStyles();
 
+    // Suppress index.html's duplicate hardcoded modal without removing it (keeps hero slideshow running)
+    suppressExternal18PlusModal(false);
+    const triggerNativeAfterLoad = () => suppressExternal18PlusModal(true);
+    if (document.readyState === "complete") {
+      setTimeout(triggerNativeAfterLoad, 80);
+    } else {
+      window.addEventListener("load", () => setTimeout(triggerNativeAfterLoad, 80), { once: true });
+    }
+
     if (!forceShow) {
-      const alreadyVerified = await checkVerifiedEverywhere();
-      if (alreadyVerified) {
-        // Hide visually immediately, then trigger native confirm after page scripts finish binding
-        dismissExternal18PlusOverlay(false);
-        const runNativeConfirm = () => dismissExternal18PlusOverlay(true);
-        if (document.readyState === "complete") {
-          setTimeout(runNativeConfirm, 80);
-        } else {
-          window.addEventListener("load", () => setTimeout(runNativeConfirm, 80), { once: true });
+      const vipStatus = await verifyVipStatusForPortal();
+      if (vipStatus.active) {
+        try { sessionStorage.setItem(SESSION_18_KEY, "1"); } catch (e) {}
+        unlockPageScroll();
+        showVipWelcomeToast(vipStatus.expLabel);
+        return;
+      }
+
+      clearLegacyGuest18Storage();
+      try {
+        if (sessionStorage.getItem(SESSION_18_KEY) === "1") {
+          unlockPageScroll();
+          return;
         }
-        return;
-      }
-      if (findExternal18PlusOverlay()) {
-        hookExternal18PlusButtons();
-        return;
-      }
+      } catch (e) {}
     }
 
     const existing = document.getElementById("hh-agegate-overlay");
     if (existing) existing.remove();
+    const strayBanner = document.getElementById("hh-live-18-cutout-banner");
+    if (strayBanner) strayBanner.remove();
 
     document.documentElement.classList.remove("hh-scroll-unlocked");
     if (document.body) document.body.classList.remove("hh-scroll-unlocked");
@@ -1477,44 +1680,46 @@ window.HHUserStore = (function () {
     overlay.innerHTML = `
       <div class="hh-age-prism">
         <div class="hh-age-card">
-          <div class="hh-age-stage-wrap">
-            ${window.HHFantasyCharacters.renderDuoStageHtml({
-              theme: "age18",
-              uid: "age18gate",
-              leftPng: "age18_char_left.png",
-              rightPng: "age18_char_right.png",
-              nexusIcon: "🔞"
-            })}
-            <div class="hh-age-cutout-layer" aria-hidden="true">
-              <div class="hh-age-cutout left-guard">
-                <span class="hh-age-cutout-tag">18+ CHECK</span>
-                <img class="hh-age-cutout-fig" src="cutouts/general_left.png?v=244302" alt="" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';">
-                <div class="hh-age-cutout-fallback">
-                  <span class="hh-age-cutout-avatar">🛡️</span>
-                  <span class="hh-age-cutout-prop">🛑 18+ ONLY</span>
-                </div>
-              </div>
-              <div class="hh-age-cutout right-guard">
-                <span class="hh-age-cutout-tag">MATURE BL</span>
-                <img class="hh-age-cutout-fig" src="cutouts/general_right.png?v=244302" alt="" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';">
-                <div class="hh-age-cutout-fallback">
-                  <span class="hh-age-cutout-avatar">📜</span>
-                  <span class="hh-age-cutout-prop">✨ NOTICE</span>
-                </div>
-              </div>
+          <div class="hh-age-hero" aria-hidden="true">
+            <div class="hh-age-stage-slot is-left">
+              <img class="hh-age-stage-img is-left" src="cutouts/general_left.png?v=244302" alt="" onerror="this.style.display='none';this.nextElementSibling.classList.add('is-shown');">
+              <div class="hh-age-stage-fallback" style="display:none;">🛡️</div>
+            </div>
+            <div class="hh-age-crest">18+</div>
+            <div class="hh-age-stage-slot is-right">
+              <img class="hh-age-stage-img is-right" src="cutouts/general_right.png?v=244302" alt="" onerror="this.style.display='none';this.nextElementSibling.classList.add('is-shown');">
+              <div class="hh-age-stage-fallback" style="display:none;">✨</div>
             </div>
           </div>
-          <div class="hh-age-badge-3d">🔞 18+ MATURE BL FANTASY WORLD</div>
-          <h2 class="hh-age-title">Adult &amp; Mature Content Notice</h2>
-          <p class="hh-age-desc">
-            Welcome to the <b>Him &amp; Him Fantasy BL Universe</b>. Our original series contain mature romantic themes, intense drama, and dark fantasy elements intended strictly for viewers aged <b>18 years and older</b>.
-          </p>
-          <div class="hh-age-desc-si">
-            <b>වැඩිහිටියන්ට පමණයි (18+):</b> Him &amp; Him සිංහල BL නාට්‍ය මාලාවන් තුළ වැඩිහිටියන්ට සුදුසු ආදර ජවනිකා සහ ෆැන්ටසි තේමාවන් අඩංගු වේ. මෙයට පිවිසීමට ඔබ <b>වයස අවුරුදු 18ට වැඩි</b> අයෙකු විය යුතුය.
-          </div>
-          <div class="hh-age-actions">
-            <button type="button" class="hh-age-enter-btn" id="hh-age-confirm">✨ I am 18+ • Remember &amp; Enter (ඇතුළු වන්න)</button>
-            <button type="button" class="hh-age-exit-btn" id="hh-age-exit">Exit Mini App (පිටවන්න)</button>
+
+          <div class="hh-age-body">
+            <div class="hh-age-kicker">HIM &amp; HIM • MATURE BL UNIVERSE</div>
+            <h2 class="hh-age-title">Adult Content Notice</h2>
+            <p class="hh-age-desc">
+              Our original Sinhala BL dramas, soundtracks, and novels contain mature themes strictly for viewers aged <b>18 and older</b>.
+            </p>
+            <div class="hh-age-desc-si">
+              <b>වැඩිහිටියන්ට පමණයි (18+):</b> මෙම නිර්මාණ වයස අවුරුදු <b>18ට වැඩි</b> ප්‍රේක්ෂකයින් සඳහා පමණි. VIP සාමාජිකයින්ට මෙය නැවත නොපෙන්වයි.
+            </div>
+
+            <div class="hh-age-actions">
+              <button type="button" class="hh-age-enter-btn" id="hh-age-confirm">
+                <span class="hh-age-btn-main">I am 18+ — Continue as Guest</span>
+                <span class="hh-age-btn-sub">මම වයස 18ට වැඩියි • ඇතුළු වන්න</span>
+              </button>
+
+              <button type="button" class="hh-age-vip-verify-btn" id="hh-age-vip-verify">
+                <span class="hh-age-btn-main">👑 Already VIP? Verify &amp; Skip Notice</span>
+                <span class="hh-age-btn-sub">VIP සාමාජිකයෙක්ද? තහවුරු කරන්න</span>
+              </button>
+
+              <div class="hh-age-vip-note">Verified VIP members enter directly with full Songs &amp; Novels unlocked.</div>
+
+              <div class="hh-age-bottom-row">
+                <button type="button" class="hh-age-getvip-btn" id="hh-age-get-vip">💎 Get VIP • Rs. 600</button>
+                <button type="button" class="hh-age-exit-btn" id="hh-age-exit">Exit • පිටවන්න</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1523,11 +1728,19 @@ window.HHUserStore = (function () {
     document.body.appendChild(overlay);
 
     overlay.querySelector("#hh-age-confirm").addEventListener("click", () => {
-      saveVerifiedEverywhere();
-      overlay.remove();
-      dismissExternal18PlusOverlay(true);
+      try { sessionStorage.setItem(SESSION_18_KEY, "1"); } catch (e) {}
       if (window.HHBLAudio) window.HHBLAudio.chime();
+      overlay.remove();
+      suppressExternal18PlusModal(true);
       setTimeout(unlockPageScroll, 60);
+    });
+
+    overlay.querySelector("#hh-age-vip-verify").addEventListener("click", () => {
+      openBotExternal(VIP_LOGIN_BOT_URL);
+    });
+
+    overlay.querySelector("#hh-age-get-vip").addEventListener("click", () => {
+      openBotExternal(BOT_BASE);
     });
 
     overlay.querySelector("#hh-age-exit").addEventListener("click", () => {
@@ -1541,39 +1754,31 @@ window.HHUserStore = (function () {
     });
   }
 
-  function bootAgeGateOnce() {
-    injectAgeGateStyles();
-
-    if (readLocalVerified()) {
-      isVerifiedCache = true;
-      dismissExternal18PlusOverlay(false);
-    } else {
-      hookExternal18PlusButtons();
-    }
-
-    showAgeGate(false);
-  }
-
   window.showAgeGate18Plus = () => showAgeGate(true);
-  window.hhResetAgeGate18Plus = function () {
-    isVerifiedCache = false;
-    nativeConfirmTriggered = false;
-    try { localStorage.removeItem(VERIFIED_KEY); } catch (e) {}
-    const cs = getCloudStorage();
-    if (cs && typeof cs.removeItem === "function") {
-      try { cs.removeItem(VERIFIED_KEY, () => {}); } catch (e) {}
+
+  window.hhTestMode = function (mode) {
+    if (!isLocalDevHost()) {
+      console.warn("[HH Portal] hhTestMode() is only available on localhost.");
+      return;
     }
-    const ds = getDeviceStorage();
-    if (ds && typeof ds.removeItem === "function") {
-      try { ds.removeItem(VERIFIED_KEY, () => {}); } catch (e) {}
-    }
-    console.log("[HH 18+ Gate] Reset complete — reload the app to see the first-login notice again.");
+    try {
+      sessionStorage.removeItem(SESSION_18_KEY);
+      localStorage.removeItem(LEGACY_VERIFIED_KEY);
+      if (String(mode || "").toLowerCase() === "vip") {
+        localStorage.setItem(LOCAL_TEST_VIP_KEY, "1");
+        console.log("[HH Portal] Switched to LOCAL VIP MODE — reloading...");
+      } else {
+        localStorage.removeItem(LOCAL_TEST_VIP_KEY);
+        console.log("[HH Portal] Switched to LOCAL GUEST MODE — reloading...");
+      }
+    } catch (e) {}
+    window.location.reload();
   };
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", bootAgeGateOnce);
+    document.addEventListener("DOMContentLoaded", () => showAgeGate(false));
   } else {
-    bootAgeGateOnce();
+    showAgeGate(false);
   }
 })();
 
@@ -5683,181 +5888,7 @@ window.HHUserStore = (function () {
 // ============================================================================
 // HH_LIVE_18_CUTOUTS_V1: 2 Animated Cutout Characters on the 18+ Notice
 // ============================================================================
-(function initLive18NoticeCutouts() {
-  if (typeof window === "undefined") return;
-
-  function ensureCutoutStyles() {
-    if (document.getElementById("hh-live-18-cutout-styles")) return;
-    const style = document.createElement("style");
-    style.id = "hh-live-18-cutout-styles";
-    style.textContent = `
-      #hh-live-18-cutout-banner {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        margin: 8px 0 12px 0;
-        padding: 8px 10px;
-        border-radius: 16px;
-        background: linear-gradient(135deg, rgba(238, 93, 183, 0.16), rgba(14, 9, 28, 0.92), rgba(46, 230, 214, 0.16));
-        border: 1px solid rgba(255, 209, 102, 0.35);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-        pointer-events: none;
-      }
-      .hh-18-actor {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        min-width: 0;
-      }
-      .hh-18-actor.is-left {
-        animation: hh18ActorLeft 2.6s ease-in-out infinite;
-      }
-      .hh-18-actor.is-right {
-        flex-direction: row-reverse;
-        text-align: right;
-        animation: hh18ActorRight 2.6s ease-in-out infinite;
-      }
-      .hh-18-cutout-box {
-        position: relative;
-        width: 46px;
-        height: 52px;
-        flex-shrink: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 13px;
-        background: radial-gradient(circle at 30% 25%, rgba(255, 209, 102, 0.28), rgba(18, 9, 34, 0.95));
-        border: 1px solid rgba(238, 93, 183, 0.55);
-        box-shadow: 0 8px 16px rgba(0, 0, 0, 0.65);
-      }
-      .hh-18-actor.is-right .hh-18-cutout-box {
-        border-color: rgba(46, 230, 214, 0.55);
-      }
-      .hh-18-cutout-img {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-        border-radius: 12px;
-      }
-      .hh-18-cutout-emoji {
-        font-size: 26px;
-        line-height: 1;
-        animation: hh18Bob 1.9s ease-in-out infinite;
-      }
-      .hh-18-actor.is-right .hh-18-cutout-emoji {
-        animation-delay: 0.45s;
-      }
-      .hh-18-actor-label {
-        font-size: 10px;
-        font-weight: 800;
-        line-height: 1.25;
-        color: #ffe29a;
-      }
-      .hh-18-actor-sub {
-        display: block;
-        font-size: 9px;
-        font-weight: 700;
-        color: #e4dcf2;
-        opacity: 0.9;
-      }
-      @keyframes hh18ActorLeft {
-        0%, 100% { transform: translateX(0px) rotate(-1.5deg); }
-        50% { transform: translateX(4px) rotate(2deg); }
-      }
-      @keyframes hh18ActorRight {
-        0%, 100% { transform: translateX(0px) rotate(1.5deg); }
-        50% { transform: translateX(-4px) rotate(-2deg); }
-      }
-      @keyframes hh18Bob {
-        0%, 100% { transform: translateY(0px) scale(1); }
-        50% { transform: translateY(-3px) scale(1.08); }
-      }
-    `;
-    document.head.appendChild(style);
-  }
-
-  function find18PlusModalCard() {
-    const allEls = Array.from(document.querySelectorAll("div, section, article, dialog"));
-    for (const el of allEls) {
-      const txt = el.textContent || "";
-      if (
-        (txt.includes("18+ ADULTS ONLY") || txt.includes("වැඩිහිටියන්ට පමණයි (18+)")) &&
-        (txt.includes("18+") && (txt.includes("Exit") || txt.includes("පිටවන්න"))) &&
-        el.offsetHeight > 220 &&
-        el.offsetHeight < window.innerHeight * 1.15 &&
-        el.offsetWidth > 220 &&
-        el.querySelectorAll("button").length >= 2
-      ) {
-        return el;
-      }
-    }
-    return null;
-  }
-
-  function attachCutoutsTo18Modal() {
-    ensureCutoutStyles();
-    if (document.getElementById("hh-live-18-cutout-banner")) return;
-
-    const card = find18PlusModalCard();
-    if (!card) return;
-
-    const headingEl = Array.from(card.querySelectorAll("h1, h2, h3, h4, p, div")).find((node) => {
-      const t = (node.textContent || "").trim();
-      return (
-        (t.includes("වැඩිහිටියන්ට පමණයි (18+)") || t.includes("18+ Adults Only")) &&
-        node.children.length === 0 &&
-        node.offsetHeight > 0
-      );
-    });
-
-    const banner = document.createElement("div");
-    banner.id = "hh-live-18-cutout-banner";
-    banner.setAttribute("aria-hidden", "true");
-    banner.innerHTML = `
-      <div class="hh-18-actor is-left">
-        <div class="hh-18-cutout-box">
-          <img class="hh-18-cutout-img" src="cutouts/general_left.png?v=244302" alt="" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';">
-          <span class="hh-18-cutout-emoji">🛡️</span>
-        </div>
-        <div class="hh-18-actor-label">
-          18+ GUARD
-          <span class="hh-18-actor-sub">Age Check</span>
-        </div>
-      </div>
-      <div class="hh-18-actor is-right">
-        <div class="hh-18-cutout-box">
-          <img class="hh-18-cutout-img" src="cutouts/general_right.png?v=244302" alt="" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';">
-          <span class="hh-18-cutout-emoji">📜</span>
-        </div>
-        <div class="hh-18-actor-label">
-          STORY NOTICE
-          <span class="hh-18-actor-sub">Mature BL</span>
-        </div>
-      </div>
-    `;
-
-    if (headingEl && headingEl.parentNode) {
-      headingEl.parentNode.insertBefore(banner, headingEl.nextSibling);
-    } else {
-      card.prepend(banner);
-    }
-  }
-
-  function startWatcher() {
-    attachCutoutsTo18Modal();
-    const obs = new MutationObserver(() => attachCutoutsTo18Modal());
-    obs.observe(document.body, { childList: true, subtree: true });
-    setTimeout(attachCutoutsTo18Modal, 200);
-    setTimeout(attachCutoutsTo18Modal, 800);
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", startWatcher);
-  } else {
-    startWatcher();
-  }
-})();
+(function initLive18NoticeCutouts() { /* Handled directly inside the unified 18+ VIP Portal */ })();
 
 
 // ============================================================================
@@ -6374,8 +6405,9 @@ window.HHUserStore = (function () {
   }
 
   function isAge18Confirmed() {
+    if (isVipPassUnlocked()) return true;
     try {
-      return localStorage.getItem(AGE_18_KEY) === "1";
+      return sessionStorage.getItem("hh_18plus_session_v1") === "1";
     } catch (e) {
       return false;
     }
@@ -6383,7 +6415,7 @@ window.HHUserStore = (function () {
 
   function confirmAge18Now() {
     try {
-      localStorage.setItem(AGE_18_KEY, "1");
+      sessionStorage.setItem("hh_18plus_session_v1", "1");
     } catch (e) {}
   }
 
