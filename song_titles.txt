@@ -10,5 +10,44 @@
 # ============================================================================
 
 # ==================== ALBUM: album_virala ====================
-@album album_virala = විරල හුස්ම — OST Album | Virala Husma Soundtrack
+@album album_virala = විරල හුස්ම — OST Album | Virala Husma Soundtracks
+audio/01_virala_husma/01_virala_husma_theme.mp3 = 01. විරල හුස්ම තේමා ගීතය | Virala Husma Theme ||  || cover: 
+audio/01_virala_husma/02_virala_husma_henda_ahase.mp3 = 02. හැන්දෑ අහසේ | Henda Ahase ||  || cover: 
+audio/01_virala_husma/03_virala_husma_storm_silence.mp3 = 03. කුණාටුව සහ නිහඬතාවය | Storm & Silence ||  || cover: 
+audio/01_virala_husma/04_virala_husma_law_poem.mp3 = 04. නීතිය සහ කවිය | Law & Poem ||  || cover: 
+
+# ==================== ALBUM: mayawiya_s01 ====================
+@album mayawiya_s01 = මායාවියා කතා මාලාව  01 — OST Album | Mayawiya Season 01 Soundtracks
+audio/02_mayawiya/01_mayawiya_s01_theme.mp3 = 01. මායාවියා පළමු කතා මාලාවේ තේමා ගීතය | Mayawiya S01 Theme ||  || cover: 
+audio/02_mayawiya/02_mayawiya_s01_mata_awasarai.mp3 = 02. මට අවසරයි | Mata Awasarai || පද රචනය: ගයනි (කවිකාරි) | Lyrics by Gayani || cover: 
+audio/02_mayawiya/03_mayawiya_s01_ithin_redenna.mp3 = 03. ඉතින් රැඳෙන්න | Ithin Redenna || පද රචනය: ගයනි (කවිකාරි) | Lyrics by Gayani || cover: 
+audio/02_mayawiya/04_mayawiya_s01_oben_sengawemi.mp3 = 04. ඔබෙන් සැඟවෙමි | Oben Sengawemi ||  || cover: 
+audio/02_mayawiya/05_mayawiya_s01_kalaya_haraha.mp3 = 05. කාලය හරහා | Kalaya Haraha ||  || cover: 
+audio/02_mayawiya/06_mayawiya_s01_gini_dalwa.mp3 = 06. ගිනි දල්වා | Gini Dalwa ||  || cover: 
+audio/02_mayawiya/07_mayawiya_s01_bawayen_bawe.mp3 = 07. භවයෙන් භවේ | Bawayen Bawe ||  || cover: 
+audio/02_mayawiya/08_mayawiya_s01_newathunu_mohothak.mp3 = 08. නැවතුණු මොහොතක් | Newathunu Mohothak ||  || cover: 
+audio/02_mayawiya/09_mayawiya_s01_nil_ahas_thalawata.mp3 = 09. නිල් අහස් තලාවට | Nil Ahas Thalawata ||  || cover: 
+audio/02_mayawiya/10_mayawiya_s01_neela,ginidal.mp3 = 10. නීල ගිනි දැල් | Neela,Ginidal ||  || cover: 
+audio/02_mayawiya/11_mayawiya_s01_nuhuru_husma.mp3 = 11. නුහුරු හුස්ම | Nuhuru Husma ||  || cover: 
+audio/02_mayawiya/12_mayawiya_s01_nokiyu_katha.mp3 = 12. නොකියූ කතා | Nokiyu Katha ||  || cover: 
+audio/02_mayawiya/13_mayawiya_s01_parana_pitu.mp3 = 13. පරණ පිටු | Parana Pitu ||  || cover: 
+audio/02_mayawiya/14_mayawiya_s01_man_atharaman.mp3 = 14. මං අතරමං | Man Atharaman || පද රචනය: සනූ | Lyrics by Sanu || cover: 
+audio/02_mayawiya/15_mayawiya_s01_mathaka_gini.mp3 = 15. මතක ගිනි | Mathaka Gini ||  || cover: 
+audio/02_mayawiya/16_mayawiya_s01_mathaka_semarum.mp3 = 16. මතක සැමරුම් | Mathaka Semarum ||  || cover: 
+audio/02_mayawiya/17_mayawiya_s01_yana_thenaka.mp3 = 17. යන තැනක | Yana Thenaka ||  || cover: 
+audio/02_mayawiya/18_mayawiya_s01_para_kiyana_tharuka.mp3 = 18. පාර කියන තාරුකා | Para Kiyana Tharuka ||  || cover: 
+audio/02_mayawiya/19_mayawiya_s01_rahas_potha.mp3 = 19. රහස් පොත | Rahas Potha ||  || cover: 
+audio/02_mayawiya/20_mayawiya_s01_ruduru_premaya.mp3 = 20. රුදුරු ප්‍රේමය | Ruduru Premaya ||  || cover: 
+audio/02_mayawiya/21_mayawiya_s01_le_bindak.mp3 = 21. ලේ බිඳක් | Le Bindak ||  || cover: 
+audio/02_mayawiya/22_mayawiya_s01_wehi_bindu.mp3 = 22. වැහි බිංදු | Wehi Bindu ||  || cover: 
+audio/02_mayawiya/23_mayawiya_s01_sansara_ginna.mp3 = 23. සංසාර ගින්න | Sansara Ginna ||  || cover: 
+audio/02_mayawiya/24_mayawiya_s01_sansara_gane.mp3 = 24. සංසාර ගානෙ | Sansara Gane || පද රචනය: ගයනි (කවිකාරි) | Lyrics by Gayani || cover: 
+audio/02_mayawiya/25_mayawiya_s01_sathura.mp3 = 25. සතුරා | Sathura ||  || cover: 
+audio/02_mayawiya/26_mayawiya_s01_sasara_nimnaya.mp3 = 26. සංසාර නිම්නය | Sasara Nimnaya ||  || cover: 
+audio/02_mayawiya/27_mayawiya_s01_sithuwama.mp3 = 27. සිතුවම | Sithuwama ||  || cover: 
+audio/02_mayawiya/28_mayawiya_s01_seethala_gini.mp3 = 28. සීතල ගිනි | Seethala Gini ||  || cover: 
+audio/02_mayawiya/29_mayawiya_s01_sudanam_yuddhaya.mp3 = 29. සූදානම් යුද්ධය | Sudanam Yuddhaya ||  || cover: 
+audio/02_mayawiya/30_mayawiya_s01_suwanda_denuna.mp3 = 30. සුවඳ දැනුනා | Suwanda Denuna ||  || cover: 
+
+# --- UNMATCHED / SAMPLE LINES (Not found in songs_data.js — safe to delete) ---
 audio/01_virala_husma/virala_husma_theme_song.mp3 = 01. විරල හුස්ම තේමා ගීතය | 01. Virala Husma Theme Song ||  || cover: 

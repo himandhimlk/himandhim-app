@@ -7480,11 +7480,11 @@ window.HHUserStore = (function () {
 })();
 
 // ============================================================================
-// HH_SONGS_PRO_UPGRADE_V3:
-// 1) Clean 5-Row Spotify-Style Mini Player (Header | Seek | Controls | Volume | Copyright)
-// 2) Full Sinhala / English Language Switcher Sync (Titles, Albums, Credits, Copyright, Favorites)
-// 3) Locked Artist ("Him & Him") + Editable Bilingual "Lyrics by" Credits
-// 4) Separate Album Art per song + Per-Subscriber Favorite Songs section
+// HH_SONGS_PRO_UPGRADE_V4:
+// 1) Fixed live Sinhala/English language switcher detection (ignores static <html lang>)
+// 2) Auto-binds & switches ALL track titles, album headers, player text, copyright & favorites
+// 3) Clean 5-Row Mini Player (Header | Seek | Controls | Volume | Copyright)
+// 4) Locked Artist ("Him & Him") + Editable "Lyrics by" + Per-Song Cover Art + Favorites
 // ============================================================================
 (function initSongsProUpgrade() {
   if (typeof window === "undefined") return;
@@ -7712,12 +7712,14 @@ window.HHUserStore = (function () {
   }
 
   function detectActiveLang() {
+    // 1. Live JS language state variables (NEVER reads static <html lang="en">)
     const candidates = [];
     try { if (typeof currentLang !== "undefined") candidates.push(currentLang); } catch (e) {}
     try { if (typeof currentLanguage !== "undefined") candidates.push(currentLanguage); } catch (e) {}
     try { if (typeof appLang !== "undefined") candidates.push(appLang); } catch (e) {}
     try { if (typeof selectedLang !== "undefined") candidates.push(selectedLang); } catch (e) {}
     try { if (typeof activeLang !== "undefined") candidates.push(activeLang); } catch (e) {}
+    try { if (typeof uiLang !== "undefined") candidates.push(uiLang); } catch (e) {}
     try { if (typeof lang !== "undefined" && typeof lang === "string") candidates.push(lang); } catch (e) {}
     candidates.push(
       window.currentLang,
@@ -7725,21 +7727,53 @@ window.HHUserStore = (function () {
       window.appLang,
       window.selectedLang,
       window.activeLang,
+      window.uiLang,
       window.hhLang,
-      window.lang,
-      document.documentElement && document.documentElement.lang
+      window.lang
     );
     for (let i = 0; i < candidates.length; i++) {
       const norm = normalizeLangValue(candidates[i]);
       if (norm) return norm;
     }
 
+    // 2. Explicit data-lang attribute on body/html
     const dLang = normalizeLangValue(
       (document.body && document.body.dataset && document.body.dataset.lang) ||
       (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.lang)
     );
     if (dLang) return dLang;
 
+    // 3. Direct comparison on elements with both data-si and data-en attributes
+    try {
+      const biNodes = document.querySelectorAll("[data-si][data-en]");
+      let siMatches = 0;
+      let enMatches = 0;
+      for (let i = 0; i < biNodes.length && i < 25; i++) {
+        const el = biNodes[i];
+        const txt = (el.textContent || "").trim();
+        const siVal = (el.getAttribute("data-si") || "").trim();
+        const enVal = (el.getAttribute("data-en") || "").trim();
+        if (!txt || siVal === enVal) continue;
+        if (txt === siVal) siMatches++;
+        else if (txt === enVal) enMatches++;
+      }
+      if (siMatches > enMatches) return "si";
+      if (enMatches > siMatches) return "en";
+    } catch (e) {}
+
+    // 4. Active language switcher button in DOM
+    try {
+      const activeBtn = document.querySelector(
+        "[data-lang].active, [data-lang][aria-pressed='true'], .lang-btn.active, .lang-switch .active, .lang-toggle .active"
+      );
+      if (activeBtn) {
+        const dl = (activeBtn.getAttribute("data-lang") || activeBtn.textContent || "").trim();
+        if (/[\u0D80-\u0DFF]/.test(dl) || /\bsi\b|sinhala/i.test(dl)) return "si";
+        if (/\ben\b|english/i.test(dl)) return "en";
+      }
+    } catch (e) {}
+
+    // 5. localStorage language preference
     try {
       const prefKeys = ["hh_lang", "hhLang", "app_lang", "appLang", "currentLang", "selectedLang", "lang", "language", "site_lang"];
       for (let i = 0; i < prefKeys.length; i++) {
@@ -7755,17 +7789,7 @@ window.HHUserStore = (function () {
       }
     } catch (e) {}
 
-    try {
-      const activeBtn = document.querySelector(
-        "[data-lang].active, [data-lang][aria-pressed='true'], .lang-btn.active, .lang-switch .active"
-      );
-      if (activeBtn) {
-        const dl = activeBtn.getAttribute("data-lang") || activeBtn.textContent || "";
-        if (/[\u0D80-\u0DFF]/.test(dl) || /\bsi\b|sinhala/i.test(dl)) return "si";
-        if (/\ben\b|english/i.test(dl)) return "en";
-      }
-    } catch (e) {}
-
+    // 6. Inspect visible non-song UI labels (tabs, headers, nav buttons)
     try {
       const uiNodes = document.querySelectorAll("header, nav, h1, h2, h3, .tab, .nav-btn, button");
       let siHits = 0;
@@ -7773,7 +7797,7 @@ window.HHUserStore = (function () {
       for (let i = 0; i < uiNodes.length; i++) {
         const el = uiNodes[i];
         if (el.closest(".hh-pro-ui") || el.closest(".hh-pro-mp-dock")) continue;
-        if (el.querySelector(".hh-pro-track-marker, .hh-pro-album-marker")) continue;
+        if (el.querySelector(".hh-pro-track-marker, .hh-pro-album-marker, .hh-pro-track-title, .hh-pro-album-title")) continue;
         const txt = (el.textContent || "").trim();
         if (!txt || txt.length > 80) continue;
         if (/^(si|en|සිංහල|english|si\s*\/\s*en|en\s*\/\s*si|🌐.*)$/i.test(txt)) continue;
@@ -8137,7 +8161,6 @@ window.HHUserStore = (function () {
     setTimeout(() => enhanceMiniPlayer(entry), 120);
   }
 
-  // ---- Locate the TRUE Outer Mini Player Container (Never Just the Top Row) ----
   function findOuterMiniPlayer(mpTrackEl) {
     let cur = mpTrackEl.parentElement;
     let best = cur;
@@ -8150,9 +8173,7 @@ window.HHUserStore = (function () {
 
       if (btnCount >= 3 && rangeCount >= 1) {
         best = cur;
-        if (isFixed || /mini|player|dock|audio/.test(idCls)) {
-          return cur;
-        }
+        if (isFixed || /mini|player|dock|audio/.test(idCls)) return cur;
       }
       cur = cur.parentElement;
     }
@@ -8195,7 +8216,6 @@ window.HHUserStore = (function () {
     const lyricsText = pickLyricsCredit(entry.track, lang);
     const favNow = isFavorite(entry.track.audioUrl);
 
-    // 1. Identify text stack (.hh-pro-mp-meta) and top header row (.hh-pro-mp-top)
     const textWrap = mpTrackEl.parentElement;
     if (!textWrap) return;
     textWrap.classList.add("hh-pro-mp-meta");
@@ -8213,7 +8233,6 @@ window.HHUserStore = (function () {
       topRow.classList.add("hh-pro-mp-top");
     }
 
-    // 2. Relocate Mute Button + Volume Slider into dedicated Row 4 (.hh-pro-mp-volrow)
     const muteBtn = outerPlayer.querySelector("#hh-mp-mute");
     if (muteBtn) {
       let volRow = outerPlayer.querySelector(".hh-pro-mp-volrow");
@@ -8229,12 +8248,8 @@ window.HHUserStore = (function () {
         (oldMuteParent && oldMuteParent !== outerPlayer ? oldMuteParent.querySelector('input[type="range"]') : null) ||
         topRow.querySelector('input[type="range"]');
 
-      if (muteBtn.parentElement !== volRow) {
-        volRow.appendChild(muteBtn);
-      }
-      if (volSlider && volSlider.parentElement !== volRow) {
-        volRow.appendChild(volSlider);
-      }
+      if (muteBtn.parentElement !== volRow) volRow.appendChild(muteBtn);
+      if (volSlider && volSlider.parentElement !== volRow) volRow.appendChild(volSlider);
 
       let pctEl = volRow.querySelector(".hh-pro-mp-volpct");
       if (!pctEl) {
@@ -8256,7 +8271,6 @@ window.HHUserStore = (function () {
         });
       }
 
-      // Hide old wrapper if it became empty so it doesn't add stray gap inside topRow
       if (
         oldMuteParent &&
         oldMuteParent !== outerPlayer &&
@@ -8268,7 +8282,6 @@ window.HHUserStore = (function () {
       }
     }
 
-    // 3. Per-Song Album Art on the Left of Top Row
     if (coverUrl) {
       let img = topRow.querySelector("img") || outerPlayer.querySelector(".hh-pro-mp-cover");
       if (img) {
@@ -8288,7 +8301,6 @@ window.HHUserStore = (function () {
       }
     }
 
-    // 4. Crisp 3-Line Metadata Stack (Title | Album | Locked Artist + Lyrics)
     if (mpTrackEl.textContent !== trackTitle) {
       mpTrackEl.textContent = trackTitle;
     }
@@ -8312,7 +8324,6 @@ window.HHUserStore = (function () {
       creditsEl.textContent = creditsText;
     }
 
-    // 5. Right Action Group inside Top Row (Favorite Heart + Any Native Close Button)
     let rightGroup = topRow.querySelector(".hh-pro-mp-right");
     if (!rightGroup) {
       rightGroup = document.createElement("div");
@@ -8333,21 +8344,17 @@ window.HHUserStore = (function () {
         if (curKey) toggleFavorite(curKey);
       });
     }
-    if (mpFavBtn.parentElement !== rightGroup) {
-      rightGroup.insertBefore(mpFavBtn, rightGroup.firstChild);
-    }
+    if (mpFavBtn.parentElement !== rightGroup) rightGroup.insertBefore(mpFavBtn, rightGroup.firstChild);
     mpFavBtn.setAttribute("data-hh-audio", entry.track.audioUrl);
     mpFavBtn.textContent = favNow ? "❤️" : "🤍";
     mpFavBtn.classList.toggle("is-fav", favNow);
 
-    // Move any stray native close button inside topRow neatly into rightGroup
     Array.from(topRow.children).forEach((child) => {
       if (child.tagName === "BUTTON" && child.id !== "hh-pro-mp-fav" && child.id !== "hh-mp-mute") {
         rightGroup.appendChild(child);
       }
     });
 
-    // 6. Full-Width Copyright Footer at the Very Bottom of Outer Player
     let crBar = outerPlayer.querySelector("#hh-pro-mp-copyright");
     if (!crBar) {
       crBar = document.createElement("div");
@@ -8363,7 +8370,6 @@ window.HHUserStore = (function () {
       outerPlayer.appendChild(crBar);
     }
 
-    // Ensure Volume Row sits just above Copyright Bar at the bottom of outerPlayer
     const volRowFinal = outerPlayer.querySelector(".hh-pro-mp-volrow");
     if (volRowFinal && crBar.previousElementSibling !== volRowFinal) {
       outerPlayer.insertBefore(volRowFinal, crBar);
@@ -8373,7 +8379,7 @@ window.HHUserStore = (function () {
       ? "© Him &amp; Him • VIP Personal Listening Only"
       : "© Him &amp; Him • VIP පෞද්ගලික ශ්‍රවණයට පමණි";
     const termsLabel = lang === "en" ? "Terms ⓘ" : "විස්තර ⓘ";
-    const crSig = lang + "::cr_v3";
+    const crSig = lang + "::cr_v4";
     if (crBar.getAttribute("data-hh-cr-sig") !== crSig) {
       crBar.setAttribute("data-hh-cr-sig", crSig);
       crBar.innerHTML =
@@ -8382,7 +8388,80 @@ window.HHUserStore = (function () {
     }
   }
 
-  // ---- Update Album Card Titles to Match Active Language ----
+  // ---- Universal Fallback: Auto-Bind Any Unwrapped Song/Album Title Nodes in DOM ----
+  function syncUnwrappedTitleNodes(lang) {
+    const entries = getAllTrackEntries();
+    if (!entries.length) return;
+
+    const trackTitleLookup = new Map();
+    entries.forEach((item) => {
+      const si = (item.track.titleSi || "").trim();
+      const en = (item.track.titleEn || "").trim();
+      if (si) trackTitleLookup.set(si, item);
+      if (en) trackTitleLookup.set(en, item);
+    });
+
+    const albumTitleLookup = new Map();
+    getCatalogAlbums().forEach((alb) => {
+      if (!alb) return;
+      const si = (alb.dramaSi || "").trim();
+      const en = (alb.dramaEn || "").trim();
+      if (si) albumTitleLookup.set(si, alb);
+      if (en) albumTitleLookup.set(en, alb);
+    });
+
+    const nodes = document.querySelectorAll("div, span, h1, h2, h3, h4, p");
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (el.closest(".hh-pro-ui") || el.closest(".hh-pro-mp-dock")) continue;
+      if (el.classList.contains("hh-pro-track-title") || el.classList.contains("hh-pro-album-title")) continue;
+
+      // Only touch leaf elements (or elements whose only child is an invisible marker span)
+      const nonMarkerChildren = Array.from(el.children).filter(
+        (c) => !c.classList.contains("hh-pro-track-marker") && !c.classList.contains("hh-pro-album-marker")
+      );
+      if (nonMarkerChildren.length > 0) continue;
+
+      const txt = (el.textContent || "").trim();
+      if (!txt) continue;
+
+      const trMatch = trackTitleLookup.get(txt);
+      if (trMatch) {
+        el.setAttribute("data-hh-auto-audio", trMatch.track.audioUrl);
+        const desired = pickTrackTitle(trMatch.track, lang);
+        if (desired && txt !== desired) {
+          // Preserve any marker child while updating only the text node
+          let updatedTextNode = false;
+          for (let j = 0; j < el.childNodes.length; j++) {
+            if (el.childNodes[j].nodeType === 3 && el.childNodes[j].nodeValue.trim()) {
+              el.childNodes[j].nodeValue = desired;
+              updatedTextNode = true;
+              break;
+            }
+          }
+          if (!updatedTextNode) el.textContent = desired;
+        }
+        continue;
+      }
+
+      const albMatch = albumTitleLookup.get(txt);
+      if (albMatch) {
+        const desiredAlb = pickAlbumTitle(albMatch, lang);
+        if (desiredAlb && txt !== desiredAlb) {
+          let updatedTextNode = false;
+          for (let j = 0; j < el.childNodes.length; j++) {
+            if (el.childNodes[j].nodeType === 3 && el.childNodes[j].nodeValue.trim()) {
+              el.childNodes[j].nodeValue = desiredAlb;
+              updatedTextNode = true;
+              break;
+            }
+          }
+          if (!updatedTextNode) el.textContent = desiredAlb;
+        }
+      }
+    }
+  }
+
   function enhanceAlbumHeaders(lang) {
     document.querySelectorAll(".hh-pro-album-title").forEach((titleEl) => {
       const aKey = titleEl.getAttribute("data-hh-album");
@@ -8395,14 +8474,22 @@ window.HHUserStore = (function () {
     });
   }
 
-  // ---- Enhance Individual Song Track Rows ----
   function enhanceTrackRows(lang) {
-    document.querySelectorAll(".hh-pro-track-title").forEach((titleEl) => {
-      const entry = findTrackEntryByUrl(titleEl.getAttribute("data-hh-audio"));
+    document.querySelectorAll(".hh-pro-track-title, [data-hh-auto-audio]").forEach((titleEl) => {
+      const audioAttr = titleEl.getAttribute("data-hh-audio") || titleEl.getAttribute("data-hh-auto-audio");
+      const entry = findTrackEntryByUrl(audioAttr);
       if (!entry) return;
       const desired = pickTrackTitle(entry.track, lang);
-      if (desired && titleEl.textContent !== desired) {
-        titleEl.textContent = desired;
+      if (desired && (titleEl.textContent || "").trim() !== desired) {
+        let updatedTextNode = false;
+        for (let j = 0; j < titleEl.childNodes.length; j++) {
+          if (titleEl.childNodes[j].nodeType === 3 && titleEl.childNodes[j].nodeValue.trim()) {
+            titleEl.childNodes[j].nodeValue = desired;
+            updatedTextNode = true;
+            break;
+          }
+        }
+        if (!updatedTextNode) titleEl.textContent = desired;
       }
     });
 
@@ -8483,7 +8570,6 @@ window.HHUserStore = (function () {
     });
   }
 
-  // ---- Language-Synced Per-Subscriber Favorite Songs Section ----
   function renderFavoritesSection(lang) {
     const anchorMarker = document.querySelector(".hh-pro-album-marker") || document.querySelector(".hh-pro-track-marker");
     if (!anchorMarker) return;
@@ -8607,6 +8693,7 @@ window.HHUserStore = (function () {
     lastLangSeen = lang;
     enhanceAlbumHeaders(lang);
     enhanceTrackRows(lang);
+    syncUnwrappedTitleNodes(lang);
     renderFavoritesSection(lang);
     enhanceMiniPlayer();
   }
@@ -8618,6 +8705,17 @@ window.HHUserStore = (function () {
       runAllEnhancements();
     }, 50);
   }
+
+  // Console helper for quick language diagnostics
+  window.hhDebugLang = function () {
+    const lang = detectActiveLang();
+    console.log("[HH Lang Debug] detected =", lang, "| tracks =", getAllTrackEntries().map((e) => ({
+      url: e.track.audioUrl,
+      si: e.track.titleSi,
+      en: e.track.titleEn,
+    })));
+    return lang;
+  };
 
   function bootSongsPro() {
     injectProPlayerStyles();
@@ -8651,7 +8749,7 @@ window.HHUserStore = (function () {
     setInterval(() => {
       const curLang = detectActiveLang();
       if (curLang !== lastLangSeen) runAllEnhancements();
-    }, 350);
+    }, 300);
 
     const obs = new MutationObserver((mutations) => {
       for (let i = 0; i < mutations.length; i++) {

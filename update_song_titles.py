@@ -269,7 +269,7 @@ def sync_track_object(
         return tr_text, None, False
 
     fname = Path(audio_url).name
-    cur_t_si = read_js_str_prop(tr_text, "titleSi") or Path(fname).stem
+    cur_t_si = read_js_str_prop(tr_text, "titleSi") or read_js_str_prop(tr_text, "title") or Path(fname).stem
     cur_t_en = read_js_str_prop(tr_text, "titleEn") or cur_t_si
     cur_l_si = read_js_str_prop(tr_text, "lyricsSi") or default_lyrics_si
     cur_l_en = read_js_str_prop(tr_text, "lyricsEn") or default_lyrics_en
@@ -301,6 +301,9 @@ def sync_track_object(
 
     tr_text = upsert_js_str_prop(tr_text, "titleSi", entry["titleSi"])
     tr_text = upsert_js_str_prop(tr_text, "titleEn", entry["titleEn"])
+    # Keep legacy 'title' property synced too if present in songs_data.js
+    if re.search(r"""['"]?title['"]?\s*:""", tr_text):
+        tr_text = upsert_js_str_prop(tr_text, "title", entry["titleSi"])
     tr_text = upsert_js_str_prop(tr_text, "artist", LOCKED_ARTIST)
     tr_text = upsert_js_str_prop(tr_text, "lyricsSi", entry.get("lyricsSi", ""))
     tr_text = upsert_js_str_prop(tr_text, "lyricsEn", entry.get("lyricsEn", ""))
@@ -431,14 +434,24 @@ unmatched_tracks = {
 save_grouped_mappings(grouped_albums, album_map, active_tracks, unmatched_tracks)
 SONGS_DATA.write_text(updated_songs_code, encoding="utf-8")
 
+# Warn if any track has identical Sinhala & English titles
+same_title_tracks = [
+    k for k, info in active_tracks.items()
+    if info.get("titleSi", "").strip() == info.get("titleEn", "").strip()
+]
+if same_title_tracks:
+    print("⚠️ Note: These track(s) have identical Sinhala & English titles in song_titles.txt:")
+    for k in same_title_tracks:
+        print(f"   • {k} -> '{active_tracks[k].get('titleSi', '')}'")
 
-# ==================== 2. UPGRADE dramas.js (PRO PLAYER UI + LANG SYNC V3) ====================
+
+# ==================== 2. UPGRADE dramas.js (PRO PLAYER + FIXED LANG SYNC V4) ====================
 SONGS_PRO_JS = r'''// ============================================================================
-// HH_SONGS_PRO_UPGRADE_V3:
-// 1) Clean 5-Row Spotify-Style Mini Player (Header | Seek | Controls | Volume | Copyright)
-// 2) Full Sinhala / English Language Switcher Sync (Titles, Albums, Credits, Copyright, Favorites)
-// 3) Locked Artist ("Him & Him") + Editable Bilingual "Lyrics by" Credits
-// 4) Separate Album Art per song + Per-Subscriber Favorite Songs section
+// HH_SONGS_PRO_UPGRADE_V4:
+// 1) Fixed live Sinhala/English language switcher detection (ignores static <html lang>)
+// 2) Auto-binds & switches ALL track titles, album headers, player text, copyright & favorites
+// 3) Clean 5-Row Mini Player (Header | Seek | Controls | Volume | Copyright)
+// 4) Locked Artist ("Him & Him") + Editable "Lyrics by" + Per-Song Cover Art + Favorites
 // ============================================================================
 (function initSongsProUpgrade() {
   if (typeof window === "undefined") return;
@@ -666,12 +679,14 @@ SONGS_PRO_JS = r'''// ==========================================================
   }
 
   function detectActiveLang() {
+    // 1. Live JS language state variables (NEVER reads static <html lang="en">)
     const candidates = [];
     try { if (typeof currentLang !== "undefined") candidates.push(currentLang); } catch (e) {}
     try { if (typeof currentLanguage !== "undefined") candidates.push(currentLanguage); } catch (e) {}
     try { if (typeof appLang !== "undefined") candidates.push(appLang); } catch (e) {}
     try { if (typeof selectedLang !== "undefined") candidates.push(selectedLang); } catch (e) {}
     try { if (typeof activeLang !== "undefined") candidates.push(activeLang); } catch (e) {}
+    try { if (typeof uiLang !== "undefined") candidates.push(uiLang); } catch (e) {}
     try { if (typeof lang !== "undefined" && typeof lang === "string") candidates.push(lang); } catch (e) {}
     candidates.push(
       window.currentLang,
@@ -679,21 +694,53 @@ SONGS_PRO_JS = r'''// ==========================================================
       window.appLang,
       window.selectedLang,
       window.activeLang,
+      window.uiLang,
       window.hhLang,
-      window.lang,
-      document.documentElement && document.documentElement.lang
+      window.lang
     );
     for (let i = 0; i < candidates.length; i++) {
       const norm = normalizeLangValue(candidates[i]);
       if (norm) return norm;
     }
 
+    // 2. Explicit data-lang attribute on body/html
     const dLang = normalizeLangValue(
       (document.body && document.body.dataset && document.body.dataset.lang) ||
       (document.documentElement && document.documentElement.dataset && document.documentElement.dataset.lang)
     );
     if (dLang) return dLang;
 
+    // 3. Direct comparison on elements with both data-si and data-en attributes
+    try {
+      const biNodes = document.querySelectorAll("[data-si][data-en]");
+      let siMatches = 0;
+      let enMatches = 0;
+      for (let i = 0; i < biNodes.length && i < 25; i++) {
+        const el = biNodes[i];
+        const txt = (el.textContent || "").trim();
+        const siVal = (el.getAttribute("data-si") || "").trim();
+        const enVal = (el.getAttribute("data-en") || "").trim();
+        if (!txt || siVal === enVal) continue;
+        if (txt === siVal) siMatches++;
+        else if (txt === enVal) enMatches++;
+      }
+      if (siMatches > enMatches) return "si";
+      if (enMatches > siMatches) return "en";
+    } catch (e) {}
+
+    // 4. Active language switcher button in DOM
+    try {
+      const activeBtn = document.querySelector(
+        "[data-lang].active, [data-lang][aria-pressed='true'], .lang-btn.active, .lang-switch .active, .lang-toggle .active"
+      );
+      if (activeBtn) {
+        const dl = (activeBtn.getAttribute("data-lang") || activeBtn.textContent || "").trim();
+        if (/[\u0D80-\u0DFF]/.test(dl) || /\bsi\b|sinhala/i.test(dl)) return "si";
+        if (/\ben\b|english/i.test(dl)) return "en";
+      }
+    } catch (e) {}
+
+    // 5. localStorage language preference
     try {
       const prefKeys = ["hh_lang", "hhLang", "app_lang", "appLang", "currentLang", "selectedLang", "lang", "language", "site_lang"];
       for (let i = 0; i < prefKeys.length; i++) {
@@ -709,17 +756,7 @@ SONGS_PRO_JS = r'''// ==========================================================
       }
     } catch (e) {}
 
-    try {
-      const activeBtn = document.querySelector(
-        "[data-lang].active, [data-lang][aria-pressed='true'], .lang-btn.active, .lang-switch .active"
-      );
-      if (activeBtn) {
-        const dl = activeBtn.getAttribute("data-lang") || activeBtn.textContent || "";
-        if (/[\u0D80-\u0DFF]/.test(dl) || /\bsi\b|sinhala/i.test(dl)) return "si";
-        if (/\ben\b|english/i.test(dl)) return "en";
-      }
-    } catch (e) {}
-
+    // 6. Inspect visible non-song UI labels (tabs, headers, nav buttons)
     try {
       const uiNodes = document.querySelectorAll("header, nav, h1, h2, h3, .tab, .nav-btn, button");
       let siHits = 0;
@@ -727,7 +764,7 @@ SONGS_PRO_JS = r'''// ==========================================================
       for (let i = 0; i < uiNodes.length; i++) {
         const el = uiNodes[i];
         if (el.closest(".hh-pro-ui") || el.closest(".hh-pro-mp-dock")) continue;
-        if (el.querySelector(".hh-pro-track-marker, .hh-pro-album-marker")) continue;
+        if (el.querySelector(".hh-pro-track-marker, .hh-pro-album-marker, .hh-pro-track-title, .hh-pro-album-title")) continue;
         const txt = (el.textContent || "").trim();
         if (!txt || txt.length > 80) continue;
         if (/^(si|en|සිංහල|english|si\s*\/\s*en|en\s*\/\s*si|🌐.*)$/i.test(txt)) continue;
@@ -1091,7 +1128,6 @@ SONGS_PRO_JS = r'''// ==========================================================
     setTimeout(() => enhanceMiniPlayer(entry), 120);
   }
 
-  // ---- Locate the TRUE Outer Mini Player Container (Never Just the Top Row) ----
   function findOuterMiniPlayer(mpTrackEl) {
     let cur = mpTrackEl.parentElement;
     let best = cur;
@@ -1104,9 +1140,7 @@ SONGS_PRO_JS = r'''// ==========================================================
 
       if (btnCount >= 3 && rangeCount >= 1) {
         best = cur;
-        if (isFixed || /mini|player|dock|audio/.test(idCls)) {
-          return cur;
-        }
+        if (isFixed || /mini|player|dock|audio/.test(idCls)) return cur;
       }
       cur = cur.parentElement;
     }
@@ -1149,7 +1183,6 @@ SONGS_PRO_JS = r'''// ==========================================================
     const lyricsText = pickLyricsCredit(entry.track, lang);
     const favNow = isFavorite(entry.track.audioUrl);
 
-    // 1. Identify text stack (.hh-pro-mp-meta) and top header row (.hh-pro-mp-top)
     const textWrap = mpTrackEl.parentElement;
     if (!textWrap) return;
     textWrap.classList.add("hh-pro-mp-meta");
@@ -1167,7 +1200,6 @@ SONGS_PRO_JS = r'''// ==========================================================
       topRow.classList.add("hh-pro-mp-top");
     }
 
-    // 2. Relocate Mute Button + Volume Slider into dedicated Row 4 (.hh-pro-mp-volrow)
     const muteBtn = outerPlayer.querySelector("#hh-mp-mute");
     if (muteBtn) {
       let volRow = outerPlayer.querySelector(".hh-pro-mp-volrow");
@@ -1183,12 +1215,8 @@ SONGS_PRO_JS = r'''// ==========================================================
         (oldMuteParent && oldMuteParent !== outerPlayer ? oldMuteParent.querySelector('input[type="range"]') : null) ||
         topRow.querySelector('input[type="range"]');
 
-      if (muteBtn.parentElement !== volRow) {
-        volRow.appendChild(muteBtn);
-      }
-      if (volSlider && volSlider.parentElement !== volRow) {
-        volRow.appendChild(volSlider);
-      }
+      if (muteBtn.parentElement !== volRow) volRow.appendChild(muteBtn);
+      if (volSlider && volSlider.parentElement !== volRow) volRow.appendChild(volSlider);
 
       let pctEl = volRow.querySelector(".hh-pro-mp-volpct");
       if (!pctEl) {
@@ -1210,7 +1238,6 @@ SONGS_PRO_JS = r'''// ==========================================================
         });
       }
 
-      // Hide old wrapper if it became empty so it doesn't add stray gap inside topRow
       if (
         oldMuteParent &&
         oldMuteParent !== outerPlayer &&
@@ -1222,7 +1249,6 @@ SONGS_PRO_JS = r'''// ==========================================================
       }
     }
 
-    // 3. Per-Song Album Art on the Left of Top Row
     if (coverUrl) {
       let img = topRow.querySelector("img") || outerPlayer.querySelector(".hh-pro-mp-cover");
       if (img) {
@@ -1242,7 +1268,6 @@ SONGS_PRO_JS = r'''// ==========================================================
       }
     }
 
-    // 4. Crisp 3-Line Metadata Stack (Title | Album | Locked Artist + Lyrics)
     if (mpTrackEl.textContent !== trackTitle) {
       mpTrackEl.textContent = trackTitle;
     }
@@ -1266,7 +1291,6 @@ SONGS_PRO_JS = r'''// ==========================================================
       creditsEl.textContent = creditsText;
     }
 
-    // 5. Right Action Group inside Top Row (Favorite Heart + Any Native Close Button)
     let rightGroup = topRow.querySelector(".hh-pro-mp-right");
     if (!rightGroup) {
       rightGroup = document.createElement("div");
@@ -1287,21 +1311,17 @@ SONGS_PRO_JS = r'''// ==========================================================
         if (curKey) toggleFavorite(curKey);
       });
     }
-    if (mpFavBtn.parentElement !== rightGroup) {
-      rightGroup.insertBefore(mpFavBtn, rightGroup.firstChild);
-    }
+    if (mpFavBtn.parentElement !== rightGroup) rightGroup.insertBefore(mpFavBtn, rightGroup.firstChild);
     mpFavBtn.setAttribute("data-hh-audio", entry.track.audioUrl);
     mpFavBtn.textContent = favNow ? "❤️" : "🤍";
     mpFavBtn.classList.toggle("is-fav", favNow);
 
-    // Move any stray native close button inside topRow neatly into rightGroup
     Array.from(topRow.children).forEach((child) => {
       if (child.tagName === "BUTTON" && child.id !== "hh-pro-mp-fav" && child.id !== "hh-mp-mute") {
         rightGroup.appendChild(child);
       }
     });
 
-    // 6. Full-Width Copyright Footer at the Very Bottom of Outer Player
     let crBar = outerPlayer.querySelector("#hh-pro-mp-copyright");
     if (!crBar) {
       crBar = document.createElement("div");
@@ -1317,7 +1337,6 @@ SONGS_PRO_JS = r'''// ==========================================================
       outerPlayer.appendChild(crBar);
     }
 
-    // Ensure Volume Row sits just above Copyright Bar at the bottom of outerPlayer
     const volRowFinal = outerPlayer.querySelector(".hh-pro-mp-volrow");
     if (volRowFinal && crBar.previousElementSibling !== volRowFinal) {
       outerPlayer.insertBefore(volRowFinal, crBar);
@@ -1327,7 +1346,7 @@ SONGS_PRO_JS = r'''// ==========================================================
       ? "© Him &amp; Him • VIP Personal Listening Only"
       : "© Him &amp; Him • VIP පෞද්ගලික ශ්‍රවණයට පමණි";
     const termsLabel = lang === "en" ? "Terms ⓘ" : "විස්තර ⓘ";
-    const crSig = lang + "::cr_v3";
+    const crSig = lang + "::cr_v4";
     if (crBar.getAttribute("data-hh-cr-sig") !== crSig) {
       crBar.setAttribute("data-hh-cr-sig", crSig);
       crBar.innerHTML =
@@ -1336,7 +1355,80 @@ SONGS_PRO_JS = r'''// ==========================================================
     }
   }
 
-  // ---- Update Album Card Titles to Match Active Language ----
+  // ---- Universal Fallback: Auto-Bind Any Unwrapped Song/Album Title Nodes in DOM ----
+  function syncUnwrappedTitleNodes(lang) {
+    const entries = getAllTrackEntries();
+    if (!entries.length) return;
+
+    const trackTitleLookup = new Map();
+    entries.forEach((item) => {
+      const si = (item.track.titleSi || "").trim();
+      const en = (item.track.titleEn || "").trim();
+      if (si) trackTitleLookup.set(si, item);
+      if (en) trackTitleLookup.set(en, item);
+    });
+
+    const albumTitleLookup = new Map();
+    getCatalogAlbums().forEach((alb) => {
+      if (!alb) return;
+      const si = (alb.dramaSi || "").trim();
+      const en = (alb.dramaEn || "").trim();
+      if (si) albumTitleLookup.set(si, alb);
+      if (en) albumTitleLookup.set(en, alb);
+    });
+
+    const nodes = document.querySelectorAll("div, span, h1, h2, h3, h4, p");
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (el.closest(".hh-pro-ui") || el.closest(".hh-pro-mp-dock")) continue;
+      if (el.classList.contains("hh-pro-track-title") || el.classList.contains("hh-pro-album-title")) continue;
+
+      // Only touch leaf elements (or elements whose only child is an invisible marker span)
+      const nonMarkerChildren = Array.from(el.children).filter(
+        (c) => !c.classList.contains("hh-pro-track-marker") && !c.classList.contains("hh-pro-album-marker")
+      );
+      if (nonMarkerChildren.length > 0) continue;
+
+      const txt = (el.textContent || "").trim();
+      if (!txt) continue;
+
+      const trMatch = trackTitleLookup.get(txt);
+      if (trMatch) {
+        el.setAttribute("data-hh-auto-audio", trMatch.track.audioUrl);
+        const desired = pickTrackTitle(trMatch.track, lang);
+        if (desired && txt !== desired) {
+          // Preserve any marker child while updating only the text node
+          let updatedTextNode = false;
+          for (let j = 0; j < el.childNodes.length; j++) {
+            if (el.childNodes[j].nodeType === 3 && el.childNodes[j].nodeValue.trim()) {
+              el.childNodes[j].nodeValue = desired;
+              updatedTextNode = true;
+              break;
+            }
+          }
+          if (!updatedTextNode) el.textContent = desired;
+        }
+        continue;
+      }
+
+      const albMatch = albumTitleLookup.get(txt);
+      if (albMatch) {
+        const desiredAlb = pickAlbumTitle(albMatch, lang);
+        if (desiredAlb && txt !== desiredAlb) {
+          let updatedTextNode = false;
+          for (let j = 0; j < el.childNodes.length; j++) {
+            if (el.childNodes[j].nodeType === 3 && el.childNodes[j].nodeValue.trim()) {
+              el.childNodes[j].nodeValue = desiredAlb;
+              updatedTextNode = true;
+              break;
+            }
+          }
+          if (!updatedTextNode) el.textContent = desiredAlb;
+        }
+      }
+    }
+  }
+
   function enhanceAlbumHeaders(lang) {
     document.querySelectorAll(".hh-pro-album-title").forEach((titleEl) => {
       const aKey = titleEl.getAttribute("data-hh-album");
@@ -1349,14 +1441,22 @@ SONGS_PRO_JS = r'''// ==========================================================
     });
   }
 
-  // ---- Enhance Individual Song Track Rows ----
   function enhanceTrackRows(lang) {
-    document.querySelectorAll(".hh-pro-track-title").forEach((titleEl) => {
-      const entry = findTrackEntryByUrl(titleEl.getAttribute("data-hh-audio"));
+    document.querySelectorAll(".hh-pro-track-title, [data-hh-auto-audio]").forEach((titleEl) => {
+      const audioAttr = titleEl.getAttribute("data-hh-audio") || titleEl.getAttribute("data-hh-auto-audio");
+      const entry = findTrackEntryByUrl(audioAttr);
       if (!entry) return;
       const desired = pickTrackTitle(entry.track, lang);
-      if (desired && titleEl.textContent !== desired) {
-        titleEl.textContent = desired;
+      if (desired && (titleEl.textContent || "").trim() !== desired) {
+        let updatedTextNode = false;
+        for (let j = 0; j < titleEl.childNodes.length; j++) {
+          if (titleEl.childNodes[j].nodeType === 3 && titleEl.childNodes[j].nodeValue.trim()) {
+            titleEl.childNodes[j].nodeValue = desired;
+            updatedTextNode = true;
+            break;
+          }
+        }
+        if (!updatedTextNode) titleEl.textContent = desired;
       }
     });
 
@@ -1437,7 +1537,6 @@ SONGS_PRO_JS = r'''// ==========================================================
     });
   }
 
-  // ---- Language-Synced Per-Subscriber Favorite Songs Section ----
   function renderFavoritesSection(lang) {
     const anchorMarker = document.querySelector(".hh-pro-album-marker") || document.querySelector(".hh-pro-track-marker");
     if (!anchorMarker) return;
@@ -1561,6 +1660,7 @@ SONGS_PRO_JS = r'''// ==========================================================
     lastLangSeen = lang;
     enhanceAlbumHeaders(lang);
     enhanceTrackRows(lang);
+    syncUnwrappedTitleNodes(lang);
     renderFavoritesSection(lang);
     enhanceMiniPlayer();
   }
@@ -1572,6 +1672,17 @@ SONGS_PRO_JS = r'''// ==========================================================
       runAllEnhancements();
     }, 50);
   }
+
+  // Console helper for quick language diagnostics
+  window.hhDebugLang = function () {
+    const lang = detectActiveLang();
+    console.log("[HH Lang Debug] detected =", lang, "| tracks =", getAllTrackEntries().map((e) => ({
+      url: e.track.audioUrl,
+      si: e.track.titleSi,
+      en: e.track.titleEn,
+    })));
+    return lang;
+  };
 
   function bootSongsPro() {
     injectProPlayerStyles();
@@ -1605,7 +1716,7 @@ SONGS_PRO_JS = r'''// ==========================================================
     setInterval(() => {
       const curLang = detectActiveLang();
       if (curLang !== lastLangSeen) runAllEnhancements();
-    }, 350);
+    }, 300);
 
     const obs = new MutationObserver((mutations) => {
       for (let i = 0; i < mutations.length; i++) {
@@ -1630,7 +1741,7 @@ if DRAMAS_JS.exists():
     d_code = DRAMAS_JS.read_text(encoding="utf-8").replace("\r\n", "\n")
     shutil.copy2(DRAMAS_JS, Path("dramas_bilingual_backup.js"))
 
-    # 1. Clean up any legacy static dual-text concatenations in template strings
+    # 1. Clean up any legacy static dual-text concatenations
     d_code = re.sub(
         r'<!--\s*HH_BILINGUAL_SONG_TITLES_V1\s*-->\s*<div class="hh-mp-track">[\s\S]*?</div>',
         '<div class="hh-mp-track">${track.titleSi}</div>',
@@ -1640,18 +1751,6 @@ if DRAMAS_JS.exists():
         r'<!--\s*HH_BILINGUAL_ALBUM_CREDITS_V1\s*-->\s*<div class="hh-mp-album">[\s\S]*?""\}</div>',
         '<div class="hh-mp-album">${album.dramaSi}</div>',
         d_code,
-    )
-    d_code = d_code.replace(
-        '${track.titleEn && track.titleEn !== track.titleSi ? `<div style="font-size:11px;font-weight:600;color:#bfb6dc;margin-top:2px;">${track.titleEn}</div>` : ""}',
-        "",
-    )
-    d_code = d_code.replace(
-        '${album.dramaEn && album.dramaEn !== album.dramaSi ? `<div style="font-size:11.5px;font-weight:700;color:#d6cef0;margin-top:2px;">${album.dramaEn}</div>` : ""}',
-        "",
-    )
-    d_code = d_code.replace(
-        '${(album.artistSi || album.artistEn) ? `<div style="font-size:10.5px;font-weight:600;color:#8ff7ee;margin-top:3px;">🎙️ ${[album.artistSi, album.artistEn].filter(Boolean).join(" • ")}</div>` : ""}',
-        "",
     )
 
     # 2. Ensure track & album title spans exist for language switching
@@ -1693,17 +1792,17 @@ if DRAMAS_JS.exists():
 
     d_code = "\n".join(new_lines) + "\n"
 
-    # 3. Install or upgrade to HH_SONGS_PRO_UPGRADE_V3
+    # 3. Install or upgrade to HH_SONGS_PRO_UPGRADE_V4
     pro_pat = re.compile(
         r"(?:// ={10,}\n)?// HH_SONGS_PRO_UPGRADE_V\d+:[\s\S]*?\(function initSongsProUpgrade\(\) \{[\s\S]*?\n\}\)\(\);",
         re.MULTILINE,
     )
     if pro_pat.search(d_code):
         d_code = pro_pat.sub(lambda _: SONGS_PRO_JS, d_code, count=1)
-        print("✅ Upgraded dramas.js to HH_SONGS_PRO_UPGRADE_V3 (Clean 5-Row Mini Player).")
+        print("✅ Upgraded dramas.js to HH_SONGS_PRO_UPGRADE_V4 (Fixed Language Switcher Sync).")
     else:
         d_code = d_code.rstrip() + "\n\n" + SONGS_PRO_JS + "\n"
-        print("✅ Installed HH_SONGS_PRO_UPGRADE_V3 in dramas.js.")
+        print("✅ Installed HH_SONGS_PRO_UPGRADE_V4 in dramas.js.")
 
     DRAMAS_JS.write_text(d_code, encoding="utf-8")
 
@@ -1731,6 +1830,9 @@ if INDEX_HTML.exists():
             next_v = int(m.group(1)) + 1
             html = re.sub(rf"{re.escape(asset)}\?v=\d+", f"{asset}?v={next_v}", html, count=1)
             print(f"🔄 Bumped index.html to {asset}?v={next_v}")
+        elif f'src="{asset}"' in html:
+            html = html.replace(f'src="{asset}"', f'src="{asset}?v=2"', 1)
+            print(f"🔄 Added cache-buster to index.html: {asset}?v=2")
     INDEX_HTML.write_text(html, encoding="utf-8")
 
-print("🎉 SUCCESS! Hard-reload http://localhost:8000/index.html (Ctrl + Shift + R) to see the redesigned player.")
+print("🎉 SUCCESS! Hard-reload http://localhost:8000/index.html (Ctrl + Shift + R) and test the language switcher.")
