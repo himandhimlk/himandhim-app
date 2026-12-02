@@ -31,8 +31,8 @@ const DRAMAS = [
     posterUrl: "upcoming_cover.webp",
     gradient: "linear-gradient(155deg, #0b4f6c 0%, #1c1138 55%, #07050c 100%)",
     charTheme: "cosmic",
-    charLeftPng: "cutouts/general_left.png?v=228887",
-    charRightPng: "cutouts/general_right.png?v=228887",
+    charLeftPng: "cutouts/upcoming_char_left.png?v=244302",
+    charRightPng: "cutouts/upcoming_char_right.png?v=244302",
     trailerYoutubeId: "",
     seasons: [
       {
@@ -68,8 +68,8 @@ const DRAMAS = [
     posterUrl: "garala_cover.webp",
     gradient: "linear-gradient(155deg, #0d4f3c 0%, #0b2922 55%, #07050c 100%)",
     charTheme: "garala",
-    charLeftPng: "cutouts/general_left.png?v=228887",
-    charRightPng: "cutouts/general_right.png?v=228887",
+    charLeftPng: "cutouts/garala_char_left.png?v=244302",
+    charRightPng: "cutouts/garala_char_right.png?v=244302",
     trailerYoutubeId: "",
     seasons: [
       {
@@ -109,8 +109,8 @@ const DRAMAS = [
     posterUrl: "viralahusma_cover.webp",
     gradient: "linear-gradient(155deg, #7c3211 0%, #331618 55%, #07050c 100%)",
     charTheme: "virala",
-    charLeftPng: "cutouts/general_left.png?v=228887",
-    charRightPng: "cutouts/general_right.png?v=228887",
+    charLeftPng: "cutouts/virala_char_left.png?v=244302",
+    charRightPng: "cutouts/virala_char_right.png?v=244302",
     trailerYoutubeId: "",
     seasons: [
       {
@@ -140,8 +140,8 @@ const DRAMAS = [
     posterUrl: "mayawiya_cover.webp",
     gradient: "linear-gradient(155deg, #8a0e2c 0%, #3b0923 55%, #07050c 100%)",
     charTheme: "mayawiya",
-    charLeftPng: "cutouts/general_left.png?v=228887",
-    charRightPng: "cutouts/general_right.png?v=228887",
+    charLeftPng: "cutouts/mayawiya_char_left.png?v=244302",
+    charRightPng: "cutouts/mayawiya_char_right.png?v=244302",
     trailerYoutubeId: "",
     seasons: [
       {
@@ -181,8 +181,8 @@ const DRAMAS = [
     posterUrl: "ghattanaya_cover.webp",
     gradient: "linear-gradient(155deg, #0f3d68 0%, #152242 55%, #07050c 100%)",
     charTheme: "ghattanaya",
-    charLeftPng: "cutouts/general_left.png?v=228887",
-    charRightPng: "cutouts/general_right.png?v=228887",
+    charLeftPng: "cutouts/ghattanaya_char_left.png?v=244302",
+    charRightPng: "cutouts/ghattanaya_char_right.png?v=244302",
     trailerYoutubeId: "",
     seasons: [
       {
@@ -212,8 +212,8 @@ const DRAMAS = [
     posterUrl: "o_cover.webp",
     gradient: "linear-gradient(155deg, #6e1028 0%, #2b0915 55%, #07050c 100%)",
     charTheme: "oplus",
-    charLeftPng: "cutouts/general_left.png?v=228887",
-    charRightPng: "cutouts/general_right.png?v=228887",
+    charLeftPng: "cutouts/oplus_char_left.png?v=244302",
+    charRightPng: "cutouts/oplus_char_right.png?v=244302",
     trailerYoutubeId: "",
     seasons: [
       {
@@ -243,8 +243,8 @@ const DRAMAS = [
     posterUrl: "kalupatatatoo_cover.webp",
     gradient: "linear-gradient(155deg, #3a1c5c 0%, #1b0e2e 55%, #07050c 100%)",
     charTheme: "tattoo",
-    charLeftPng: "cutouts/general_left.png?v=228887",
-    charRightPng: "cutouts/general_right.png?v=228887",
+    charLeftPng: "cutouts/tattoo_char_left.png?v=244302",
+    charRightPng: "cutouts/tattoo_char_right.png?v=244302",
     trailerYoutubeId: "",
     seasons: [
       {
@@ -280,8 +280,8 @@ const SUNDAY_ROTATION_CONFIG = {
       titleEn: "Ghattanaya",
       displayEn: "The Collision",
       charTheme: "ghattanaya",
-      charLeftPng: "cutouts/general_left.png?v=228887",
-      charRightPng: "cutouts/general_right.png?v=228887",
+      charLeftPng: "cutouts/ghattanaya_char_left.png?v=244302",
+      charRightPng: "cutouts/ghattanaya_char_right.png?v=244302",
       nexusIcon: "⚡",
       comingGradient: "linear-gradient(150deg, #0f3d68 0%, #1d154a 55%, #07050c 100%)",
       prevGradient: "linear-gradient(150deg, #104e8b 0%, #131c3b 55%, #07050c 100%)",
@@ -295,8 +295,8 @@ const SUNDAY_ROTATION_CONFIG = {
       titleEn: "Mayawiya",
       displayEn: "Mayawiya",
       charTheme: "mayawiya",
-      charLeftPng: "cutouts/general_left.png?v=228887",
-      charRightPng: "cutouts/general_right.png?v=228887",
+      charLeftPng: "cutouts/mayawiya_char_left.png?v=244302",
+      charRightPng: "cutouts/mayawiya_char_right.png?v=244302",
       nexusIcon: "🔥",
       comingGradient: "linear-gradient(150deg, #8a0e2c 0%, #3b0923 55%, #07050c 100%)",
       prevGradient: "linear-gradient(150deg, #6e0b2b 0%, #240826 55%, #07050c 100%)",
@@ -310,8 +310,8 @@ const SUNDAY_ROTATION_CONFIG = {
       titleEn: "O Positive",
       displayEn: "O+ (O Positive)",
       charTheme: "oplus",
-      charLeftPng: "cutouts/general_left.png?v=228887",
-      charRightPng: "cutouts/general_right.png?v=228887",
+      charLeftPng: "cutouts/oplus_char_left.png?v=244302",
+      charRightPng: "cutouts/oplus_char_right.png?v=244302",
       nexusIcon: "🩸",
       comingGradient: "linear-gradient(150deg, #6e1028 0%, #2b0915 55%, #07050c 100%)",
       prevGradient: "linear-gradient(150deg, #590d22 0%, #1c0814 55%, #07050c 100%)",
@@ -325,8 +325,8 @@ const SUNDAY_ROTATION_CONFIG = {
       titleEn: "Virala Husma",
       displayEn: "Virala Husma",
       charTheme: "virala",
-      charLeftPng: "cutouts/general_left.png?v=228887",
-      charRightPng: "cutouts/general_right.png?v=228887",
+      charLeftPng: "cutouts/virala_char_left.png?v=244302",
+      charRightPng: "cutouts/virala_char_right.png?v=244302",
       nexusIcon: "⛈️",
       comingGradient: "linear-gradient(150deg, #7c3211 0%, #331618 55%, #07050c 100%)",
       prevGradient: "linear-gradient(150deg, #0c4d63 0%, #16123b 55%, #07050c 100%)",
@@ -1488,7 +1488,7 @@ window.HHUserStore = (function () {
             <div class="hh-age-cutout-layer" aria-hidden="true">
               <div class="hh-age-cutout left-guard">
                 <span class="hh-age-cutout-tag">18+ CHECK</span>
-                <img class="hh-age-cutout-fig" src="cutouts/general_left.png?v=228887" alt="" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';">
+                <img class="hh-age-cutout-fig" src="cutouts/general_left.png?v=244302" alt="" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';">
                 <div class="hh-age-cutout-fallback">
                   <span class="hh-age-cutout-avatar">🛡️</span>
                   <span class="hh-age-cutout-prop">🛑 18+ ONLY</span>
@@ -1496,7 +1496,7 @@ window.HHUserStore = (function () {
               </div>
               <div class="hh-age-cutout right-guard">
                 <span class="hh-age-cutout-tag">MATURE BL</span>
-                <img class="hh-age-cutout-fig" src="cutouts/general_right.png?v=228887" alt="" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';">
+                <img class="hh-age-cutout-fig" src="cutouts/general_right.png?v=244302" alt="" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';">
                 <div class="hh-age-cutout-fallback">
                   <span class="hh-age-cutout-avatar">📜</span>
                   <span class="hh-age-cutout-prop">✨ NOTICE</span>
@@ -5737,7 +5737,7 @@ window.HHUserStore = (function () {
     banner.innerHTML = `
       <div class="hh-18-actor is-left">
         <div class="hh-18-cutout-box">
-          <img class="hh-18-cutout-img" src="cutouts/general_left.png?v=228887" alt="" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';">
+          <img class="hh-18-cutout-img" src="cutouts/general_left.png?v=244302" alt="" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';">
           <span class="hh-18-cutout-emoji">🛡️</span>
         </div>
         <div class="hh-18-actor-label">
@@ -5747,7 +5747,7 @@ window.HHUserStore = (function () {
       </div>
       <div class="hh-18-actor is-right">
         <div class="hh-18-cutout-box">
-          <img class="hh-18-cutout-img" src="cutouts/general_right.png?v=228887" alt="" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';">
+          <img class="hh-18-cutout-img" src="cutouts/general_right.png?v=244302" alt="" style="display:none;" onload="this.style.display='block';this.nextElementSibling.style.display='none';" onerror="this.style.display='none';">
           <span class="hh-18-cutout-emoji">📜</span>
         </div>
         <div class="hh-18-actor-label">
