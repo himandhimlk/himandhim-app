@@ -96,7 +96,7 @@ window.HH_CUSTOM_AUDIO_ALBUMS = [
         "vipOnly": true,
         "previewSec": 15
       },
-      { "copyright": "© Him & Him (Pixilon) • VIP Personal Listening Only — Recording, downloading, or re-uploading prohibited.", "coverUrl": "", "lyricsEn": "", "lyricsSi": "", "artist": "Him & Him",
+      { "copyright": "© Him & Him (Pixilon) • VIP Personal Listening Only — Recording, downloading, or re-uploading prohibited.", "coverUrl": "", "lyricsEn": "Lyrics by Gayani", "lyricsSi": "පද රචනය: ගයනි (කවිකාරි)", "artist": "Him & Him",
         "titleSi": "07. භවයෙන් භවේ",
         "titleEn": "Bawayen Bawe",
         "duration": "",
@@ -136,7 +136,7 @@ window.HH_CUSTOM_AUDIO_ALBUMS = [
         "vipOnly": true,
         "previewSec": 15
       },
-      { "copyright": "© Him & Him (Pixilon) • VIP Personal Listening Only — Recording, downloading, or re-uploading prohibited.", "coverUrl": "", "lyricsEn": "", "lyricsSi": "", "artist": "Him & Him",
+      { "copyright": "© Him & Him (Pixilon) • VIP Personal Listening Only — Recording, downloading, or re-uploading prohibited.", "coverUrl": "", "lyricsEn": "Lyrics by Sanu", "lyricsSi": "පද රචනය: සනූ", "artist": "Him & Him",
         "titleSi": "12. නොකියූ කතා",
         "titleEn": "Nokiyu Katha",
         "duration": "",
@@ -184,7 +184,7 @@ window.HH_CUSTOM_AUDIO_ALBUMS = [
         "vipOnly": true,
         "previewSec": 15
       },
-      { "copyright": "© Him & Him (Pixilon) • VIP Personal Listening Only — Recording, downloading, or re-uploading prohibited.", "coverUrl": "", "lyricsEn": "", "lyricsSi": "", "artist": "Him & Him",
+      { "copyright": "© Him & Him (Pixilon) • VIP Personal Listening Only — Recording, downloading, or re-uploading prohibited.", "coverUrl": "", "lyricsEn": "Lyrics by Gayani", "lyricsSi": "පද රචනය: ගයනි (කවිකාරි)", "artist": "Him & Him",
         "titleSi": "18. පාර කියන තාරුකා",
         "titleEn": "Para Kiyana Tharuka",
         "duration": "",
