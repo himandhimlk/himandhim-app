@@ -1096,11 +1096,60 @@ window.HHUserStore = (function () {
     return false;
   }
 
+  function hasAnyOpenModal() {
+    return Boolean(
+      document.getElementById("hh-agegate-overlay") ||
+      document.getElementById("hh-fantasy-modal") ||
+      document.getElementById("hh-novel-reader-modal") ||
+      document.getElementById("hh-audio-vip-modal") ||
+      document.getElementById("hh-video-lightbox") ||
+      document.getElementById("hh-pro-copyright-modal")
+    );
+  }
+
+  function unlockPageScroll() {
+    if (hasAnyOpenModal()) {
+      document.documentElement.classList.remove("hh-scroll-unlocked");
+      if (document.body) document.body.classList.remove("hh-scroll-unlocked");
+      return;
+    }
+
+    const lockClassPat = /(age|gate|lock|no-?scroll|modal-?open|overflow-hidden)/i;
+    [document.documentElement, document.body].forEach((node) => {
+      if (!node) return;
+      Array.from(node.classList).forEach((cls) => {
+        if (lockClassPat.test(cls) && cls !== "hh-scroll-unlocked") {
+          node.classList.remove(cls);
+        }
+      });
+      node.style.overflow = "";
+      node.style.overflowY = "";
+      node.style.position = "";
+      node.style.top = "";
+      node.style.height = "";
+      node.style.maxHeight = "";
+      node.style.touchAction = "";
+      node.classList.add("hh-scroll-unlocked");
+    });
+
+    const homeView = document.getElementById("home-view");
+    if (homeView) {
+      if (homeView.style.overflow === "hidden") homeView.style.overflow = "";
+      if (homeView.style.position === "fixed") homeView.style.position = "";
+    }
+  }
+
   function findExternal18PlusOverlay() {
     const nodes = document.querySelectorAll("div, section, article, dialog");
-    for (let i = 0; i < nodes.length; i++) {
+    for (let i = nodes.length - 1; i >= 0; i--) {
       const el = nodes[i];
       if (!el || el.id === "hh-agegate-overlay" || el.closest("#hh-agegate-overlay") || el.closest("#hh-novel-reader-modal")) {
+        continue;
+      }
+      if (
+        el.id === "home-view" ||
+        el.querySelector("#home-view, .vip-showcase, #hh-sunday-billboard-section, #dramaGrid, #dramasGrid")
+      ) {
         continue;
       }
       const txt = el.textContent || "";
@@ -1110,10 +1159,10 @@ window.HHUserStore = (function () {
         el.querySelectorAll("button").length >= 2 &&
         el.offsetHeight > 180
       ) {
-        // Climb to the fixed backdrop overlay if present
         let target = el;
         let cur = el;
         for (let depth = 0; depth < 6 && cur && cur !== document.body; depth++) {
+          if (cur.querySelector("#home-view, .vip-showcase, #hh-sunday-billboard-section")) break;
           const st = window.getComputedStyle(cur);
           if (st && st.position === "fixed") {
             target = cur;
@@ -1129,11 +1178,20 @@ window.HHUserStore = (function () {
   function dismissExternal18PlusOverlay() {
     const ext = findExternal18PlusOverlay();
     if (ext) {
-      ext.style.setProperty("display", "none", "important");
-      ext.remove();
-      document.body.style.overflow = "";
-      document.documentElement.style.overflow = "";
+      const confirmBtn = Array.from(ext.querySelectorAll("button")).find((btn) => {
+        const t = (btn.textContent || "").toLowerCase();
+        return !t.includes("exit") && !t.includes("පිටවන්න");
+      });
+      if (confirmBtn && !ext.dataset.hhAutoClicked) {
+        ext.dataset.hhAutoClicked = "1";
+        try { confirmBtn.click(); } catch (e) {}
+      }
+      if (ext.isConnected) {
+        ext.style.setProperty("display", "none", "important");
+        ext.remove();
+      }
     }
+    unlockPageScroll();
   }
 
   function hookExternal18PlusButtons() {
@@ -1148,15 +1206,29 @@ window.HHUserStore = (function () {
         saveVerifiedEverywhere();
         const own = document.getElementById("hh-agegate-overlay");
         if (own) own.remove();
+        setTimeout(unlockPageScroll, 60);
       }, true);
     });
   }
 
   function injectAgeGateStyles() {
-    if (document.getElementById("hh-agegate-styles")) return;
-    const style = document.createElement("style");
-    style.id = "hh-agegate-styles";
+    let style = document.getElementById("hh-agegate-styles");
+    if (!style) {
+      style = document.createElement("style");
+      style.id = "hh-agegate-styles";
+      document.head.appendChild(style);
+    }
     style.textContent = `
+      html.hh-scroll-unlocked,
+      body.hh-scroll-unlocked {
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        position: relative !important;
+        top: auto !important;
+        height: auto !important;
+        max-height: none !important;
+        touch-action: pan-y !important;
+      }
       #hh-agegate-overlay {
         position: fixed;
         inset: 0;
@@ -1357,7 +1429,6 @@ window.HHUserStore = (function () {
         cursor: pointer;
       }
     `;
-    document.head.appendChild(style);
   }
 
   async function showAgeGate(forceShow) {
@@ -1367,9 +1438,10 @@ window.HHUserStore = (function () {
       const alreadyVerified = await checkVerifiedEverywhere();
       if (alreadyVerified) {
         dismissExternal18PlusOverlay();
+        setTimeout(unlockPageScroll, 150);
+        setTimeout(unlockPageScroll, 500);
         return;
       }
-      // If index.html already displays its own 18+ popup on first login, hook it instead of stacking two popups
       if (findExternal18PlusOverlay()) {
         hookExternal18PlusButtons();
         return;
@@ -1378,6 +1450,9 @@ window.HHUserStore = (function () {
 
     const existing = document.getElementById("hh-agegate-overlay");
     if (existing) existing.remove();
+
+    document.documentElement.classList.remove("hh-scroll-unlocked");
+    if (document.body) document.body.classList.remove("hh-scroll-unlocked");
 
     const overlay = document.createElement("div");
     overlay.id = "hh-agegate-overlay";
@@ -1431,9 +1506,10 @@ window.HHUserStore = (function () {
 
     overlay.querySelector("#hh-age-confirm").addEventListener("click", () => {
       saveVerifiedEverywhere();
+      overlay.remove();
       dismissExternal18PlusOverlay();
       if (window.HHBLAudio) window.HHBLAudio.chime();
-      overlay.remove();
+      setTimeout(unlockPageScroll, 60);
     });
 
     overlay.querySelector("#hh-age-exit").addEventListener("click", () => {
@@ -1442,11 +1518,14 @@ window.HHUserStore = (function () {
         tg.close();
       } else {
         overlay.remove();
+        unlockPageScroll();
       }
     });
   }
 
   function bootAgeGateOnce() {
+    injectAgeGateStyles();
+
     if (readLocalVerified()) {
       isVerifiedCache = true;
       dismissExternal18PlusOverlay();
@@ -1454,7 +1533,11 @@ window.HHUserStore = (function () {
 
     const obs = new MutationObserver(() => {
       if (isVerifiedCache || readLocalVerified()) {
-        dismissExternal18PlusOverlay();
+        if (findExternal18PlusOverlay()) {
+          dismissExternal18PlusOverlay();
+        } else {
+          unlockPageScroll();
+        }
       } else {
         hookExternal18PlusButtons();
       }
@@ -1462,9 +1545,11 @@ window.HHUserStore = (function () {
     obs.observe(document.body, { childList: true, subtree: true });
 
     showAgeGate(false);
+    setTimeout(() => {
+      if (isVerifiedCache || readLocalVerified()) dismissExternal18PlusOverlay();
+    }, 300);
   }
 
-  // Helpers for manual testing
   window.showAgeGate18Plus = () => showAgeGate(true);
   window.hhResetAgeGate18Plus = function () {
     isVerifiedCache = false;
