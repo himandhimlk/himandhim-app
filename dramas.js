@@ -5409,54 +5409,11 @@ window.HHUserStore = (function () {
     }
     renderAudioLibrary();
 
-    if (!document.getElementById("hh-ost-section")) {
-      const ostSec = document.createElement("section");
-      ostSec.id = "hh-ost-section";
-      ostSec.className = "hh-uni-section";
-      ostSec.innerHTML = `
-        <div class="hh-uni-head">
-          <div class="hh-uni-title">🎵 OST &amp; Poetry Lyrical Videos</div>
-          <span class="hh-uni-sub">ORIGINAL MUSIC</span>
-        </div>
-        <div class="hh-uni-row">
-          ${OST_AND_POETRY.map(
-            (item, idx) => `
-            <article class="hh-ost-card" data-oidx="${idx}">
-              <div class="hh-ost-thumb">
-                <img src="${item.thumbUrl}" alt="${item.titleEn}" loading="lazy" onerror="this.style.display='none'">
-                <div class="hh-ost-play">▶</div>
-              </div>
-              <div class="hh-ost-body">
-                <div class="hh-ost-tag">${item.tagSi} • ${item.tagEn}</div>
-                <div class="hh-ost-name">${item.titleSi}</div>
-                <div class="hh-ost-desc">${item.descSi}</div>
-              </div>
-            </article>
-          `
-          ).join("")}
-        </div>
-      `;
-      if (audioSec.nextSibling) {
-        mountParent.insertBefore(ostSec, audioSec.nextSibling);
-      } else {
-        mountParent.appendChild(ostSec);
-      }
-
-      ostSec.querySelectorAll(".hh-ost-card").forEach((card) => {
-        card.addEventListener("click", () => {
-          const item = OST_AND_POETRY[parseInt(card.dataset.oidx, 10)];
-          if (!item) return;
-          if (window.openVideoLightbox) {
-            window.openVideoLightbox(item.titleSi, item.youtubeId, item.externalUrl);
-          } else {
-            openExternal(item.externalUrl);
-          }
-        });
-      });
-    }
+    const existingOst = document.getElementById("hh-ost-section");
+    if (existingOst) existingOst.remove();
 
     if (!document.getElementById("hh-novels-section")) {
-      const ostEl = document.getElementById("hh-ost-section");
+      const ostEl = document.getElementById("hh-audio-albums-section");
       const novSec = document.createElement("section");
       novSec.id = "hh-novels-section";
       novSec.className = "hh-uni-section";
@@ -5525,25 +5482,148 @@ window.HHUserStore = (function () {
       `;
       document.body.appendChild(nav);
 
+      function hhIsHomeViewHidden() {
+        const hv = document.getElementById("home-view");
+        if (!hv) return false;
+        const st = window.getComputedStyle(hv);
+        return !st || st.display === "none" || st.visibility === "hidden" || hv.hidden;
+      }
+
+      function hhReturnToHomeView() {
+        let switchedView = false;
+
+        // 1. Close any open overlay modals (drama modal, novel reader, video lightbox, VIP popups)
+        [
+          "hh-fantasy-modal",
+          "hh-novel-reader-modal",
+          "hh-nr-privacy-curtain",
+          "hh-video-lightbox",
+          "hh-audio-vip-modal",
+          "hh-pro-copyright-modal",
+        ].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.remove();
+            switchedView = true;
+          }
+        });
+
+        // 2. If index.html's native individual drama page is active (#home-view hidden), return cleanly
+        if (hhIsHomeViewHidden()) {
+          switchedView = true;
+
+          // 2a. Try native home/back function exposed on window (keeps index.html internal state synced)
+          const fnNames = ["goHome", "showHome", "backToHome", "showHomeView", "closeDrama", "closeDetail", "hideDetail"];
+          for (let i = 0; i < fnNames.length; i++) {
+            if (typeof window[fnNames[i]] === "function") {
+              try { window[fnNames[i]](); } catch (e) {}
+              if (!hhIsHomeViewHidden()) break;
+            }
+          }
+
+          // 2b. Otherwise click the visible native Back button on the drama detail page
+          if (hhIsHomeViewHidden()) {
+            const directBack = Array.from(
+              document.querySelectorAll(
+                '#back-btn, #backBtn, .back-btn, .detail-back, .detail-back-btn, [onclick*="goHome"], [onclick*="showHome"], [onclick*="backToHome"], [onclick*="closeDrama"], [onclick*="closeDetail"]'
+              )
+            ).find((b) => b.offsetParent !== null && !b.closest("#hh-bottom-nav") && !b.closest("#home-view"));
+
+            if (directBack) {
+              try { directBack.click(); } catch (e) {}
+            } else {
+              const textBack = Array.from(document.querySelectorAll("button, a, [role='button']")).find((b) => {
+                if (b.offsetParent === null || b.closest("#hh-bottom-nav") || b.closest("#home-view") || b.closest("#hh-spotify-miniplayer")) {
+                  return false;
+                }
+                const t = (b.textContent || "").trim();
+                if (!t || t.length > 32) return false;
+                return /^(?:[❮‹←⬅◀]\s*)?(?:back|home|ආපසු|මුල්\s*පිටුව)(?:\s*[•·\-|]\s*(?:back|home|ආපසු))?$/i.test(t) ||
+                  (/(?:❮|‹|←|⬅)/.test(t) && /(?:back|ආපසු)/i.test(t));
+              });
+              if (textBack) {
+                try { textBack.click(); } catch (e) {}
+              }
+            }
+          }
+
+          // 2c. Final DOM fallback if #home-view is still hidden
+          if (hhIsHomeViewHidden()) {
+            const hv = document.getElementById("home-view");
+            if (hv && hv.parentElement) {
+              Array.from(hv.parentElement.children).forEach((sib) => {
+                if (sib === hv) return;
+                const tag = sib.tagName;
+                if (tag === "SCRIPT" || tag === "STYLE" || tag === "NAV" || tag === "AUDIO") return;
+                if (sib.id === "hh-bottom-nav" || sib.id === "hh-spotify-miniplayer" || sib.id === "hh-agegate-overlay") return;
+                const idCls = ((sib.id || "") + " " + (typeof sib.className === "string" ? sib.className : "")).toLowerCase();
+                if (/view|detail|drama|episode|page|screen/.test(idCls)) {
+                  sib.classList.remove("active", "is-active", "show", "open");
+                  sib.style.display = "none";
+                }
+              });
+              hv.hidden = false;
+              hv.classList.remove("hidden", "d-none", "is-hidden");
+              hv.classList.add("active");
+              hv.style.display = "";
+              if (hhIsHomeViewHidden()) hv.style.display = "block";
+            }
+            const tg = window.Telegram && window.Telegram.WebApp;
+            if (tg && tg.BackButton && typeof tg.BackButton.hide === "function") {
+              try { tg.BackButton.hide(); } catch (e) {}
+            }
+          }
+
+          const worldStage = document.getElementById("hh-live-drama-world-stage");
+          if (worldStage) worldStage.remove();
+        }
+
+        return switchedView;
+      }
+
+      function hhScrollToNavTarget(target) {
+        if (target === "home") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          const hv = document.getElementById("home-view");
+          if (hv && typeof hv.scrollTo === "function") hv.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+        let el = null;
+        if (target === "dramas") {
+          el =
+            document.getElementById("hh-drama-filter-bar") ||
+            document.getElementById("dramaGrid") ||
+            document.getElementById("dramasGrid") ||
+            document.querySelector(".drama-grid, .dramas-grid");
+        } else if (target === "ost") {
+          el = document.getElementById("hh-audio-albums-section") || document.getElementById("hh-ost-section");
+        } else if (target === "novels") {
+          el = document.getElementById("hh-novels-section");
+        }
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
+
+      // HH_BOTTOM_NAV_EXIT_DETAIL_V1
       nav.querySelectorAll(".hh-bnav-item").forEach((btn) => {
         btn.addEventListener("click", () => {
+          const target = btn.dataset.nav;
+          if (target === "vip") {
+            openExternal(VIP_BOT_URL);
+            return;
+          }
+
           nav.querySelectorAll(".hh-bnav-item").forEach((b) => b.classList.remove("is-active"));
           btn.classList.add("is-active");
-          const target = btn.dataset.nav;
 
-          if (target === "home") {
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          } else if (target === "dramas") {
-            const el = document.getElementById("hh-drama-filter-bar");
-            if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-          } else if (target === "ost") {
-            const el = document.getElementById("hh-audio-albums-section") || document.getElementById("hh-ost-section");
-            if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-          } else if (target === "novels") {
-            const el = document.getElementById("hh-novels-section");
-            if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-          } else if (target === "vip") {
-            openExternal(VIP_BOT_URL);
+          const switched = hhReturnToHomeView();
+          if (switched) {
+            requestAnimationFrame(() => {
+              setTimeout(() => hhScrollToNavTarget(target), 60);
+            });
+          } else {
+            hhScrollToNavTarget(target);
           }
         });
       });
