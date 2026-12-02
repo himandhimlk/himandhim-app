@@ -1,23 +1,23 @@
 # ============================================================================
-# Him & Him VIP Songs — Language-Synced Titles, Lyrics Credits & Song Covers
+# Him & Him VIP Songs — Language-Synced Titles, Lyrics Credits & Cover Art
 # ============================================================================
 # IMPORTANT FOR LANGUAGE SWITCHING:
 #   • Put the SINHALA name on the LEFT of '|' and the ENGLISH name on the RIGHT of '|'.
-#   • Album line: @album <Key> = සිංහල නාට්‍ය නම | English Drama Name
+#   • Album line: @album <Key> = සිංහල නාට්‍ය නම | English Drama Name || cover: covers/album.webp
 #   • Song line : audio/song.mp3 = 01. සිංහල නම | 01. English Name || පද රචනය: RoH | Lyrics by RoH || cover: covers/song.webp
 #
 # After editing this file, run: python update_song_titles.py
 # ============================================================================
 
 # ==================== ALBUM: album_virala ====================
-@album album_virala = විරල හුස්ම — OST Album | Virala Husma Soundtracks
+@album album_virala = විරල හුස්ම — OST Album | Virala Husma Soundtracks || cover: viralahusma_cover.webp
 audio/01_virala_husma/01_virala_husma_theme.mp3 = 01. විරල හුස්ම තේමා ගීතය | Virala Husma Theme ||  || cover: 
 audio/01_virala_husma/02_virala_husma_henda_ahase.mp3 = 02. හැන්දෑ අහසේ | Henda Ahase ||  || cover: 
 audio/01_virala_husma/03_virala_husma_storm_silence.mp3 = 03. කුණාටුව සහ නිහඬතාවය | Storm & Silence ||  || cover: 
 audio/01_virala_husma/04_virala_husma_law_poem.mp3 = 04. නීතිය සහ කවිය | Law & Poem ||  || cover: 
 
 # ==================== ALBUM: mayawiya_s01 ====================
-@album mayawiya_s01 = මායාවියා කතා මාලාව  01 — OST Album | Mayawiya Season 01 Soundtracks
+@album mayawiya_s01 = මායාවියා කතා මාලාව  01 — OST Album | Mayawiya Season 01 Soundtracks || cover: mayawiya_cover.webp
 audio/02_mayawiya/01_mayawiya_s01_theme.mp3 = 01. මායාවියා පළමු කතා මාලාවේ තේමා ගීතය | Mayawiya S01 Theme ||  || cover: 
 audio/02_mayawiya/02_mayawiya_s01_mata_awasarai.mp3 = 02. මට අවසරයි | Mata Awasarai || පද රචනය: ගයනි (කවිකාරි) | Lyrics by Gayani || cover: 
 audio/02_mayawiya/03_mayawiya_s01_ithin_redenna.mp3 = 03. ඉතින් රැඳෙන්න | Ithin Redenna || පද රචනය: ගයනි (කවිකාරි) | Lyrics by Gayani || cover: 
