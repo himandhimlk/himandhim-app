@@ -7957,6 +7957,68 @@ window.HHUserStore = (function () {
         box-shadow: 0 0 18px rgba(255, 95, 162, 0.28) !important;
         background: linear-gradient(135deg, rgba(255, 79, 154, 0.18), rgba(46, 230, 214, 0.08)) !important;
       }
+
+      /* === RESPONSIVE TRACK ROW LAYOUT (FIX SQUISHED TEXT WITHOUT STRETCHING PLAY ICON) === */
+      .hh-pro-track-row {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 10px !important;
+        padding: 10px 12px !important;
+        box-sizing: border-box !important;
+      }
+      .hh-pro-track-left {
+        flex: 1 1 0% !important;
+        min-width: 0 !important;
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: 11px !important;
+        overflow: hidden !important;
+      }
+      .hh-pro-track-textcol {
+        flex: 1 1 0% !important;
+        min-width: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        justify-content: center !important;
+        gap: 3px !important;
+        overflow: hidden !important;
+      }
+      .hh-pro-track-textcol > *:first-child:not([data-hh-moved-badge="1"]) {
+        width: 100% !important;
+        font-size: 13.5px !important;
+        font-weight: 700 !important;
+        line-height: 1.3 !important;
+        white-space: normal !important;
+        display: -webkit-box !important;
+        -webkit-line-clamp: 2 !important;
+        -webkit-box-orient: vertical !important;
+        overflow: hidden !important;
+        word-break: break-word !important;
+      }
+      .hh-pro-track-textcol > *:nth-child(2):not([data-hh-moved-badge="1"]) {
+        width: 100% !important;
+        font-size: 11px !important;
+        line-height: 1.3 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+      }
+      [data-hh-moved-badge="1"] {
+        margin-top: 3px !important;
+        font-size: 10px !important;
+        line-height: 1.25 !important;
+        padding: 2px 8px !important;
+        white-space: nowrap !important;
+        align-self: flex-start !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 4px !important;
+      }
       [data-hh-row-icon="1"] {
         display: inline-flex !important;
         align-items: center !important;
@@ -8997,6 +9059,53 @@ window.HHUserStore = (function () {
 
     const rowMap = getVisibleTrackRowsMap();
     rowMap.forEach((entry, row) => {
+      row.classList.add("hh-pro-track-row");
+
+      const rowIcon = findRowPlayIconEl(row);
+      const directChildren = Array.from(row.children).filter(
+        (el) => !el.classList.contains("hh-pro-row-fav")
+      );
+
+      const isIconNode = (el) => {
+        if (!el) return false;
+        if (el === rowIcon || (rowIcon && el.contains(rowIcon) && el.children.length <= 1)) return true;
+        const r = el.getBoundingClientRect();
+        const t = (el.textContent || "").trim();
+        return r.width > 0 && r.width <= 56 && r.height > 0 && r.height <= 56 && (el.children.length === 0 || Boolean(el.querySelector("svg"))) && (/^(▶|▶️|►|⏸|⏸️|❚❚|\|\|)?$/.test(t));
+      };
+
+      const isBadgeNode = (el) => {
+        if (!el || isIconNode(el)) return false;
+        if (el.children.length > 2) return false;
+        const t = (el.textContent || "").trim();
+        return t.length > 0 && t.length <= 36 && (/\bVIP\b|UNLOCKED|LOCKED|Preview|🔒|👑/i.test(t));
+      };
+
+      const badgeEl = directChildren.find(isBadgeNode);
+      const leftGroup = directChildren.find(
+        (el) => el !== badgeEl && !isIconNode(el) && el.children.length >= 2 && rowIcon && el.contains(rowIcon)
+      );
+
+      let textCol = null;
+      if (leftGroup) {
+        leftGroup.classList.add("hh-pro-track-left");
+        const leftKids = Array.from(leftGroup.children);
+        const iconHolder = leftKids.find(isIconNode);
+        if (iconHolder) iconHolder.style.flexShrink = "0";
+        textCol = leftKids.find((el) => el !== iconHolder && !isBadgeNode(el));
+      } else {
+        const iconHolder = directChildren.find(isIconNode);
+        if (iconHolder) iconHolder.style.flexShrink = "0";
+        textCol = directChildren.find((el) => el !== badgeEl && el !== iconHolder && !isIconNode(el));
+      }
+
+      if (textCol) {
+        textCol.classList.add("hh-pro-track-textcol");
+        if (badgeEl && badgeEl.parentElement === row) {
+          badgeEl.setAttribute("data-hh-moved-badge", "1");
+          textCol.appendChild(badgeEl);
+        }
+      }
       const isThisPlaying = Boolean(isActuallyPlaying && entry.key === activeKey);
       const iconEl = findRowPlayIconEl(row);
 
