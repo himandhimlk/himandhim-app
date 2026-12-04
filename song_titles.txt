@@ -49,5 +49,27 @@ audio/02_mayawiya/28_mayawiya_s01_seethala_gini.mp3 = 28. සීතල ගින
 audio/02_mayawiya/29_mayawiya_s01_sudanam_yuddhaya.mp3 = 29. සූදානම් යුද්ධය | Sudanam Yuddhaya ||  || cover: 
 audio/02_mayawiya/30_mayawiya_s01_suwanda_denuna.mp3 = 30. සුවඳ දැනුනා | Suwanda Denuna ||  || cover: 
 
-# --- UNMATCHED / SAMPLE LINES (Not found in songs_data.js — safe to delete) ---
-audio/01_virala_husma/virala_husma_theme_song.mp3 = 01. විරල හුස්ම තේමා ගීතය | 01. Virala Husma Theme Song ||  || cover: 
+# ==================== ALBUM: kalu_pata_tattoo ====================
+@album kalu_pata_tattoo = කළු පාට ටැටූ — OST Album | The Black Tattoo Soundtracks || cover: kalupatatatoo_cover.webp
+audio/03_kalu_pata_tattoo/1. kpt_theme.mp3 = 01. කළු පාට ටැටූ - තේමා ගීතය | The Black Tattoo Theme ||  || cover: 
+audio/03_kalu_pata_tattoo/10_kpt_bhawanawak.mp3 = 02. භාවනාවක් | Bhawanawak ||  || cover: 
+audio/03_kalu_pata_tattoo/11_kpt_man_awa.mp3 = 03. මං ආවා | Man Awa ||  || cover: 
+audio/03_kalu_pata_tattoo/12_kpt_man_enawa.mp3 = 04. මං එනවා | Man Enawa ||  || cover: 
+audio/03_kalu_pata_tattoo/13_kpt_re_ahase.mp3 = 05. රෑ අහසේ | Re Ahase ||  || cover: 
+audio/03_kalu_pata_tattoo/14_kpt_lokaya_bala_indi.mp3 = 06. ලෝකය බලා ඉඳී | Lokaya Bala Indi ||  || cover: 
+audio/03_kalu_pata_tattoo/15_kpt_saman_dewi_mal_asna.mp3 = 07. සමන් දෙවි මල් අස්න | Saman Dewi Mal Asna ||  || cover: 
+audio/03_kalu_pata_tattoo/16_kpt_samu_nodutuma.mp3 = 08. සමු නොදුටුම | Samu Nodutuma ||  || cover: 
+audio/03_kalu_pata_tattoo/17_kpt_sinharaja_wannama.mp3 = 09. සිංහරාජ වන්නම | Sinharaja Wannama ||  || cover: 
+audio/03_kalu_pata_tattoo/18_kpt_sima_maim.mp3 = 10. සීමා මායිම් | Sima Maaim ||  || cover: 
+audio/03_kalu_pata_tattoo/19_kpt_hita_laginma.mp3 = 11. හිත ළඟින්ම | Hita Laginma ||  || cover: 
+audio/03_kalu_pata_tattoo/20_kpt_kath_kauruwath.mp3 = 12. කාත් කවුරුවත් | Kath Kauruwath ||  || cover: 
+audio/03_kalu_pata_tattoo/21_kpt_dawa_alukara.mp3 = 13. දවා අළුකර | Dawa Alukara ||  || cover: 
+audio/03_kalu_pata_tattoo/22_kpt_nil_dinapotha.mp3 = 14. නිල් දිනපොත | Nil Dinapotha ||  || cover: 
+audio/03_kalu_pata_tattoo/2_kpt_good_bye.mp3 = 15. සමු දීම | Good Bye Song ||  || cover: 
+audio/03_kalu_pata_tattoo/3_kpt_kalabala_hita.mp3 = 16. කලබල හිත | Kalabala Hita ||  || cover: 
+audio/03_kalu_pata_tattoo/4_kpt_kiwata_epa.mp3 = 17. කීවට එපා යැයි | Kiwata Epa ||  || cover: 
+audio/03_kalu_pata_tattoo/5_kpt_lokya_dinuwa.mp3 = 18. ලෝකය දිනුවා | Lokya Dinuwa ||  || cover: 
+audio/03_kalu_pata_tattoo/6_kpt_namak_nokiyana.mp3 = 19. නමක් නොකියන | Namak Nokiyana ||  || cover: 
+audio/03_kalu_pata_tattoo/7_kpt_nube_neth.mp3 = 20. නුඹේ නෙත් | Nube Neth ||  || cover: 
+audio/03_kalu_pata_tattoo/8_kpt_neth_mane.mp3 = 21. නෙත් මානේ | Neth Mane ||  || cover: 
+audio/03_kalu_pata_tattoo/9_kpt_bakers_song.mp3 = 22. බේකර්ස් සිංදුව | Bakers Song ||  || cover: 
