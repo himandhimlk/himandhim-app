@@ -341,6 +341,20 @@ const SUNDAY_ROTATION_CONFIG = {
 };
 
 // ============================================================================
+// HH_CUSTOM_DRAMAS_LOADER_V1: Prefer dramas_data.js when published by Python
+// ============================================================================
+if (Array.isArray(window.HH_CUSTOM_DRAMAS) && window.HH_CUSTOM_DRAMAS.length > 0) {
+  DRAMAS.length = 0;
+  window.HH_CUSTOM_DRAMAS.forEach((d) => DRAMAS.push(d));
+}
+if (window.HH_CUSTOM_SUNDAY_ROTATION && Array.isArray(window.HH_CUSTOM_SUNDAY_ROTATION.order)) {
+  SUNDAY_ROTATION_CONFIG.anchorSundayIso = window.HH_CUSTOM_SUNDAY_ROTATION.anchorSundayIso;
+  SUNDAY_ROTATION_CONFIG.order.length = 0;
+  window.HH_CUSTOM_SUNDAY_ROTATION.order.forEach((item) => SUNDAY_ROTATION_CONFIG.order.push(item));
+}
+
+
+// ============================================================================
 // SPOTIFY-STYLE DRAMA SONG ALBUMS — Stream in-app without downloading
 // Add audioUrl (e.g. "audio/virala_ost1.mp3") for each track.
 // ============================================================================
@@ -3290,11 +3304,9 @@ window.HHUserStore = (function () {
       const activeSeason = seasons[activeSeasonIdx] || { episodes: [] };
       const epList = activeSeason.episodes || [];
       const latestEp = epList.length > 0 ? epList[epList.length - 1] : null;
-      const latestNum = latestEp ? latestEp.num : 1;
+      const latestNum = latestEp ? latestEp.num : 0;
 
-      const extraCycles = isComing
-        ? Math.floor(cycleForCalc / len)
-        : Math.max(0, Math.floor((cycleForCalc - 1) / len));
+      const extraCycles = Math.max(0, Math.floor((cycleForCalc - 1) / len));
       const epNum = isComing ? latestNum + 1 + extraCycles : latestNum;
       const seasonTagSi = seasons.length > 1 ? `Season ${seasons.length} • ` : "";
       const seasonTagEn = seasons.length > 1 ? `Season ${seasons.length} • ` : "";
