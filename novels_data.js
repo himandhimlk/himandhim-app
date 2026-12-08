@@ -21,7 +21,7 @@ window.HH_CUSTOM_NOVELS = [
     "chapters": [
       {
         "num": 1,
-        "titleSi": "01 වන පරිච්ඡේදය — වැහි පොද අතරින් ආ අමුත්තා",
+        "titleSi": "පළමුවන පරිච්ඡේදය — වැහි පොද අතරින් ආ අමුත්තා",
         "titleEn": "Chapter 01 — First Encounter in the Rain",
         "vipOnly": false,
         "isMature18": false,
