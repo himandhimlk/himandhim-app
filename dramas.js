@@ -10150,3 +10150,315 @@ window.HHUserStore = (function () {
     bootSongsPro();
   }
 })();
+
+/* === HH_WATERMARK_PATCH_START === */
+(function () {
+  const HH_WM_CONFIG = {
+    brand: "HIM & HIM",
+    sectionOpacity: 0.12,
+    readerOpacity: 0.15,
+    fontSize: 13,
+    tileWidth: 260,
+    tileHeight: 175,
+    angleDeg: -26,
+    blockCopyOnReader: true
+  };
+
+  function getViewerIdentity() {
+    const tgUser =
+      window.Telegram &&
+      window.Telegram.WebApp &&
+      window.Telegram.WebApp.initDataUnsafe &&
+      window.Telegram.WebApp.initDataUnsafe.user;
+
+    if (tgUser && tgUser.id) {
+      const handle = tgUser.username
+        ? "@" + tgUser.username
+        : (tgUser.first_name || "").trim();
+      return {
+        line1: HH_WM_CONFIG.brand,
+        line2: "TG ID: " + tgUser.id + (handle ? " (" + handle + ")" : "")
+      };
+    }
+
+    return {
+      line1: HH_WM_CONFIG.brand,
+      line2: "VIP PROTECTED"
+    };
+  }
+
+  function buildWatermarkTile() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const canvas = document.createElement("canvas");
+    canvas.width = HH_WM_CONFIG.tileWidth * dpr;
+    canvas.height = HH_WM_CONFIG.tileHeight * dpr;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return "";
+
+    ctx.scale(dpr, dpr);
+    ctx.translate(HH_WM_CONFIG.tileWidth / 2, HH_WM_CONFIG.tileHeight / 2);
+    ctx.rotate((HH_WM_CONFIG.angleDeg * Math.PI) / 180);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    const info = getViewerIdentity();
+
+    // Neutral mid-tone + soft halo stays legible on Dark, Sepia, and Light backgrounds
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+    ctx.fillStyle = "rgba(125, 120, 115, 0.95)";
+
+    ctx.font = "700 " + HH_WM_CONFIG.fontSize + "px sans-serif";
+    ctx.strokeText(info.line1, 0, -10);
+    ctx.fillText(info.line1, 0, -10);
+
+    ctx.font = "600 " + (HH_WM_CONFIG.fontSize - 1) + "px sans-serif";
+    ctx.strokeText(info.line2, 0, 10);
+    ctx.fillText(info.line2, 0, 10);
+
+    return canvas.toDataURL("image/png");
+  }
+
+  function injectWatermarkStyles() {
+    const dataUrl = buildWatermarkTile();
+    if (!dataUrl) return;
+
+    let styleEl = document.getElementById("hh-watermark-style");
+    if (!styleEl) {
+      styleEl = document.createElement("style");
+      styleEl.id = "hh-watermark-style";
+      document.head.appendChild(styleEl);
+    }
+
+    styleEl.textContent = `
+      .hh-wm-host {
+        position: relative !important;
+      }
+      .hh-scoped-watermark {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 40;
+        pointer-events: none !important;
+        user-select: none !important;
+        -webkit-user-select: none !important;
+        border-radius: inherit;
+        background-repeat: repeat;
+        background-position: 0 0;
+        background-size: ${HH_WM_CONFIG.tileWidth}px ${HH_WM_CONFIG.tileHeight}px;
+        background-image: url("${dataUrl}");
+      }
+      .hh-scoped-watermark.hh-wm-section {
+        opacity: ${HH_WM_CONFIG.sectionOpacity};
+      }
+      .hh-scoped-watermark.hh-wm-reader {
+        opacity: ${HH_WM_CONFIG.readerOpacity};
+        z-index: 60;
+      }
+      .hh-wm-protected {
+        user-select: none !important;
+        -webkit-user-select: none !important;
+        -webkit-touch-callout: none !important;
+      }
+    `;
+  }
+
+  function isVisible(el) {
+    if (!el || el.nodeType !== 1) return false;
+    const st = window.getComputedStyle(el);
+    if (st.display === "none" || st.visibility === "hidden" || st.opacity === "0") {
+      return false;
+    }
+    const rect = el.getBoundingClientRect();
+    return rect.width > 120 && rect.height > 120;
+  }
+
+  function attachScopedWatermark(container, mode) {
+    if (!container) return;
+
+    const st = window.getComputedStyle(container);
+    if (st.position === "static") {
+      container.classList.add("hh-wm-host");
+    }
+
+    let layer = container.querySelector(":scope > .hh-scoped-watermark");
+    if (!layer) {
+      layer = document.createElement("div");
+      layer.className = "hh-scoped-watermark " + (mode === "reader" ? "hh-wm-reader" : "hh-wm-section");
+      layer.setAttribute("aria-hidden", "true");
+      container.appendChild(layer);
+    }
+
+    // If the container scrolls (like the chapter reader), stretch overlay to full scrollHeight
+    if (container.scrollHeight > container.clientHeight + 10) {
+      layer.style.bottom = "auto";
+      layer.style.height = container.scrollHeight + "px";
+    } else {
+      layer.style.bottom = "0";
+      layer.style.height = "";
+    }
+
+    if (mode === "reader" && HH_WM_CONFIG.blockCopyOnReader && !container.dataset.hhWmBound) {
+      container.dataset.hhWmBound = "1";
+      container.classList.add("hh-wm-protected");
+      container.addEventListener("copy", (e) => e.preventDefault());
+      container.addEventListener("contextmenu", (e) => e.preventDefault());
+    }
+  }
+
+  // 1. Find ONLY the "BL Novel Universe" section card on the main screen
+  function findNovelUniverseSection() {
+    const all = document.querySelectorAll("div, section");
+    let anchor = null;
+
+    for (let i = 0; i < all.length; i++) {
+      const el = all[i];
+      if (!isVisible(el)) continue;
+      const txt = el.innerText || "";
+      if (txt.includes("BL Novel Universe") || txt.includes("සිංහල නවකතා")) {
+        // Pick the tightest element containing the heading
+        if (!anchor || anchor.contains(el)) {
+          anchor = el;
+        }
+      }
+    }
+
+    if (!anchor) return null;
+
+    // Walk up to the rounded Novel Universe container, stopping before audio/home wrapper
+    let curr = anchor;
+    let best = null;
+    while (curr && curr !== document.body && curr !== document.documentElement) {
+      const id = (curr.id || "").toLowerCase();
+      if (id === "home-view" || curr.tagName === "MAIN") break;
+
+      const txt = curr.innerText || "";
+      // Stop if we hit the parent that also contains the audio player ("Stream Only")
+      if (txt.includes("Stream Only")) break;
+
+      const rect = curr.getBoundingClientRect();
+      if (rect.height >= 180) {
+        best = curr;
+      }
+      curr = curr.parentElement;
+    }
+
+    return best;
+  }
+
+  // 2. Find ONLY the open Novel Chapter Reader sheet/modal
+  function findOpenChapterReader() {
+    const all = document.querySelectorAll("div, section, article");
+    let anchor = null;
+
+    for (let i = 0; i < all.length; i++) {
+      const el = all[i];
+      if (!isVisible(el)) continue;
+      const txt = el.innerText || "";
+      const hasReaderMarkers =
+        txt.includes("Author:") &&
+        (txt.includes("Chapter ") || txt.includes("පරිච්ඡේදය")) &&
+        !txt.includes("BL Novel Universe");
+
+      if (hasReaderMarkers) {
+        if (!anchor || anchor.contains(el)) {
+          anchor = el;
+        }
+      }
+    }
+
+    if (!anchor) return null;
+
+    // Walk up to the inner reader card (cream/sepia/dark sheet) before full-screen backdrop
+    let curr = anchor;
+    let best = anchor;
+    while (curr && curr !== document.body && curr !== document.documentElement) {
+      const txt = curr.innerText || "";
+      if (txt.includes("BL Novel Universe") || txt.includes("Stream Only")) break;
+
+      const st = window.getComputedStyle(curr);
+      const rect = curr.getBoundingClientRect();
+      const hasVisibleBg =
+        st.backgroundColor &&
+        st.backgroundColor !== "rgba(0, 0, 0, 0)" &&
+        st.backgroundColor !== "transparent";
+
+      if (hasVisibleBg && rect.height >= 300 && rect.width <= window.innerWidth) {
+        best = curr;
+      }
+      curr = curr.parentElement;
+    }
+
+    return best;
+  }
+
+  function syncScopedWatermarks() {
+    if (!document.body) return;
+
+    // Remove any leftover full-screen watermark from previous patch version
+    const oldGlobal = document.getElementById("hh-novel-watermark");
+    if (oldGlobal) oldGlobal.remove();
+
+    const activeTargets = new Set();
+
+    const novelSection = findNovelUniverseSection();
+    if (novelSection) {
+      attachScopedWatermark(novelSection, "section");
+      activeTargets.add(novelSection);
+    }
+
+    const chapterReader = findOpenChapterReader();
+    if (chapterReader) {
+      attachScopedWatermark(chapterReader, "reader");
+      activeTargets.add(chapterReader);
+    }
+
+    // Clean up any stale watermark layers if containers closed
+    document.querySelectorAll(".hh-scoped-watermark").forEach((layer) => {
+      if (!activeTargets.has(layer.parentElement)) {
+        layer.remove();
+      }
+    });
+  }
+
+  function initHHWatermark() {
+    injectWatermarkStyles();
+    syncScopedWatermarks();
+
+    setTimeout(() => {
+      injectWatermarkStyles();
+      syncScopedWatermarks();
+    }, 800);
+
+    setInterval(syncScopedWatermarks, 600);
+
+    let rafPending = false;
+    const observer = new MutationObserver(() => {
+      if (rafPending) return;
+      rafPending = true;
+      requestAnimationFrame(() => {
+        rafPending = false;
+        syncScopedWatermarks();
+      });
+    });
+
+    observer.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["style", "class", "hidden"]
+    });
+
+    document.addEventListener("click", () => setTimeout(syncScopedWatermarks, 80));
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initHHWatermark);
+  } else {
+    initHHWatermark();
+  }
+})();
+/* === HH_WATERMARK_PATCH_END === */
