@@ -1433,6 +1433,100 @@
   }
 
   function buildReply(rawText) {
+    // === HH_HIMA_ARCHIVE_HELP_V11 ===
+    const _aq = String(rawText || "").toLowerCase();
+    const _isEn = (typeof detectReplyLang === "function" ? detectReplyLang(rawText) : getAppLang()) === "en";
+
+    const _asksArchiveOnly =
+      /archive\s*only|only\s*archive|without\s*(main|vip|monthly|30)|archive\s*(පමණක්|විතරක්|විතරද|වෙනම)/.test(_aq);
+
+    const _asks30Day =
+      /30\s*day|30-day|main\s*channel|current\s*month|දින\s*30|මාසික\s*ගෙවීම|මේන්\s*චැනල්/.test(_aq) &&
+      !/archive\s*(and|&|සහ)\s*30/.test(_aq);
+
+    const _asksArchive =
+      /archive|ආකයිව්|library|old\s*episode|පැරණි\s*කොටස්|month\s*end/.test(_aq);
+
+    if (_asksArchiveOnly) {
+      return _isEn
+        ? {
+            html:
+              "<b>🚫 Can I Join Archive Only?</b><br>" +
+              "<b>No</b> — you must maintain an <b>active 30-day Main VIP subscription</b> to access the Archive at any time.<br><br>" +
+              "• Archive access is an add-on library for active VIP members.<br>" +
+              "• Once you pay the one-time Archive fee, you keep access as long as you renew your 30-day plan without skipping a cycle.",
+            actions: [
+              { label: "📦 What is the Archive?", query: "What is the Archive?" },
+              { label: "📅 30-Day Plan Details", query: "What can I watch with 30 day payment?" }
+            ]
+          }
+        : {
+            html:
+              "<b>🚫 Archive පමණක් ගන්න පුළුවන්ද?</b><br>" +
+              "<b>නැහැ</b> — ඕනෑම වේලාවක Archive භාවිතා කිරීමට ඔබගේ <b>දින 30 Main VIP සාමාජිකත්වය සක්‍රියව තිබිය යුතුයි</b>.<br><br>" +
+              "• Archive යනු සක්‍රිය VIP සාමාජිකයින් සඳහා වන අමතර පුස්තකාලයකි.<br>" +
+              "• එක් වරක් Archive ගාස්තුව ගෙවූ පසු, මාසික ගෙවීම් නොකඩවා පවත්වාගෙන යන තාක් එය භාවිතා කළ හැකියි.",
+            actions: [
+              { label: "📦 Archive කියන්නේ මොකක්ද?", query: "Archive කියන්නේ මොකක්ද?" },
+              { label: "📅 දින 30 ගෙවීමෙන් බලන්න පුළුවන් මොනවද?", query: "දින 30 ගෙවීමෙන් බලන්න පුළුවන් මොනවද?" }
+            ]
+          };
+    }
+
+    if (_asks30Day) {
+      return _isEn
+        ? {
+            html:
+              "<b>📅 30-Day Main Channel Plan</b><br>" +
+              "With the <b>30-day Main Channel payment</b>, you can watch the <b>current month's episodes only</b>.<br><br>" +
+              "• At the end of every month, all videos transfer to the <b>Archive library</b>.<br>" +
+              "• To watch older episodes from previous months, add the one-time Archive unlock.",
+            actions: [
+              { label: "📦 What is the Archive?", query: "What is the Archive?" },
+              { label: "🚫 Can I Join Archive Only?", query: "Can I join archive only?" }
+            ]
+          }
+        : {
+            html:
+              "<b>📅 දින 30 / Main Channel ගෙවීම</b><br>" +
+              "<b>දින 30 Main Channel ගෙවීමෙන්</b> ඔබට නැරඹිය හැක්කේ <b>වත්මන් මාසයේ නිකුත් වන කොටස් පමණයි</b>.<br><br>" +
+              "• සෑම මාසයක් අවසානයේම එම වීඩියෝ සියල්ල <b>Archive පුස්තකාලයට</b> මාරු වේ.<br>" +
+              "• පසුගිය මාසවල පැරණි කොටස් නැරඹීමට එක් වරක් ගෙවන Archive පහසුකම ලබාගත යුතුයි.",
+            actions: [
+              { label: "📦 Archive කියන්නේ මොකක්ද?", query: "Archive කියන්නේ මොකක්ද?" },
+              { label: "🚫 Archive පමණක් ගන්න පුළුවන්ද?", query: "Archive පමණක් ගන්න පුළුවන්ද?" }
+            ]
+          };
+    }
+
+    if (_asksArchive) {
+      return _isEn
+        ? {
+            html:
+              "<b>📦 What is the Archive?</b><br>" +
+              "The <b>Archive</b> is our complete drama library.<br><br>" +
+              "• <b>Month-End Transfer:</b> At the end of every month, all videos move from the Main Channel to the Archive.<br>" +
+              "• <b>New Members:</b> If you join newly and want to watch older episodes, pay the <b>one-time Archive fee</b>.<br>" +
+              "• <b>Ongoing Access:</b> You keep Archive access without paying again as long as you continue your 30-day plan without skipping a billing cycle.",
+            actions: [
+              { label: "🚫 Can I Join Archive Only?", query: "Can I join archive only?" },
+              { label: "📅 What's in the 30-Day Plan?", query: "What can I watch with 30 day payment?" }
+            ]
+          }
+        : {
+            html:
+              "<b>📦 Archive කියන්නේ මොකක්ද?</b><br>" +
+              "<b>Archive</b> යනු අපගේ සම්පූර්ණ නාට්‍ය පුස්තකාලයයි.<br><br>" +
+              "• <b>මාසය අවසානයේ මාරු වීම:</b> සෑම මාසයක් අවසානයේම Main Channel හි සියලුම වීඩියෝ Archive වෙත මාරු වේ.<br>" +
+              "• <b>නව සාමාජිකයින්ට:</b> ඔබ අලුතින් සම්බන්ධ වී පැරණි කොටස් බලන්න කැමති නම්, <b>එක් වරක් Archive ගාස්තුව</b> ගෙවිය යුතුයි.<br>" +
+              "• <b>අඛණ්ඩ ප්‍රවේශය:</b> ඔබ මාසික ගෙවීම් චක්‍රය මඟ නොහැර අඛණ්ඩව පවත්වාගෙන යන තාක් නැවත ගෙවීමකින් තොරව Archive භාවිතා කළ හැකියි.",
+            actions: [
+              { label: "🚫 Archive පමණක් ගන්න පුළුවන්ද?", query: "Archive පමණක් ගන්න පුළුවන්ද?" },
+              { label: "📅 දින 30 ගෙවීමෙන් බලන්න පුළුවන් මොනවද?", query: "දින 30 ගෙවීමෙන් බලන්න පුළුවන් මොනවද?" }
+            ]
+          };
+    }
+
     const q = (rawText || "").trim().toLowerCase();
     const lang = detectReplyLang(rawText);
     const C = HIMA_CFG;
@@ -1962,6 +2056,11 @@
     activeCommandId += 1;
     unlockHimaAudioEngine();
     playTap();
+    // === HH_HIMA_QUERY_ACTION_FIX_V12 ===
+    if (act && !act.type && act.query) {
+      sendMessage(act.query);
+      return;
+    }
     if (!act) return;
     if (act.type === "onboard_lang" && (act.lang === "si" || act.lang === "en")) {
       saveHimaProfile({ lang: act.lang });
@@ -2670,5 +2769,378 @@
     document.addEventListener("DOMContentLoaded", mountHima);
   } else {
     mountHima();
+  }
+})();
+
+// === HH_HIMA_QUICK_GRID_V13 ===
+(function initHimaCollapsibleGrid() {
+  if (document.getElementById("hh-hima-grid-css")) return;
+
+  const st = document.createElement("style");
+  st.id = "hh-hima-grid-css";
+  st.textContent = `
+    .hh-grid-toggle-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 12px;
+      margin: 6px 10px 4px 10px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(20, 32, 48, 0.92), rgba(36, 22, 48, 0.92));
+      border: 1px solid rgba(45, 212, 191, 0.28);
+      color: #e2f1f8;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .hh-grid-toggle-bar:active {
+      transform: scale(0.985);
+    }
+    .hh-grid-toggle-bar .hh-grid-chev {
+      font-size: 12px;
+      color: #2dd4bf;
+      transition: transform 0.25s ease;
+    }
+    .hh-grid-toggle-bar.is-open .hh-grid-chev {
+      transform: rotate(180deg);
+    }
+    .hh-hima-grid-mode {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 7px !important;
+      padding: 4px 10px 8px 10px !important;
+      overflow-x: visible !important;
+      overflow-y: hidden !important;
+      flex-wrap: unset !important;
+      white-space: normal !important;
+      max-height: 260px;
+      opacity: 1;
+      transition: max-height 0.28s ease, opacity 0.22s ease, padding 0.25s ease;
+    }
+    .hh-hima-grid-mode.is-collapsed {
+      max-height: 0 !important;
+      opacity: 0 !important;
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+      pointer-events: none !important;
+    }
+    .hh-hima-grid-mode > button {
+      width: 100% !important;
+      margin: 0 !important;
+      padding: 9px 10px !important;
+      border-radius: 12px !important;
+      background: rgba(18, 28, 42, 0.85) !important;
+      border: 1px solid rgba(45, 212, 191, 0.30) !important;
+      color: #f1f5f9 !important;
+      font-size: 12.5px !important;
+      font-weight: 600 !important;
+      text-align: left !important;
+      display: flex !important;
+      align-items: center !important;
+      gap: 6px !important;
+      line-height: 1.25 !important;
+      white-space: normal !important;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+      transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+    .hh-hima-grid-mode > button:hover,
+    .hh-hima-grid-mode > button:active {
+      border-color: rgba(244, 114, 182, 0.65) !important;
+      background: rgba(30, 41, 59, 0.95) !important;
+      transform: translateY(-1px);
+    }
+    .hh-hima-grid-mode > button.hh-dup-hidden {
+      display: none !important;
+    }
+  `;
+  document.head.appendChild(st);
+
+  function findChipContainer() {
+    const direct = document.querySelector(".hh-hima-chips, #hh-hima-chips, .hima-chips");
+    if (direct) return direct;
+    const btns = document.querySelectorAll("button");
+    for (const b of btns) {
+      const t = (b.textContent || "").trim();
+      if (t.includes("ගැටළු විසඳන්න") || t.includes("Fix a Problem")) {
+        if (b.parentElement && b.parentElement.children.length >= 3) {
+          return b.parentElement;
+        }
+      }
+    }
+    return null;
+  }
+
+  function isSinhalaContainer(el) {
+    return /[\u0D80-\u0DFF]/.test(el.textContent || "");
+  }
+
+  function hideDuplicateStatusChip(container) {
+    const btns = container.querySelectorAll("button");
+    btns.forEach((b) => {
+      const t = (b.textContent || "").trim();
+      if (t.includes("මගේ තත්ත්වය") || t.includes("My Status")) {
+        b.classList.add("hh-dup-hidden");
+      } else {
+        b.classList.remove("hh-dup-hidden");
+      }
+    });
+  }
+
+  function setupGrid() {
+    const container = findChipContainer();
+    if (!container || container.dataset.hhGridReady === "1") return;
+    container.dataset.hhGridReady = "1";
+    container.classList.add("hh-hima-grid-mode");
+
+    const toggleBar = document.createElement("div");
+    toggleBar.className = "hh-grid-toggle-bar is-open";
+    toggleBar.innerHTML = `<span class="hh-grid-label"></span><span class="hh-grid-chev">▾</span>`;
+    container.parentNode.insertBefore(toggleBar, container);
+
+    function syncLabels() {
+      hideDuplicateStatusChip(container);
+      const isSi = isSinhalaContainer(container);
+      const labelEl = toggleBar.querySelector(".hh-grid-label");
+      if (labelEl) {
+        labelEl.textContent = isSi ? "⚡ ඉක්මන් මෙනුව (තෝරන්න)" : "⚡ Quick Menu (Choose Topic)";
+      }
+    }
+
+    function setCollapsed(collapsed) {
+      container.classList.toggle("is-collapsed", collapsed);
+      toggleBar.classList.toggle("is-open", !collapsed);
+    }
+
+    toggleBar.addEventListener("click", () => {
+      setCollapsed(!container.classList.contains("is-collapsed"));
+    });
+
+    container.addEventListener("click", (ev) => {
+      if (ev.target && ev.target.closest("button")) {
+        setCollapsed(true);
+      }
+    });
+
+    const obs = new MutationObserver(() => syncLabels());
+    obs.observe(container, { childList: true, subtree: true, characterData: true });
+    syncLabels();
+  }
+
+  // Watch for Hima drawer mounting into the DOM
+  const rootObs = new MutationObserver(() => setupGrid());
+  if (document.body) {
+    rootObs.observe(document.body, { childList: true, subtree: true });
+    setupGrid();
+  } else {
+    document.addEventListener("DOMContentLoaded", () => {
+      rootObs.observe(document.body, { childList: true, subtree: true });
+      setupGrid();
+    });
+  }
+})();
+
+// === HH_HIMA_BL_THEME_V14 ===
+(function initHimaBlTheme() {
+  if (document.getElementById("hh-hima-bl-theme-css")) return;
+
+  const st = document.createElement("style");
+  st.id = "hh-hima-bl-theme-css";
+  st.textContent = `
+    /* 1. Midnight Velvet & Rose-Gold Drawer Backdrop */
+    .hh-bl-drawer {
+      background: radial-gradient(circle at 15% 10%, rgba(192, 132, 252, 0.16), transparent 45%),
+                  radial-gradient(circle at 85% 85%, rgba(244, 114, 182, 0.14), transparent 50%),
+                  linear-gradient(165deg, #120b1e 0%, #1a102b 55%, #110a1c 100%) !important;
+      border-color: rgba(244, 114, 182, 0.30) !important;
+      box-shadow: 0 12px 42px rgba(10, 4, 20, 0.85), 0 0 24px rgba(192, 132, 252, 0.14) !important;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 2. Floating Ambient Bokeh Orbs */
+    .hh-bl-bokeh {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+    .hh-bl-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(26px);
+      opacity: 0.22;
+      animation: hhBlFloat 14s ease-in-out infinite alternate;
+    }
+    .hh-bl-orb:nth-child(1) { width: 120px; height: 120px; top: 8%; left: -20px; background: #f472b6; animation-duration: 13s; }
+    .hh-bl-orb:nth-child(2) { width: 150px; height: 150px; top: 38%; right: -35px; background: #c084fc; animation-duration: 17s; animation-delay: -4s; }
+    .hh-bl-orb:nth-child(3) { width: 100px; height: 100px; bottom: 18%; left: 18%; background: #fb923c; opacity: 0.14; animation-duration: 15s; animation-delay: -2s; }
+    .hh-bl-orb:nth-child(4) { width: 130px; height: 130px; bottom: 4%; right: 12%; background: #ec4899; opacity: 0.16; animation-duration: 19s; animation-delay: -7s; }
+
+    @keyframes hhBlFloat {
+      0% { transform: translate(0px, 0px) scale(1); }
+      50% { transform: translate(14px, -18px) scale(1.08); }
+      100% { transform: translate(-10px, 12px) scale(0.95); }
+    }
+
+    /* Keep drawer content above bokeh */
+    .hh-bl-drawer > *:not(.hh-bl-bokeh) {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* 3. Living Avatar Ring (Breathing Idle -> Pulsing Voice Aura) */
+    @keyframes hhBlAvatarBreathe {
+      0%, 100% { box-shadow: 0 0 0 2px rgba(244, 114, 182, 0.75), 0 0 14px rgba(192, 132, 252, 0.45); }
+      50% { box-shadow: 0 0 0 3px rgba(192, 132, 252, 0.90), 0 0 20px rgba(244, 114, 182, 0.65); }
+    }
+    @keyframes hhBlVoiceAura {
+      0% { box-shadow: 0 0 0 2px #f472b6, 0 0 10px #f472b6, 0 0 0 0 rgba(244, 114, 182, 0.65); transform: scale(1); }
+      50% { box-shadow: 0 0 0 3px #c084fc, 0 0 22px #f472b6, 0 0 0 10px rgba(192, 132, 252, 0); transform: scale(1.04); }
+      100% { box-shadow: 0 0 0 2px #f472b6, 0 0 10px #f472b6, 0 0 0 0 rgba(244, 114, 182, 0); transform: scale(1); }
+    }
+    .hh-bl-avatar-ring {
+      border-radius: 50% !important;
+      animation: hhBlAvatarBreathe 3.4s ease-in-out infinite !important;
+      transition: transform 0.25s ease;
+    }
+    .hh-bl-drawer.hh-is-talking .hh-bl-avatar-ring {
+      animation: hhBlVoiceAura 1.15s ease-out infinite !important;
+    }
+
+    /* 4. Velvet-Glass Upgrade for 2x3 Quick Grid */
+    .hh-grid-toggle-bar {
+      background: linear-gradient(135deg, rgba(44, 22, 68, 0.88), rgba(68, 26, 62, 0.85)) !important;
+      border: 1px solid rgba(244, 114, 182, 0.35) !important;
+      color: #fce7f3 !important;
+      box-shadow: 0 4px 14px rgba(18, 8, 30, 0.45);
+    }
+    .hh-grid-toggle-bar .hh-grid-chev {
+      color: #f472b6 !important;
+    }
+    .hh-hima-grid-mode > button {
+      background: linear-gradient(145deg, rgba(35, 20, 56, 0.82), rgba(26, 15, 42, 0.88)) !important;
+      border: 1px solid rgba(192, 132, 252, 0.28) !important;
+      color: #fdf2f8 !important;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 3px 10px rgba(10, 4, 20, 0.35) !important;
+    }
+    .hh-hima-grid-mode > button:hover,
+    .hh-hima-grid-mode > button:active {
+      border-color: rgba(244, 114, 182, 0.78) !important;
+      background: linear-gradient(145deg, rgba(64, 28, 82, 0.92), rgba(88, 28, 72, 0.88)) !important;
+      box-shadow: 0 0 14px rgba(244, 114, 182, 0.28) !important;
+    }
+
+    /* 5. Romantic Chat Bubbles & Speaking Equalizer Glow */
+    .hh-hima-msg.bot .hh-hima-bubble,
+    .hh-hima-bubble.bot {
+      background: rgba(28, 16, 46, 0.84) !important;
+      border: 1px solid rgba(192, 132, 252, 0.24) !important;
+      border-left: 3px solid #f472b6 !important;
+      border-radius: 18px 18px 18px 4px !important;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 4px 16px rgba(10, 4, 20, 0.35);
+    }
+    .hh-hima-msg.user .hh-hima-bubble,
+    .hh-hima-bubble.user {
+      background: linear-gradient(135deg, #ec4899 0%, #fb923c 100%) !important;
+      border: none !important;
+      border-radius: 18px 18px 4px 18px !important;
+      box-shadow: 0 4px 14px rgba(236, 72, 153, 0.32);
+    }
+
+    @keyframes hhBlSpeakGlow {
+      0%, 100% { box-shadow: 0 0 0 1px rgba(244, 114, 182, 0.65), 0 0 10px rgba(244, 114, 182, 0.35); }
+      50% { box-shadow: 0 0 0 2px rgba(192, 132, 252, 0.9), 0 0 16px rgba(244, 114, 182, 0.65); }
+    }
+    .hh-hima-speak-btn.is-speaking {
+      background: linear-gradient(135deg, rgba(236, 72, 153, 0.28), rgba(192, 132, 252, 0.28)) !important;
+      border-color: #f472b6 !important;
+      color: #fce7f3 !important;
+      animation: hhBlSpeakGlow 1.1s ease-in-out infinite !important;
+    }
+    .hh-hima-speak-btn.is-speaking::after {
+      content: "  ılıl";
+      color: #f472b6;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+  `;
+  document.head.appendChild(st);
+
+  function findDrawer() {
+    return (
+      document.querySelector(".hh-hima-drawer, #hh-hima-drawer, .hima-drawer") ||
+      (document.querySelector(".hh-grid-toggle-bar") && document.querySelector(".hh-grid-toggle-bar").closest("div[class*='drawer'], div[id*='hima']"))
+    );
+  }
+
+  function enhanceDrawer() {
+    const drawer = findDrawer();
+    if (!drawer) return;
+
+    if (!drawer.classList.contains("hh-bl-drawer")) {
+      drawer.classList.add("hh-bl-drawer");
+    }
+
+    // Inject ambient bokeh orbs once
+    if (!drawer.querySelector(".hh-bl-bokeh")) {
+      const bokeh = document.createElement("div");
+      bokeh.className = "hh-bl-bokeh";
+      bokeh.innerHTML = `<span class="hh-bl-orb"></span><span class="hh-bl-orb"></span><span class="hh-bl-orb"></span><span class="hh-bl-orb"></span>`;
+      drawer.insertBefore(bokeh, drawer.firstChild);
+    }
+
+    // Tag header avatar for living ring
+    const headerAvatar = drawer.querySelector("img");
+    if (headerAvatar && !headerAvatar.classList.contains("hh-bl-avatar-ring")) {
+      headerAvatar.classList.add("hh-bl-avatar-ring");
+    }
+
+    // Warm companion subtitle micro-copy
+    drawer.querySelectorAll("div, span, small, p").forEach((el) => {
+      if (el.children.length > 0) return;
+      const t = (el.textContent || "").trim();
+      if (t === "Online • English & සිංහල") {
+        el.textContent = "✨ Online • Your Hima";
+      } else if (t === "සක්‍රියයි • සිංහල & English") {
+        el.textContent = "✨ සක්‍රියයි • ඔබේ හිමා";
+      }
+    });
+
+    // Sync voice-reactive talking state from audio engine or speaking buttons
+    const audioEl = document.getElementById("hh-hima-voice-audio");
+    const isAudioPlaying = Boolean(audioEl && !audioEl.paused && !audioEl.ended && audioEl.currentTime > 0);
+    const hasSpeakingBtn = Boolean(drawer.querySelector(".hh-hima-speak-btn.is-speaking"));
+    drawer.classList.toggle("hh-is-talking", isAudioPlaying || hasSpeakingBtn);
+  }
+
+  function bindAudioEvents() {
+    const audioEl = document.getElementById("hh-hima-voice-audio");
+    if (!audioEl || audioEl.dataset.hhBlBound === "1") return;
+    audioEl.dataset.hhBlBound = "1";
+    ["play", "pause", "ended", "error"].forEach((ev) => {
+      audioEl.addEventListener(ev, enhanceDrawer);
+    });
+  }
+
+  const obs = new MutationObserver(() => {
+    enhanceDrawer();
+    bindAudioEvents();
+  });
+
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    enhanceDrawer();
+    bindAudioEvents();
+  } else {
+    document.addEventListener("DOMContentLoaded", () => {
+      obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+      enhanceDrawer();
+      bindAudioEvents();
+    });
   }
 })();
