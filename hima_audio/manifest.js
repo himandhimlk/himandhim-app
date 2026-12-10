@@ -270,5 +270,133 @@ window.HIMA_STATIC_AUDIO = [
       "Can I Join Archive Only?"
     ],
     "file": "hima_audio/archive_only_en.wav"
+  },
+  {
+    "id": "friend_mood_menu_en",
+    "lang": "en",
+    "match": [
+      "How is your heart feeling right now?"
+    ],
+    "file": "hima_audio/friend_mood_menu_en.wav"
+  },
+  {
+    "id": "friend_mood_menu_si",
+    "lang": "si",
+    "match": [
+      "ඔබේ හිතට දැන් මොන වගේද දැනෙන්නේ?"
+    ],
+    "file": "hima_audio/friend_mood_menu_si.wav"
+  },
+  {
+    "id": "friend_mood_stressed_en",
+    "lang": "en",
+    "match": [
+      "Take a Deep Breath"
+    ],
+    "file": "hima_audio/friend_mood_stressed_en.wav"
+  },
+  {
+    "id": "friend_mood_stressed_si",
+    "lang": "si",
+    "match": [
+      "ගැඹුරු හුස්මක් ගන්න"
+    ],
+    "file": "hima_audio/friend_mood_stressed_si.wav"
+  },
+  {
+    "id": "friend_mood_bored_en",
+    "lang": "en",
+    "match": [
+      "Ready for Some Drama & Magic?"
+    ],
+    "file": "hima_audio/friend_mood_bored_en.wav"
+  },
+  {
+    "id": "friend_mood_bored_si",
+    "lang": "si",
+    "match": [
+      "කම්මැලිකම නැති කරගමුද?"
+    ],
+    "file": "hima_audio/friend_mood_bored_si.wav"
+  },
+  {
+    "id": "friend_mood_sad_si",
+    "lang": "si",
+    "match": [
+      "ඔබ මෙතන කවදාවත් තනි නැහැ"
+    ],
+    "file": "hima_audio/friend_mood_sad_si.wav"
+  },
+  {
+    "id": "friend_mood_romantic_en",
+    "lang": "en",
+    "match": [
+      "In the Mood for Pure Romance?"
+    ],
+    "file": "hima_audio/friend_mood_romantic_en.wav"
+  },
+  {
+    "id": "friend_mood_romantic_si",
+    "lang": "si",
+    "match": [
+      "ආදරණීය කතාවකට කැමතිද?"
+    ],
+    "file": "hima_audio/friend_mood_romantic_si.wav"
+  },
+  {
+    "id": "friend_hi_en",
+    "lang": "en",
+    "match": [
+      "Always happy to see you here!"
+    ],
+    "file": "hima_audio/friend_hi_en.wav"
+  },
+  {
+    "id": "friend_hi_si",
+    "lang": "si",
+    "match": [
+      "ඔබව මෙතන දකින්න ලැබීම හරිම සතුටක්!"
+    ],
+    "file": "hima_audio/friend_hi_si.wav"
+  },
+  {
+    "id": "friend_thanks_si",
+    "lang": "si",
+    "match": [
+      "ඕනෑම වේලාවක සතුටින්!"
+    ],
+    "file": "hima_audio/friend_thanks_si.wav"
+  },
+  {
+    "id": "friend_goodnight_en",
+    "lang": "en",
+    "match": [
+      "Sweet dreams, rest well tonight."
+    ],
+    "file": "hima_audio/friend_goodnight_en.wav"
+  },
+  {
+    "id": "friend_goodnight_si",
+    "lang": "si",
+    "match": [
+      "සුභ රාත්‍රියක්, සුව නින්දක්!"
+    ],
+    "file": "hima_audio/friend_goodnight_si.wav"
+  },
+  {
+    "id": "friend_mood_sad_en",
+    "lang": "en",
+    "match": [
+      "You Are Never Alone Here"
+    ],
+    "file": "hima_audio/friend_mood_sad_en.wav"
+  },
+  {
+    "id": "friend_thanks_en",
+    "lang": "en",
+    "match": [
+      "Anytime, truly!"
+    ],
+    "file": "hima_audio/friend_thanks_en.wav"
   }
 ];

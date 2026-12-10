@@ -1351,7 +1351,8 @@
             `• <b>Paid by Card but Not Activated:</b> Remember to send your <b>PAYable receipt screenshot</b> into <b>@himandhim_vip_bot</b> (card payments don't auto-activate).`,
           actions: [
             { label: "👑 Open VIP Bot", type: "url", url: C.botUrl },
-            { label: "💎 View VIP Rates", type: "ask", query: "VIP rates" }
+            { label: "💎 View VIP Rates", type: "ask", query: "VIP rates" },
+      { label: "💭 My Mood", query: "My Mood" }
           ]
         }
       : {
@@ -1433,6 +1434,169 @@
   }
 
   function buildReply(rawText) {
+    // === HH_HIMA_FRIEND_MODE_V15 ===
+    const _fq = String(rawText || "").trim().toLowerCase();
+    const _fEn = (typeof detectReplyLang === "function" ? detectReplyLang(rawText) : getAppLang()) === "en";
+    const _hr = new Date().getHours();
+    const _todEn = _hr < 12 ? "Good morning" : _hr < 17 ? "Good afternoon" : _hr < 21 ? "Good evening" : "Late night vibes";
+    const _todSi = _hr < 12 ? "සුභ උදෑසනක්" : _hr < 17 ? "සුභ දහවලක්" : _hr < 21 ? "සුභ සන්ධ්‍යාවක්" : "නිහඬ රාත්‍රියක්";
+
+    if (/^(good\s*night|gn|nighty|sleep|සුභ\s*රාත්‍රියක්|නිදාගන්න)/.test(_fq)) {
+      return _fEn
+        ? {
+            html: "<b>🌙 Sweet dreams, rest well tonight.</b><br>Leave all your worries behind — I will be right here waiting for you tomorrow. Good night! ✨💜",
+            actions: [{ label: "🎧 Soft OST Before Sleep", query: "How to listen to songs?" }]
+          }
+        : {
+            html: "<b>🌙 සුභ රාත්‍රියක්, සුව නින්දක්!</b><br>අද දවසේ හැම බරක්ම අමතක කරලා හොඳට විවේක ගන්න — මම හෙටත් මෙතන ඉන්නවා. ✨💜",
+            actions: [{ label: "🎧 නින්දට පෙර ගීතයක්", query: "ගීත අහන්නේ කොහොමද?" }]
+          };
+    }
+
+    if (/^(thanks|thank\s*you|thx|ty|ස්තූතියි|තැන්ක්ස්|බොහොම\s*ස්තූතියි)/.test(_fq)) {
+      return _fEn
+        ? {
+            html: "<b>💜 Anytime, truly!</b><br>I'm always here whenever you need help or just want a quiet corner to relax. Enjoy your time in Him &amp; Him! ✨",
+            actions: [{ label: "💭 Pick a Mood", query: "My Mood" }]
+          }
+        : {
+            html: "<b>💜 ඕනෑම වේලාවක සතුටින්!</b><br>ඔබට උදව්වක් ඕන වුණත්, නිදහසේ ඉන්න ඕන වුණත් මම හැමදාම මෙතන ඉන්නවා. ✨",
+            actions: [{ label: "💭 මගේ හැඟීම තෝරන්න", query: "මගේ හැඟීම" }]
+          };
+    }
+
+    if (/^(hi|hello|hey|hima|kohomada|how\s*are\s*you|good\s*(morning|afternoon|evening)|හලෝ|හායි|හිමා|කොහොමද|සුභ\s*(උදෑසනක්|දහවලක්|සන්ධ්‍යාවක්))/.test(_fq)) {
+      return _fEn
+        ? {
+            html: "<b>✨ " + _todEn + "! Always happy to see you here!</b><br>I'm doing great, especially now that you dropped by. Want to catch up on a drama, listen to a song, or tell me your mood?",
+            actions: [
+              { label: "💭 Recommend for My Mood", query: "My Mood" },
+              { label: "📖 Read Novels", query: "How to read novels?" }
+            ]
+          }
+        : {
+            html: "<b>✨ " + _todSi + "! ඔබව මෙතන දකින්න ලැබීම හරිම සතුටක්!</b><br>මම හොඳින් ඉන්නවා. අද නාට්‍යයක් බලමුද, ගීතයක් අහමුද, නැත්නම් ඔබේ හැඟීම මට කියනවද?",
+            actions: [
+              { label: "💭 මගේ හැඟීමට ගැළපෙන දෙයක්", query: "මගේ හැඟීම" },
+              { label: "📖 නවකතා කියවන්න", query: "නවකතා කියවන්නේ කොහොමද?" }
+            ]
+          };
+    }
+
+    if (/stressed|tired|exhausted|rough\s*day|මහන්සියි|වෙහෙසයි|පීඩනය/.test(_fq)) {
+      return _fEn
+        ? {
+            html:
+              "<b>🌿 Take a Deep Breath</b><br>" +
+              "You've worked hard enough today. Put on your headphones, play a soft <b>Him &amp; Him soundtrack</b>, or unwind with a calm novel chapter. You deserve this quiet space. 💜",
+            actions: [
+              { label: "🎧 Relax with Songs", query: "How to listen to songs?" },
+              { label: "📖 Unwind with a Novel", query: "How to read novels?" }
+            ]
+          }
+        : {
+            html:
+              "<b>🌿 ගැඹුරු හුස්මක් ගන්න</b><br>" +
+              "අද දවසේ මහන්සිය ටිකකට අමතක කරන්න. හෙඩ්ෆෝන් දාගෙන අපේ සෞම්‍ය <b>ගීතයක්</b> අහන්න, නැත්නම් නිදහසේ <b>නවකතා කොටසක්</b> කියවන්න. මේ විවේකය ඔබට අයිතියි. 💜",
+            actions: [
+              { label: "🎧 සෞම්‍ය ගීතයක් අහන්න", query: "ගීත අහන්නේ කොහොමද?" },
+              { label: "📖 නිදහසේ නවකතාවක්", query: "නවකතා කියවන්නේ කොහොමද?" }
+            ]
+          };
+    }
+
+    if (/bored|boring|excitement|thrill|කම්මැලියි|කම්මැලි|උද්වේගකර/.test(_fq)) {
+      return _fEn
+        ? {
+            html:
+              "<b>🔥 Ready for Some Drama &amp; Magic?</b><br>" +
+              "Boredom ends right now! Jump into <b>Mayawiya</b> for 500 years of royal magic &amp; forbidden love, or watch <b>The Collision (Ghattanaya)</b> for pure tension and chemistry. ⚡",
+            actions: [
+              { label: "📅 This Sunday's Release", query: "Sunday schedule" },
+              { label: "💭 Pick Another Mood", query: "My Mood" }
+            ]
+          }
+        : {
+            html:
+              "<b>🔥 කම්මැලිකම නැති කරගමුද?</b><br>" +
+              "වසර 500ක මායාව සහ රාජකීය ආදරය පිරුණු <b>මායාවියා</b> නරඹන්න, නැත්නම් උද්වේගකර <b>ඝට්ටනය</b> බලන්න! ⚡",
+            actions: [
+              { label: "📅 මේ ඉරිදා නිකුත් වන කොටස", query: "ඉරිදා කාලසටහන" },
+              { label: "💭 වෙනත් හැඟීමක්", query: "මගේ හැඟීම" }
+            ]
+          };
+    }
+
+    if (/sad|lonely|alone|cry|heartbroken|down|දුකයි|තනිකමයි|තනියි|හිත\s*අවුල්/.test(_fq)) {
+      return _fEn
+        ? {
+            html:
+              "<b>🫂 You Are Never Alone Here</b><br>" +
+              "I'm really sorry you're feeling down right now. Let yourself escape for a while into a warm romance like <b>Virala Husma</b>, or just stay here and listen to some music with me. 💜✨",
+            actions: [
+              { label: "🎧 Listen to Comfort Songs", query: "How to listen to songs?" },
+              { label: "📖 Escape into a Novel", query: "How to read novels?" }
+            ]
+          }
+        : {
+            html:
+              "<b>🫂 ඔබ මෙතන කවදාවත් තනි නැහැ</b><br>" +
+              "ඔබේ හිතට දුකක් දැනෙන එක ගැන මට ඇත්තටම කණගාටුයි. ටික වෙලාවකට ලෝකය අමතක කරලා <b>විරල හුස්ම</b> වගේ ආදරණීය කතාවක් බලන්න, නැත්නම් මාත් එක්ක ගීතයක් අහන්න. 💜✨",
+            actions: [
+              { label: "🎧 සිත නිවන ගීතයක්", query: "ගීත අහන්නේ කොහොමද?" },
+              { label: "📖 නවකතාවක් කියවන්න", query: "නවකතා කියවන්නේ කොහොමද?" }
+            ]
+          };
+    }
+
+    if (/romantic|romance|chill|in\s*love|ආදරණීය|නිදහසේ/.test(_fq)) {
+      return _fEn
+        ? {
+            html:
+              "<b>💖 In the Mood for Pure Romance?</b><br>" +
+              "I love that vibe! Dive into <b>Virala Husma</b> or <b>O+ (O Positive)</b> for deep, unforgettable chemistry, or curl up with one of our original Sinhala BL novels. ✨",
+            actions: [
+              { label: "📖 Read BL Novels", query: "How to read novels?" },
+              { label: "🎧 Romantic OSTs", query: "How to listen to songs?" }
+            ]
+          }
+        : {
+            html:
+              "<b>💖 ආදරණීය කතාවකට කැමතිද?</b><br>" +
+              "ඒ හැඟීම හරිම ලස්සනයි! ගැඹුරු ආදරයක් පිරුණු <b>විරල හුස්ම</b> හෝ <b>O+</b> නරඹන්න, නැත්නම් අපේම සිංහල BL නවකතාවක් නිදහසේ කියවන්න. ✨",
+            actions: [
+              { label: "📖 සිංහල BL නවකතා", query: "නවකතා කියවන්නේ කොහොමද?" },
+              { label: "🎧 ආදරණීය ගීත", query: "ගීත අහන්නේ කොහොමද?" }
+            ]
+          };
+    }
+
+    if (/my\s*mood|vibe\s*check|recommend\s*for|මගේ\s*හැඟීම|හිතට\s*ගැළපෙන/.test(_fq)) {
+      return _fEn
+        ? {
+            html:
+              "<b>💭 How is your heart feeling right now?</b><br>" +
+              "Pick your mood below and I'll find the perfect drama, song, or story for your vibe today: ✨",
+            actions: [
+              { label: "🌿 Tired / Stressed", query: "I am stressed" },
+              { label: "🔥 Bored / Need Drama", query: "I am bored" },
+              { label: "🫂 Sad / Lonely", query: "I am feeling sad" },
+              { label: "💖 Romantic / Chill", query: "I feel romantic" }
+            ]
+          }
+        : {
+            html:
+              "<b>💭 ඔබේ හිතට දැන් මොන වගේද දැනෙන්නේ?</b><br>" +
+              "පහළින් ඔබේ හැඟීම තෝරන්න — මම ඔබට ගැළපෙනම නාට්‍යයක්, ගීතයක් හෝ නවකතාවක් තෝරලා දෙන්නම්: ✨",
+            actions: [
+              { label: "🌿 මහන්සියි / වෙහෙසයි", query: "මට මහන්සියි" },
+              { label: "🔥 කම්මැලියි", query: "මට කම්මැලියි" },
+              { label: "🫂 දුකයි / තනිකමයි", query: "මට දුකයි" },
+              { label: "💖 ආදරණීයයි / නිදහසේ", query: "ආදරණීය" }
+            ]
+          };
+    }
+
     // === HH_HIMA_ARCHIVE_HELP_V11 ===
     const _aq = String(rawText || "").toLowerCase();
     const _isEn = (typeof detectReplyLang === "function" ? detectReplyLang(rawText) : getAppLang()) === "en";
@@ -3141,6 +3305,64 @@
       obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
       enhanceDrawer();
       bindAudioEvents();
+    });
+  }
+})();
+
+// === HH_HIMA_MOOD_BTN_V16 ===
+(function initHimaMoodButton() {
+  function triggerMoodQuery(drawer, isSi) {
+    const query = isSi ? "මගේ හැඟීම" : "My Mood";
+    const input = drawer && drawer.querySelector("input[type='text'], input:not([type]), textarea");
+    if (input) {
+      input.value = query;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      const sendBtn =
+        (input.parentElement && input.parentElement.querySelector("button")) ||
+        drawer.querySelector("button[type='submit']");
+      if (sendBtn) {
+        sendBtn.click();
+        return;
+      }
+    }
+  }
+
+  function ensureMoodBtn() {
+    const grid = document.querySelector(".hh-hima-grid-mode");
+    if (!grid) return;
+
+    const isSi = /[\u0D80-\u0DFF]/.test(grid.textContent || "");
+    const label = isSi ? "💭 මගේ හැඟීම" : "💭 My Mood";
+
+    let btn = grid.querySelector("button.hh-mood-quick-btn");
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "hh-mood-quick-btn";
+      btn.addEventListener("click", () => {
+        const drawer = grid.closest(".hh-bl-drawer") || grid.parentElement.parentElement;
+        const nowSi = /[\u0D80-\u0DFF]/.test(grid.textContent || "");
+        triggerMoodQuery(drawer, nowSi);
+      });
+      grid.appendChild(btn);
+    }
+
+    if (btn.textContent !== label) {
+      btn.textContent = label;
+    }
+    if (grid.lastElementChild !== btn) {
+      grid.appendChild(btn);
+    }
+  }
+
+  const obs = new MutationObserver(() => ensureMoodBtn());
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true });
+    ensureMoodBtn();
+  } else {
+    document.addEventListener("DOMContentLoaded", () => {
+      obs.observe(document.body, { childList: true, subtree: true });
+      ensureMoodBtn();
     });
   }
 })();
