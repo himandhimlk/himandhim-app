@@ -218,10 +218,74 @@
     }
   }
 
+  // === HH_HIMA_VOICE_FIX_V6 ===
+  const HIMA_SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+  const himaAudioCache = new Map();
+  let himaAudioUnlocked = false;
+
+  function ensureHimaAudioEl() {
+    if (!himaVoiceAudio) {
+      himaVoiceAudio = document.createElement("audio");
+      himaVoiceAudio.id = "hh-hima-voice-audio";
+      himaVoiceAudio.setAttribute("playsinline", "");
+      himaVoiceAudio.preload = "auto";
+      document.body.appendChild(himaVoiceAudio);
+    }
+    return himaVoiceAudio;
+  }
+
+  function unlockHimaAudioEngine() {
+    if (himaAudioUnlocked) return;
+    try {
+      const el = ensureHimaAudioEl();
+      el.muted = true;
+      el.src = HIMA_SILENT_WAV;
+      const p = el.play();
+      if (p && typeof p.then === "function") {
+        p.then(() => {
+          el.pause();
+          el.currentTime = 0;
+          el.muted = false;
+          himaAudioUnlocked = true;
+        }).catch(() => {
+          el.muted = false;
+        });
+      } else {
+        el.muted = false;
+        himaAudioUnlocked = true;
+      }
+    } catch (e) {}
+  }
+
+  async function fetchTtsWithRetry(cleanText, effectiveLang) {
+    const payload = JSON.stringify({
+      text: cleanText,
+      lang: effectiveLang,
+      voice: "Charon"
+    });
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch(HIMA_CFG.ttsEndpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payload
+        });
+        if (res.ok) {
+          const blob = await res.blob();
+          if (blob && blob.size > 200) return blob;
+        }
+      } catch (e) {}
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 600));
+      }
+    }
+    return null;
+  }
+
   async function speakHimaText(htmlBody, lang, isManualReplay, btnEl) {
     if (!isManualReplay && !himaProfile.voiceOn) return;
 
-    // Don't auto-speak over a playing drama soundtrack unless user explicitly taps the replay speaker
     const songEl = document.getElementById("hh-spotify-audio-engine");
     const songPlaying = Boolean(songEl && !songEl.paused && !songEl.ended);
     if (!isManualReplay && songPlaying) return;
@@ -233,40 +297,51 @@
     const myToken = ++currentSpeakToken;
     const effectiveLang = lang || getAppLang();
 
-    // Option B: Neural Male Voice server when configured
     if (HIMA_CFG.ttsEndpoint) {
+      const cacheKey = `${effectiveLang}|${cleanText}`;
       try {
         if (btnEl) btnEl.classList.add("is-speaking");
-        const res = await fetch(HIMA_CFG.ttsEndpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            text: cleanText,
-            lang: effectiveLang,
-            voice: "Charon"
-          })
-        });
-        if (myToken !== currentSpeakToken) return;
-        if (res.ok) {
-          const blob = await res.blob();
-          const url = URL.createObjectURL(blob);
-          if (!himaVoiceAudio) {
-            himaVoiceAudio = document.createElement("audio");
-            himaVoiceAudio.id = "hh-hima-voice-audio";
-            himaVoiceAudio.setAttribute("playsinline", "");
-            document.body.appendChild(himaVoiceAudio);
+        let audioUrl = himaAudioCache.get(cacheKey);
+
+        if (!audioUrl) {
+          const blob = await fetchTtsWithRetry(cleanText, effectiveLang);
+          if (myToken !== currentSpeakToken) {
+            if (btnEl) btnEl.classList.remove("is-speaking");
+            return;
           }
-          himaVoiceAudio.src = url;
-          himaVoiceAudio.onended = () => {
-            URL.revokeObjectURL(url);
+          if (blob) {
+            audioUrl = URL.createObjectURL(blob);
+            if (himaAudioCache.size >= 40) {
+              const firstKey = himaAudioCache.keys().next().value;
+              const oldUrl = himaAudioCache.get(firstKey);
+              if (oldUrl) URL.revokeObjectURL(oldUrl);
+              himaAudioCache.delete(firstKey);
+            }
+            himaAudioCache.set(cacheKey, audioUrl);
+          }
+        }
+
+        if (audioUrl) {
+          if (myToken !== currentSpeakToken) return;
+          const el = ensureHimaAudioEl();
+          el.muted = false;
+          el.src = audioUrl;
+          el.onended = () => {
             if (myToken === currentSpeakToken && btnEl) btnEl.classList.remove("is-speaking");
           };
-          himaVoiceAudio.onerror = () => {
-            URL.revokeObjectURL(url);
+          el.onerror = () => {
             if (myToken === currentSpeakToken && btnEl) btnEl.classList.remove("is-speaking");
           };
-          await himaVoiceAudio.play();
-          return;
+          try {
+            await el.play();
+            return;
+          } catch (playErr) {
+            if (btnEl) btnEl.classList.remove("is-speaking");
+            // Do not fall back to robotic phone voice if user tapped another chip or browser blocked autoplay
+            if (playErr && (playErr.name === "AbortError" || playErr.name === "NotAllowedError")) {
+              return;
+            }
+          }
         }
       } catch (e) {
         if (btnEl) btnEl.classList.remove("is-speaking");
@@ -1747,6 +1822,7 @@
   }
 
   function runAction(act) {
+    unlockHimaAudioEngine();
     playTap();
     if (!act) return;
     if (act.type === "onboard_lang" && (act.lang === "si" || act.lang === "en")) {
@@ -2208,6 +2284,7 @@
   async function sendMessage(raw) {
     const txt = (raw || "").trim();
     if (!txt) return;
+    unlockHimaAudioEngine();
     playTap();
     appendMsg("user", escHtml(txt), [], getAppLang(), false);
 
