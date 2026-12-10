@@ -1434,6 +1434,167 @@
   }
 
   function buildReply(rawText) {
+    // === HH_HIMA_APP_EXPERT_V17 ===
+    const _eq = String(rawText || "").trim().toLowerCase();
+    const _eEn = (typeof detectReplyLang === "function" ? detectReplyLang(rawText) : getAppLang()) === "en";
+
+    const _getLiveDramas = () => (Array.isArray(window.HH_CUSTOM_DRAMAS) ? window.HH_CUSTOM_DRAMAS : []);
+    const _countEps = (d) =>
+      (Array.isArray(d && d.seasons) ? d.seasons : []).reduce(
+        (sum, s) => sum + (Array.isArray(s && s.episodes) ? s.episodes.length : 0),
+        0
+      );
+
+    const _getLiveSunday = () => {
+      const rot = window.HH_CUSTOM_SUNDAY_ROTATION;
+      if (!rot || !Array.isArray(rot.order) || rot.order.length === 0) return null;
+      const anchorMs = Date.parse(rot.anchorSundayIso || "2026-12-06T20:00:00+05:30");
+      if (Number.isNaN(anchorMs)) return rot.order[0];
+      const weekMs = 7 * 24 * 60 * 60 * 1000;
+      const diffWeeks = Math.ceil((Date.now() - anchorMs) / weekMs);
+      const len = rot.order.length;
+      const idx = ((diffWeeks % len) + len) % len;
+      const prevIdx = ((idx - 1) % len + len) % len;
+      return { coming: rot.order[idx], prev: rot.order[prevIdx] };
+    };
+
+    // 1. Live "This Sunday's Drama" query
+    if (/(this\s*sunday|next\s*sunday|tonight.?s?\s*drama|sunday\s*(drama|episode)|මේ\s*ඉරිදා|අද\s*ඉරිදා|ඊළඟ\s*ඉරිදා|ඉරිදා\s*(නාට්‍ය|කොටස))/.test(_eq)) {
+      const sun = _getLiveSunday();
+      if (sun && sun.coming) {
+        const c = sun.coming;
+        const p = sun.prev;
+        return _eEn
+          ? {
+              html:
+                "<b>" + (c.nexusIcon || "🎬") + " This Sunday at 8:00 PM: " + (c.displayEn || c.titleEn) + "</b><br>" +
+                (c.comingDescEn || "A brand-new uncut episode premieres this Sunday at 8:00 PM on VIP!") + "<br><br>" +
+                (p ? "• <b>Last Sunday's Release:</b> " + (p.displayEn || p.titleEn) + "<br>" : "") +
+                "• <i>Tip:</i> Tap any drama card on the Home screen to catch up on previous episodes before Sunday night! ✨",
+              actions: [
+                { label: "📺 All Live Dramas", query: "Show all dramas" },
+                { label: "📦 Archive & 30-Day Info", query: "What is the Archive?" }
+              ]
+            }
+          : {
+              html:
+                "<b>" + (c.nexusIcon || "🎬") + " මේ ඉරිදා රාත්‍රී 8:00ට: " + c.titleSi + "</b><br>" +
+                (c.comingDescSi || "නවතම සම්පූර්ණ කොටස මේ ඉරිදා රාත්‍රී 8:00ට VIP නාලිකාවෙන්!") + "<br><br>" +
+                (p ? "• <b>පසුගිය ඉරිදා නිකුත් වූයේ:</b> " + p.titleSi + "<br>" : "") +
+                "• <i>මතක් කිරීමක්:</i> මුල් පිටුවෙන් පැරණි කොටස් දැන්ම බලලා සූදානම් වෙන්න! ✨",
+              actions: [
+                { label: "📺 සියලුම නාට්‍ය විස්තර", query: "සියලුම නාට්‍ය" },
+                { label: "📦 Archive විස්තර", query: "Archive කියන්නේ මොකක්ද?" }
+              ]
+            };
+      }
+    }
+
+    // 2. Live Specific Drama Inquiry & BL Friend Reaction
+    const _dramasList = _getLiveDramas();
+    const _matchedDrama = _dramasList.find((d) => {
+      const en = (d.titleEn || "").toLowerCase();
+      const si = (d.titleSi || "").toLowerCase();
+      if (en && en.length > 2 && _eq.includes(en)) return true;
+      if (si && si.length > 1 && _eq.includes(si)) return true;
+      if (en === "ghattanaya" && /the\s*collision|collision/.test(_eq)) return true;
+      if (en === "o positive" && /(^|\s)o\+(\s|$)|o\s*positive/.test(_eq)) return true;
+      if (en === "the black tattoo" && /black\s*tattoo|kalu\s*pata\s*tattoo/.test(_eq)) return true;
+      return false;
+    });
+
+    if (_matchedDrama) {
+      const d = _matchedDrama;
+      const epCount = _countEps(d);
+      const seasonCount = Array.isArray(d.seasons) ? d.seasons.length : 1;
+      const isUpcoming = d.status === "upcoming";
+      return _eEn
+        ? {
+            html:
+              "<b>✨ " + d.titleEn + " (" + d.titleSi + ")</b><br>" +
+              "• <b>Live Status:</b> " + (d.statusNoteEn || d.status || "Available") + "<br>" +
+              (isUpcoming
+                ? "• <b>Episodes:</b> Premiering soon on VIP<br><br>"
+                : "• <b>Available Now:</b> " + seasonCount + " Season(s) • <b>" + epCount + " Episodes</b><br><br>") +
+              (d.descEn || "") + "<br><br>" +
+              "<i>Honestly, this one hits so hard — open it from the Home screen whenever you're ready to watch! 💜</i>",
+            actions: [
+              { label: "🚀 Open " + d.titleEn, type: "hh_nav", titleEn: d.titleEn, titleSi: d.titleSi },
+              { label: "📅 This Sunday's Drama", query: "What is this Sunday's drama?" },
+              { label: "📺 All Live Dramas", query: "Show all dramas" }
+            ]
+          }
+        : {
+            html:
+              "<b>✨ " + d.titleSi + " (" + d.titleEn + ")</b><br>" +
+              "• <b>වත්මන් තත්ත්වය:</b> " + (d.statusNoteSi || d.status || "නරඹන්න පුළුවන්") + "<br>" +
+              (isUpcoming
+                ? "• <b>කොටස්:</b> ළඟදීම VIP නාලිකාවෙන්<br><br>"
+                : "• <b>දැනට නිකුත් වී ඇති කොටස්:</b> කතා සමයන් " + seasonCount + " • <b>කොටස් " + epCount + "</b><br><br>") +
+              (d.descSi || "") + "<br><br>" +
+              "<i>මේ කතාව ඇත්තටම හිතට වදිනවා — මුල් පිටුවෙන් දැන්ම බලන්න පුළුවන්! 💜</i>",
+            actions: [
+              { label: "🚀 " + d.titleSi + " බලන්න", type: "hh_nav", titleEn: d.titleEn, titleSi: d.titleSi },
+              { label: "📅 මේ ඉරිදා නාට්‍යය", query: "මේ ඉරිදා නාට්‍යය මොකක්ද?" },
+              { label: "📺 සියලුම නාට්‍ය", query: "සියලුම නාට්‍ය" }
+            ]
+          };
+    }
+
+    // 3. Live Catalog Overview (All Dramas / Ongoing / Completed / App Stats)
+    if (/(all\s*dramas|show\s*dramas|list\s*dramas|ongoing\s*dramas|completed\s*dramas|how\s*many\s*(dramas|episodes|novels|songs)|what.?s\s*in\s*the\s*app|සියලුම\s*නාට්‍ය|නාට්‍ය\s*ලැයිස්තුව|නාට්‍ය\s*කීයක්|අවසන්\s*වූ\s*නාට්‍ය)/.test(_eq)) {
+      const live = _dramasList.filter((d) => d.status !== "upcoming");
+      const ongoing = live.filter((d) => d.status === "ongoing");
+      const completed = live.filter((d) => d.status === "completed" || d.status === "next_season");
+      const totalEps = live.reduce((s, d) => s + _countEps(d), 0);
+
+      const novelCount =
+        (Array.isArray(window.HH_NOVELS) && window.HH_NOVELS.length) ||
+        (Array.isArray(window.NOVELS) && window.NOVELS.length) ||
+        document.querySelectorAll("[data-novel-id], .novel-card").length ||
+        3;
+      const songCount =
+        (Array.isArray(window.HH_SONGS) && window.HH_SONGS.length) ||
+        (Array.isArray(window.SONGS) && window.SONGS.length) ||
+        document.querySelectorAll("[data-song-id], .song-card, .track-item").length ||
+        0;
+
+      const listEn = live
+        .map((d) => "• <b>" + d.titleEn + "</b> — " + _countEps(d) + " eps <i>(" + (d.statusNoteEn || d.status) + ")</i>")
+        .join("<br>");
+      const listSi = live
+        .map((d) => "• <b>" + d.titleSi + "</b> — කොටස් " + _countEps(d) + " <i>(" + (d.statusNoteSi || d.status) + ")</i>")
+        .join("<br>");
+
+      return _eEn
+        ? {
+            html:
+              "<b>🎬 Live Him &amp; Him App Catalog</b><br>" +
+              "We currently have <b>" + live.length + " Sinhala BL series</b> (<b>" + totalEps + " total episodes</b> — " + ongoing.length + " ongoing, " + completed.length + " completed/S2 soon)" +
+              (novelCount ? ", <b>" + novelCount + "+ original novels</b>" : "") +
+              (songCount ? ", and <b>" + songCount + " OST songs</b>" : "") + ":<br><br>" +
+              listEn + "<br><br>" +
+              "<i>Type any drama's name and I'll tell you all about it! 💜</i>",
+            actions: [
+              { label: "📅 This Sunday's Drama", query: "What is this Sunday's drama?" },
+              { label: "💭 Pick by My Mood", query: "My Mood" }
+            ]
+          }
+        : {
+            html:
+              "<b>🎬 Him &amp; Him App සජීවී නාට්‍ය ලැයිස්තුව</b><br>" +
+              "දැනට අපේ App එකේ <b>සිංහල BL නාට්‍ය " + live.length + "ක්</b> (<b>මුළු කොටස් " + totalEps + "ක්</b>)" +
+              (novelCount ? ", <b>නවකතා " + novelCount + "+</b>" : "") +
+              (songCount ? ", සහ <b>නිල ගීත " + songCount + "ක්</b>" : "") + " තියෙනවා:<br><br>" +
+              listSi + "<br><br>" +
+              "<i>ඕනෑම නාට්‍යයක නම ටයිප් කරන්න, මම සම්පූර්ණ විස්තර කියන්නම්! 💜</i>",
+            actions: [
+              { label: "📅 මේ ඉරිදා නාට්‍යය", query: "මේ ඉරිදා නාට්‍යය මොකක්ද?" },
+              { label: "💭 මගේ හැඟීමට ගැළපෙන දෙයක්", query: "මගේ හැඟීම" }
+            ]
+          };
+    }
+
     // === HH_HIMA_FRIEND_MODE_V15 ===
     const _fq = String(rawText || "").trim().toLowerCase();
     const _fEn = (typeof detectReplyLang === "function" ? detectReplyLang(rawText) : getAppLang()) === "en";
@@ -2220,6 +2381,12 @@
     activeCommandId += 1;
     unlockHimaAudioEngine();
     playTap();
+    if (act && act.type === 'hh_nav') {
+      if (typeof window.hhNavigateToDrama === 'function') {
+        window.hhNavigateToDrama(act.titleEn, act.titleSi);
+      }
+      return;
+    }
     // === HH_HIMA_QUERY_ACTION_FIX_V12 ===
     if (act && !act.type && act.query) {
       sendMessage(act.query);
@@ -3363,6 +3530,241 @@
     document.addEventListener("DOMContentLoaded", () => {
       obs.observe(document.body, { childList: true, subtree: true });
       ensureMoodBtn();
+    });
+  }
+})();
+
+// === HH_HIMA_FINAL_POLISH_V18 ===
+(function initHimaFinalPolish() {
+  if (!document.getElementById("hh-hima-polish-css")) {
+    const st = document.createElement("style");
+    st.id = "hh-hima-polish-css";
+    st.textContent = `
+      .hh-sunday-hype-bar {
+        margin: 4px 10px 6px 10px;
+        padding: 8px 12px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, rgba(236, 72, 153, 0.28), rgba(168, 85, 247, 0.28));
+        border: 1px solid rgba(244, 114, 182, 0.55);
+        color: #fdf2f8;
+        font-size: 12.5px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        cursor: pointer;
+        box-shadow: 0 0 16px rgba(244, 114, 182, 0.22);
+      }
+      .hh-sunday-hype-bar:active {
+        transform: scale(0.985);
+      }
+      .hh-sunday-hype-pill {
+        font-size: 11px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #ec4899, #fb923c);
+        color: #fff;
+        white-space: nowrap;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  // Helper: Close Hima and jump to a drama card on the Home screen
+  window.hhNavigateToDrama = function (titleEn, titleSi) {
+    const drawer = document.querySelector(".hh-bl-drawer, .hh-hima-drawer, #hh-hima-drawer");
+    if (drawer) {
+      const closeBtn = drawer.querySelector("button[aria-label*='Close'], .hh-hima-close, button");
+      const allBtns = drawer.querySelectorAll("button");
+      for (const b of allBtns) {
+        const t = (b.textContent || "").trim();
+        if (t === "✕" || t === "×" || t === "X") {
+          b.click();
+          break;
+        }
+      }
+    }
+
+    setTimeout(() => {
+      const targets = [titleEn, titleSi].filter(Boolean).map((s) => s.toLowerCase());
+      const cards = document.querySelectorAll(".drama-card, .series-card, [data-drama], article, .card");
+      for (const card of cards) {
+        const txt = (card.textContent || "").toLowerCase();
+        if (targets.some((t) => txt.includes(t))) {
+          card.scrollIntoView({ behavior: "smooth", block: "center" });
+          setTimeout(() => card.click(), 320);
+          return;
+        }
+      }
+    }, 220);
+  };
+
+  function getTonightSundayDrama() {
+    const now = new Date();
+    if (now.getDay() !== 0 || now.getHours() >= 20) return null;
+    const rot = window.HH_CUSTOM_SUNDAY_ROTATION;
+    if (!rot || !Array.isArray(rot.order) || !rot.order.length) return null;
+    const anchorMs = Date.parse(rot.anchorSundayIso || "2026-12-06T20:00:00+05:30");
+    if (Number.isNaN(anchorMs)) return rot.order[0];
+    const weekMs = 7 * 24 * 60 * 60 * 1000;
+    const diffWeeks = Math.ceil((Date.now() - anchorMs) / weekMs);
+    const len = rot.order.length;
+    const idx = ((diffWeeks % len) + len) % len;
+    return rot.order[idx];
+  }
+
+  function ensureSundayHypeBar() {
+    const tonight = getTonightSundayDrama();
+    if (!tonight) return;
+    const toggleBar = document.querySelector(".hh-grid-toggle-bar");
+    if (!toggleBar || !toggleBar.parentNode) return;
+
+    const isSi = /[\u0D80-\u0DFF]/.test(toggleBar.textContent || "");
+    let bar = toggleBar.parentNode.querySelector(".hh-sunday-hype-bar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.className = "hh-sunday-hype-bar";
+      bar.addEventListener("click", () => {
+        const drawer = bar.closest(".hh-bl-drawer") || document;
+        const input = drawer.querySelector("input[type='text'], input:not([type]), textarea");
+        if (input) {
+          const nowSi = /[\u0D80-\u0DFF]/.test(toggleBar.textContent || "");
+          input.value = nowSi ? "මේ ඉරිදා නාට්‍යය මොකක්ද?" : "What is this Sunday's drama?";
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          const sendBtn = (input.parentElement && input.parentElement.querySelector("button")) || drawer.querySelector("button[type='submit']");
+          if (sendBtn) sendBtn.click();
+        }
+      });
+      toggleBar.parentNode.insertBefore(bar, toggleBar);
+    }
+
+    const icon = tonight.nexusIcon || "🔥";
+    const text = isSi
+      ? icon + " අද රාත්‍රී 8:00ට: " + tonight.titleSi
+      : icon + " Tonight 8:00 PM: " + (tonight.displayEn || tonight.titleEn);
+    const pill = isSi ? "විස්තර" : "Details";
+    bar.innerHTML = `<span>${text}</span><span class="hh-sunday-hype-pill">${pill}</span>`;
+  }
+
+  const obs = new MutationObserver(() => ensureSundayHypeBar());
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true });
+    ensureSundayHypeBar();
+  } else {
+    document.addEventListener("DOMContentLoaded", () => {
+      obs.observe(document.body, { childList: true, subtree: true });
+      ensureSundayHypeBar();
+    });
+  }
+})();
+
+// === HH_HIMA_LIVE_AVATAR_V19 ===
+(function initHimaLiveAvatar() {
+  if (!document.getElementById("hh-live-avatar-css")) {
+    const st = document.createElement("style");
+    st.id = "hh-live-avatar-css";
+    st.textContent = `
+      .hh-live-avatar-wrap {
+        position: relative;
+        display: inline-block;
+        border-radius: 50%;
+        overflow: hidden;
+        flex-shrink: 0;
+      }
+      .hh-live-avatar-wrap > img {
+        display: block;
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: cover;
+        border-radius: 50%;
+      }
+      .hh-live-avatar-vid {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 50%;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s ease;
+      }
+      .hh-live-avatar-vid.is-ready.hh-vid-idle {
+        opacity: 1;
+      }
+      .hh-bl-drawer.hh-is-talking .hh-live-avatar-vid.is-ready.hh-vid-talk {
+        opacity: 1;
+      }
+      .hh-bl-drawer.hh-is-talking .hh-live-avatar-vid.is-ready.hh-vid-idle {
+        opacity: 0;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  function createLoopVideo(src, cls) {
+    const v = document.createElement("video");
+    v.className = "hh-live-avatar-vid " + cls;
+    v.src = src;
+    v.autoplay = true;
+    v.loop = true;
+    v.muted = true;
+    v.playsInline = true;
+    v.setAttribute("muted", "");
+    v.setAttribute("playsinline", "");
+    v.setAttribute("webkit-playsinline", "");
+    v.preload = "auto";
+    v.addEventListener("canplay", () => {
+      v.classList.add("is-ready");
+      v.play().catch(() => {});
+    });
+    return v;
+  }
+
+  function upgradeHeaderAvatar() {
+    const drawer = document.querySelector(".hh-bl-drawer, .hh-hima-drawer, #hh-hima-drawer");
+    if (!drawer) return;
+
+    const existingWrap = drawer.querySelector(".hh-live-avatar-wrap");
+    if (existingWrap) {
+      // Ensure talking video is playing when drawer is in talking state
+      if (drawer.classList.contains("hh-is-talking")) {
+        const tv = existingWrap.querySelector(".hh-vid-talk");
+        if (tv && tv.paused) tv.play().catch(() => {});
+      }
+      return;
+    }
+
+    const img = drawer.querySelector("img.hh-bl-avatar-ring") || drawer.querySelector("img");
+    if (!img || !img.parentNode) return;
+
+    const rect = img.getBoundingClientRect();
+    const size = Math.round(rect.width) || 44;
+
+    const wrap = document.createElement("div");
+    wrap.className = "hh-live-avatar-wrap hh-bl-avatar-ring";
+    wrap.style.width = size + "px";
+    wrap.style.height = size + "px";
+
+    img.classList.remove("hh-bl-avatar-ring");
+    img.parentNode.insertBefore(wrap, img);
+    wrap.appendChild(img);
+
+    const idleVid = createLoopVideo("hima_idle.mp4", "hh-vid-idle");
+    const talkVid = createLoopVideo("hima_talking.mp4", "hh-vid-talk");
+    wrap.appendChild(idleVid);
+    wrap.appendChild(talkVid);
+  }
+
+  const obs = new MutationObserver(() => upgradeHeaderAvatar());
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    upgradeHeaderAvatar();
+  } else {
+    document.addEventListener("DOMContentLoaded", () => {
+      obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+      upgradeHeaderAvatar();
     });
   }
 })();
