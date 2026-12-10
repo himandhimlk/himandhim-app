@@ -145,7 +145,7 @@ window.HIMA_STATIC_AUDIO = [
     "match": [
       "ගෙවීම්, රිසිට්පත් සහ Card"
     ],
-    "file": "hima_audio/fix_payment_si.mp3"
+    "file": "hima_audio/fix_payment_si.wav"
   },
   {
     "id": "guide_novels_en",
