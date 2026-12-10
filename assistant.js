@@ -1,0 +1,2456 @@
+// ============================================================================
+// HIMA (හිමා) v3 — ALL-AROUND CONTEXT-AWARE MINI APP ASSISTANT
+// Works across Home, Dramas, Songs, and inside the Novel Reader
+// Supports English, Sinhala, and Singlish + reads live user status & catalog
+// Avatar files checked in order: hima_avatar.webp, .png, .jpg, .jpeg
+// ============================================================================
+(function initHimaAllAroundAssistant() {
+  if (typeof window === "undefined" || window.__HH_HIMA_V3_LOADED__) return;
+  window.__HH_HIMA_V3_LOADED__ = true;
+
+  const HIMA_CFG = {
+    nameEn: "Hima",
+    nameSi: "හිමා",
+    avatarFiles: ["hima_avatar.webp", "hima_avatar.png", "hima_avatar.jpg", "hima_avatar.jpeg"],
+
+    botUrl: typeof VIP_BOT_URL !== "undefined" ? VIP_BOT_URL : "https://t.me/himandhim_vip_bot",
+    songsBotUrl: typeof VIP_SONGS_BOT_URL !== "undefined" ? VIP_SONGS_BOT_URL : "https://t.me/himandhim_vip_bot?start=songs",
+    archiveBotUrl: "https://t.me/himandhim_vip_bot?start=archive",
+    novelBotUrl: "https://t.me/himandhim_vip_bot?start=novel",
+    vipLoginBotUrl: "https://t.me/himandhim_vip_bot?start=vip_login",
+
+    // Display Rates (Update here if newcomer rates change)
+    monthlyRate: 600,
+    annualRate: 6600,
+    archiveFull: 1500,
+    archive3m: 1200,
+    archive6m: 1050,
+    disc3mPct: 20,
+    disc6mPct: 30,
+    founderMonthly: 250,
+    founderAnnual: 3000,
+    graceDays: 3,
+
+    bankName: "Nations Trust Bank",
+    bankAccount: "200740047703",
+    bankHolder: "Pixilon",
+    bankBranch: "Monaragala",
+    hoursEn: "10:00 AM – 10:00 PM Daily",
+    hoursSi: "දිනපතා පෙ.ව. 10:00 සිට ප.ව. 10:00 දක්වා",
+
+    // Optional future Cloudflare Worker AI endpoint
+    aiEndpoint: "",
+
+    // Optional future Neural Male TTS Server URL (Option B: si-LK-SameeraNeural / en-US-AndrewNeural)
+    // Leave "" to use the built-in device male-tuned voice automatically
+    ttsEndpoint: "",
+    defaultVoiceOn: true
+  };
+
+  const DRAMA_ALIASES = {
+    "Garala": ["garala", "ගරළ", "ashen", "nethu"],
+    "Virala Husma": ["virala", "husma", "viralahusma", "විරල", "හුස්ම"],
+    "Mayawiya": ["mayawiya", "mayaviya", "මායාවියා", "500", "curse"],
+    "Ghattanaya": ["ghattanaya", "gattanaya", "gaththanaya", "collision", "ඝට්ටනය"],
+    "O Positive": ["o+", "oplus", "o positive", "opositive", "badulla"],
+    "The Black Tattoo": ["black tattoo", "tattoo", "kalu pata", "kalupata", "ටැටූ", "කළු පාට", "duruthu", "ayur"],
+    "New Original Series": ["coming soon", "upcoming", "new series", "නව කතා"]
+  };
+
+  // === HH_HIMA_VOICE_ONBOARDING_V4 ===
+  const HIMA_PROFILE_KEY = "hh_hima_profile_v1";
+  let isOpen = false;
+  let chatLang = null; // null = follow saved/app language; "si" or "en" = active Hima language
+  let uiSyncTimer = null;
+  let onboardingStep = null; // null | "lang" | "name"
+  let himaVoiceAudio = null;
+  let currentSpeakToken = 0;
+
+  function getTgCloudStorage() {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (!tg || !tg.CloudStorage || typeof tg.CloudStorage.getItem !== "function") return null;
+    if (typeof tg.isVersionAtLeast === "function" && !tg.isVersionAtLeast("6.9")) return null;
+    return tg.CloudStorage;
+  }
+
+  function loadHimaProfileLocal() {
+    const def = { lang: "", name: "", voiceOn: Boolean(HIMA_CFG.defaultVoiceOn) };
+    try {
+      const raw = localStorage.getItem(HIMA_PROFILE_KEY);
+      if (!raw) return def;
+      const parsed = JSON.parse(raw);
+      return {
+        lang: parsed && (parsed.lang === "si" || parsed.lang === "en") ? parsed.lang : "",
+        name: parsed && typeof parsed.name === "string" ? parsed.name.trim().slice(0, 30) : "",
+        voiceOn: parsed && typeof parsed.voiceOn === "boolean" ? parsed.voiceOn : def.voiceOn
+      };
+    } catch (e) {
+      return def;
+    }
+  }
+
+  let himaProfile = loadHimaProfileLocal();
+  if (himaProfile.lang) chatLang = himaProfile.lang;
+
+  function saveHimaProfile(patch) {
+    himaProfile = Object.assign({}, himaProfile, patch || {});
+    if (himaProfile.lang) chatLang = himaProfile.lang;
+    const raw = JSON.stringify(himaProfile);
+    try { localStorage.setItem(HIMA_PROFILE_KEY, raw); } catch (e) {}
+    const cs = getTgCloudStorage();
+    if (cs && typeof cs.setItem === "function") {
+      try { cs.setItem(HIMA_PROFILE_KEY, raw, () => {}); } catch (e) {}
+    }
+  }
+
+  function hydrateHimaProfileFromCloud() {
+    const cs = getTgCloudStorage();
+    if (!cs) return;
+    try {
+      cs.getItem(HIMA_PROFILE_KEY, (err, val) => {
+        if (err || !val) return;
+        try {
+          const parsed = JSON.parse(val);
+          if (!parsed || typeof parsed !== "object") return;
+          let changed = false;
+          if (!himaProfile.lang && (parsed.lang === "si" || parsed.lang === "en")) {
+            himaProfile.lang = parsed.lang;
+            chatLang = parsed.lang;
+            changed = true;
+          }
+          if (!himaProfile.name && typeof parsed.name === "string" && parsed.name.trim()) {
+            himaProfile.name = parsed.name.trim().slice(0, 30);
+            changed = true;
+          }
+          if (typeof parsed.voiceOn === "boolean" && localStorage.getItem(HIMA_PROFILE_KEY) === null) {
+            himaProfile.voiceOn = parsed.voiceOn;
+            changed = true;
+          }
+          if (changed) {
+            try { localStorage.setItem(HIMA_PROFILE_KEY, JSON.stringify(himaProfile)); } catch (e) {}
+            if (typeof syncLangUI === "function") syncLangUI();
+          }
+        } catch (e) {}
+      });
+    } catch (e) {}
+  }
+
+  function cleanHtmlForSpeech(htmlBody, lang) {
+    const div = document.createElement("div");
+    div.innerHTML = String(htmlBody || "").replace(/<br\s*\/?>/gi, ". ");
+    let txt = (div.textContent || div.innerText || "");
+    txt = txt
+      .replace(/https?:\/\/\S+/gi, "")
+      .replace(/@himandhim_vip_bot/gi, lang === "si" ? "හිම් ඇන්ඩ් හිම් වී අයි පී බොට්" : "Him and Him VIP Bot")
+      .replace(/\b(LKR|Rs\.)\s*/gi, lang === "si" ? "රුපියල් " : "rupees ")
+      .replace(/[•━─═|✨👑🎬📖🎧🏛️✍️🪪🗓️🕙🛠️⚡🔥🔴✅⏳🔒🔓🔓👦🏻👋📊📍💎🏦💳📸⚠️ℹ️👤🏠🔍]/g, " ")
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (txt.length > 480) {
+      const cut = txt.slice(0, 480);
+      const lastStop = Math.max(cut.lastIndexOf("."), cut.lastIndexOf("!"), cut.lastIndexOf("?"));
+      txt = (lastStop > 180 ? cut.slice(0, lastStop + 1) : cut).trim();
+    }
+    return txt;
+  }
+
+  function stopHimaSpeech() {
+    currentSpeakToken += 1;
+    try {
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+    } catch (e) {}
+    if (himaVoiceAudio) {
+      try {
+        himaVoiceAudio.pause();
+        himaVoiceAudio.currentTime = 0;
+      } catch (e) {}
+    }
+    document.querySelectorAll(".hh-hima-speak-btn.is-speaking").forEach((b) => b.classList.remove("is-speaking"));
+  }
+
+  function pickMaleBrowserVoice(lang) {
+    if (!window.speechSynthesis || typeof window.speechSynthesis.getVoices !== "function") return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (!voices.length) return null;
+
+    const maleHints = /(male|andrew|ryan|guy|david|mark|daniel|alex|james|george|christopher|eric|arthur|brian|sameera|prabath|google uk english male)/i;
+
+    if (lang === "si") {
+      const siVoices = voices.filter((v) => /^si\b|sinhala/i.test(`${v.lang || ""} ${v.name || ""}`));
+      if (!siVoices.length) return null;
+      return siVoices.find((v) => maleHints.test(v.name || "")) || siVoices[0];
+    }
+
+    const enVoices = voices.filter((v) => /^en\b/i.test(v.lang || ""));
+    if (!enVoices.length) return voices[0];
+    return enVoices.find((v) => maleHints.test(v.name || "")) || enVoices[0];
+  }
+
+  function speakWithBrowserTts(cleanText, lang, token, btnEl) {
+    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return;
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(cleanText);
+      const chosen = pickMaleBrowserVoice(lang);
+      if (chosen) {
+        utter.voice = chosen;
+        utter.lang = chosen.lang || (lang === "si" ? "si-LK" : "en-US");
+      } else {
+        utter.lang = lang === "si" ? "si-LK" : "en-US";
+      }
+      // Subtle deeper pitch for male tone (especially helpful if device default Sinhala voice is female)
+      const isNamedMale = chosen && /(male|andrew|ryan|guy|david|mark|daniel|alex|sameera|george|james)/i.test(chosen.name || "");
+      utter.pitch = isNamedMale ? 0.94 : (lang === "si" ? 0.80 : 0.85);
+      utter.rate = lang === "si" ? 0.95 : 0.98;
+      utter.volume = 1.0;
+
+      utter.onend = () => {
+        if (token === currentSpeakToken && btnEl) btnEl.classList.remove("is-speaking");
+      };
+      utter.onerror = () => {
+        if (token === currentSpeakToken && btnEl) btnEl.classList.remove("is-speaking");
+      };
+      if (btnEl) btnEl.classList.add("is-speaking");
+      window.speechSynthesis.speak(utter);
+    } catch (e) {
+      if (btnEl) btnEl.classList.remove("is-speaking");
+    }
+  }
+
+  async function speakHimaText(htmlBody, lang, isManualReplay, btnEl) {
+    if (!isManualReplay && !himaProfile.voiceOn) return;
+
+    // Don't auto-speak over a playing drama soundtrack unless user explicitly taps the replay speaker
+    const songEl = document.getElementById("hh-spotify-audio-engine");
+    const songPlaying = Boolean(songEl && !songEl.paused && !songEl.ended);
+    if (!isManualReplay && songPlaying) return;
+
+    const cleanText = cleanHtmlForSpeech(htmlBody, lang);
+    if (!cleanText) return;
+
+    stopHimaSpeech();
+    const myToken = ++currentSpeakToken;
+    const effectiveLang = lang || getAppLang();
+
+    // Option B: Neural Male Voice server when configured
+    if (HIMA_CFG.ttsEndpoint) {
+      try {
+        if (btnEl) btnEl.classList.add("is-speaking");
+        const res = await fetch(HIMA_CFG.ttsEndpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: cleanText,
+            lang: effectiveLang,
+            voice: effectiveLang === "si" ? "si-LK-SameeraNeural" : "en-US-AndrewNeural"
+          })
+        });
+        if (myToken !== currentSpeakToken) return;
+        if (res.ok) {
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          if (!himaVoiceAudio) {
+            himaVoiceAudio = document.createElement("audio");
+            himaVoiceAudio.id = "hh-hima-voice-audio";
+            himaVoiceAudio.setAttribute("playsinline", "");
+            document.body.appendChild(himaVoiceAudio);
+          }
+          himaVoiceAudio.src = url;
+          himaVoiceAudio.onended = () => {
+            URL.revokeObjectURL(url);
+            if (myToken === currentSpeakToken && btnEl) btnEl.classList.remove("is-speaking");
+          };
+          himaVoiceAudio.onerror = () => {
+            URL.revokeObjectURL(url);
+            if (myToken === currentSpeakToken && btnEl) btnEl.classList.remove("is-speaking");
+          };
+          await himaVoiceAudio.play();
+          return;
+        }
+      } catch (e) {
+        if (btnEl) btnEl.classList.remove("is-speaking");
+      }
+    }
+
+    if (myToken !== currentSpeakToken) return;
+    speakWithBrowserTts(cleanText, effectiveLang, myToken, btnEl);
+  }
+
+  function cleanUserNameInput(raw) {
+    return String(raw || "")
+      .replace(/[^\p{L}\p{N}\s\.\-_']/gu, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 30);
+  }
+
+  function promptLanguageStep() {
+    onboardingStep = "lang";
+    syncLangUI();
+    appendMsg(
+      "bot",
+      `👋 <b>Welcome! I'm Hima (හිමා)</b> — your Him &amp; Him assistant.<br><br>` +
+      `🌐 <b>Which language do you prefer to continue?</b><br>` +
+      `<i>ඉදිරියට යාමට ඔබ කැමති භාෂාව තෝරන්න:</i>`,
+      [
+        { label: "🇱🇰 සිංහල (Sinhala)", type: "onboard_lang", lang: "si" },
+        { label: "🇬🇧 English", type: "onboard_lang", lang: "en" }
+      ],
+      "en",
+      false
+    );
+  }
+
+  function promptNameStep(isRenaming) {
+    onboardingStep = "name";
+    syncLangUI();
+    const lang = getAppLang();
+    const ctx = getLiveUserContext();
+    const acts = [];
+    if (ctx.tgFirstName && ctx.tgFirstName !== himaProfile.name) {
+      acts.push({
+        label: lang === "en" ? `Use "${ctx.tgFirstName}"` : `"${ctx.tgFirstName}" භාවිතා කරන්න`,
+        type: "onboard_name",
+        name: ctx.tgFirstName
+      });
+    }
+    if (!isRenaming) {
+      acts.push({
+        label: lang === "en" ? "Skip for now" : "පසුව සඳහන් කරන්නම්",
+        type: "onboard_name",
+        name: ctx.tgFirstName || (lang === "en" ? "Friend" : "යාළුවා")
+      });
+    }
+
+    const msgHtml = lang === "en"
+      ? (isRenaming
+          ? `✏️ Sure! <b>What should I call you from now on?</b> Type your name below:`
+          : `✨ Great! We'll continue in <b>English</b>.<br>Before we start, <b>what should I call you?</b> Type your name below (I'll remember it for next time!):`)
+      : (isRenaming
+          ? `✏️ හොඳයි! <b>මින් ඉදිරියට මම ඔබට කතා කළ යුතු නම කුමක්ද?</b> පහතින් ටයිප් කරන්න:`
+          : `✨ හොඳයි! අපි <b>සිංහලෙන්</b> ඉදිරියට යමු.<br>පටන් ගන්න කලින්, <b>මම ඔබට කතා කළ යුත්තේ කොහොමද?</b> ඔබේ නම පහතින් ටයිප් කරන්න (මම ඒක මතක තබා ගන්නම්!):`);
+
+    appendMsg("bot", msgHtml, acts, lang, true);
+  }
+
+  function completeNameStep(chosenName) {
+    const lang = getAppLang();
+    const safe = cleanUserNameInput(chosenName);
+    if (!safe) {
+      appendMsg(
+        "bot",
+        lang === "en"
+          ? `⚠️ Please type a short valid name (e.g., <b>Kasun</b>):`
+          : `⚠️ කරුණාකර වලංගු නමක් ටයිප් කරන්න (උදා: <b>කසුන්</b>):`,
+        [],
+        lang,
+        true
+      );
+      return;
+    }
+    saveHimaProfile({ name: safe });
+    onboardingStep = null;
+    syncLangUI();
+    const w = getWelcomeReply(lang);
+    const intro = lang === "en"
+      ? `😊 Nice to meet you, <b>${escHtml(safe)}</b>! I've saved your name.<br><br>`
+      : `😊 හඳුනාගැනීම සතුටක් <b>${escHtml(safe)}</b>! මම ඔබේ නම මතක තබා ගත්තා.<br><br>`;
+    appendMsg("bot", intro + w.html, w.actions, lang, true);
+  }
+
+  // --------------------------------------------------------------------------
+  // LIVE CATALOG & USER STATUS READERS
+  // --------------------------------------------------------------------------
+  function getAppLang() {
+    if (chatLang === "en" || chatLang === "si") return chatLang;
+    if (himaProfile && (himaProfile.lang === "en" || himaProfile.lang === "si")) return himaProfile.lang;
+    try {
+      if (typeof currentLang !== "undefined" && (currentLang === "en" || currentLang === "si")) {
+        return currentLang;
+      }
+    } catch (e) {}
+    const enBtn = document.getElementById("lang-en");
+    return enBtn && enBtn.classList.contains("active") ? "en" : "si";
+  }
+
+  function detectReplyLang(rawText) {
+    const t = (rawText || "").trim();
+    if (/[\u0D80-\u0DFF]/.test(t)) return "si";
+    if (/\b(kohomada|keeyada|kiyada|gaana|gana|irida|parana|sindu|geetha|katha|kathawa|nawakatha|balanna|ganna|wenne|kawadada|mokadda|mokakda|mata|mage|oni|one|puluwanda|ewanna|ayubowan|udaw|welawa|ilanga|ada|salli|gewanne|parakku|nadda|thiyenawada|kiyawan|ahanna|danna|poth)\b/i.test(t)) {
+      return chatLang === "en" ? "en" : "si";
+    }
+    if (/^[A-Za-z0-9\s\?\!\.\,\-\+\&\'\(\)\/\:\;\@\#]+$/.test(t) && t.length > 0) return "en";
+    return getAppLang();
+  }
+
+  function escHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function fmtLkr(n) {
+    return Number(n || 0).toLocaleString("en-US");
+  }
+
+  function readJsonStorage(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  function getDramas() {
+    try { if (typeof DRAMAS !== "undefined" && Array.isArray(DRAMAS)) return DRAMAS; } catch (e) {}
+    return Array.isArray(window.HH_CUSTOM_DRAMAS) ? window.HH_CUSTOM_DRAMAS : [];
+  }
+
+  function getShortDramas() {
+    try { if (typeof SHORT_DRAMAS !== "undefined" && Array.isArray(SHORT_DRAMAS)) return SHORT_DRAMAS; } catch (e) {}
+    return [];
+  }
+
+  function getAudioAlbums() {
+    try { if (typeof DRAMA_AUDIO_ALBUMS !== "undefined" && Array.isArray(DRAMA_AUDIO_ALBUMS)) return DRAMA_AUDIO_ALBUMS; } catch (e) {}
+    return Array.isArray(window.HH_CUSTOM_AUDIO_ALBUMS) ? window.HH_CUSTOM_AUDIO_ALBUMS : [];
+  }
+
+  function getNovels() {
+    if (Array.isArray(window.HH_CUSTOM_NOVELS) && window.HH_CUSTOM_NOVELS.length > 0) {
+      return window.HH_CUSTOM_NOVELS;
+    }
+    try { if (typeof NOVELS_CATALOG !== "undefined" && Array.isArray(NOVELS_CATALOG)) return NOVELS_CATALOG; } catch (e) {}
+    return [];
+  }
+
+  function getRotation() {
+    try { if (typeof SUNDAY_ROTATION_CONFIG !== "undefined" && SUNDAY_ROTATION_CONFIG) return SUNDAY_ROTATION_CONFIG; } catch (e) {}
+    return window.HH_CUSTOM_SUNDAY_ROTATION || null;
+  }
+
+  function isElementVisible(el) {
+    if (!el || !el.isConnected) return false;
+    if (el.classList.contains("hidden") || el.classList.contains("hh-ext-age-hidden")) return false;
+    const st = window.getComputedStyle(el);
+    return st && st.display !== "none" && st.visibility !== "hidden" && parseFloat(st.opacity || "1") > 0.05;
+  }
+
+  function getLiveUserContext() {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
+    const uid = tgUser && tgUser.id ? String(tgUser.id) : "";
+    const tgFirstName = (tgUser && tgUser.first_name) || "";
+    const firstName = (himaProfile && himaProfile.name) || tgFirstName;
+
+    // 1. Check VIP pass status (active vs expired vs missing)
+    let isVip = false;
+    let isExpiredPass = false;
+    let expiredDateLabel = "";
+    let expiryLabel = "";
+    let daysLeft = 0;
+
+    const passKey = typeof VIP_AUDIO_PASS_KEY !== "undefined" ? VIP_AUDIO_PASS_KEY : "hh_vip_audio_pass_v1";
+    const savedPass = readJsonStorage(passKey, null);
+    if (savedPass && savedPass.exp && (!uid || String(savedPass.uid) === uid)) {
+      const expMs = Number(savedPass.exp) * 1000;
+      const dt = new Date(expMs);
+      const formatted = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+      if (expMs > Date.now()) {
+        isVip = true;
+        expiryLabel = formatted;
+        daysLeft = Math.max(1, Math.ceil((expMs - Date.now()) / (24 * 3600 * 1000)));
+      } else {
+        isExpiredPass = true;
+        expiredDateLabel = formatted;
+      }
+    }
+    if (!isVip && window.HHUserStore && typeof window.HHUserStore.isSessionVipVerified === "function" && window.HHUserStore.isSessionVipVerified()) {
+      isVip = true;
+    }
+    const inTelegramApp = Boolean(tg && ((tg.initData && tg.initData.length > 0) || tgUser));
+
+    // 2. Detect what the user is currently doing on screen
+    let screen = "home";
+    let currentTitle = "";
+    let currentChapter = "";
+    let hasLockOnScreen = false;
+
+    const novelModal = document.getElementById("hh-novel-reader-modal");
+    const dramaModal = document.getElementById("hh-fantasy-modal");
+    const detailView = document.getElementById("detail-view");
+
+    if (isElementVisible(novelModal)) {
+      screen = "novel_reader";
+      const tEl = novelModal.querySelector(".hh-nr-book-title");
+      const chEl = novelModal.querySelector(".hh-nr-ch-pill.is-active");
+      currentTitle = tEl ? tEl.textContent.trim() : "";
+      currentChapter = chEl ? chEl.textContent.trim() : "";
+      hasLockOnScreen = Boolean(novelModal.querySelector(".hh-nr-lock-card"));
+    } else if (isElementVisible(dramaModal)) {
+      screen = "drama_detail";
+      const tEl = dramaModal.querySelector(".hh-fm-title-si") || dramaModal.querySelector(".hh-fm-title-en");
+      currentTitle = tEl ? tEl.textContent.trim() : "";
+    } else if (isElementVisible(detailView)) {
+      screen = "drama_detail";
+      const tEl = document.getElementById("detail-title");
+      currentTitle = tEl ? tEl.textContent.trim() : "";
+    }
+
+    // 3. Audio playback status
+    const audioEl = document.getElementById("hh-spotify-audio-engine");
+    const isPlayingAudio = Boolean(audioEl && !audioEl.paused && !audioEl.ended);
+    const audioMuted = Boolean(audioEl && (audioEl.muted || audioEl.volume === 0)) || (typeof window.hhUserSongVolume === "number" && window.hhUserSongVolume === 0);
+    const audioHasError = Boolean(audioEl && audioEl.error);
+    const mpTrackEl = document.querySelector(".hh-mp-track");
+    const currentSongTitle = isPlayingAudio && mpTrackEl ? mpTrackEl.textContent.trim() : "";
+
+    // 4. Personal progress counts
+    const novelProgress = readJsonStorage("hh_novel_progress_v1", {});
+    const novelsStarted = Object.keys(novelProgress || {}).length;
+    const continueWatching = window.HHUserStore && typeof window.HHUserStore.getContinueWatchingItems === "function"
+      ? window.HHUserStore.getContinueWatchingItems()
+      : [];
+    const myListCount = window.HHUserStore && typeof window.HHUserStore.getMyList === "function"
+      ? window.HHUserStore.getMyList().length
+      : 0;
+    const favSongs = readJsonStorage("hh_vip_fav_songs_" + (uid || "local_user"), []);
+
+    return {
+      uid,
+      tgFirstName,
+      firstName,
+      isVip,
+      isExpiredPass,
+      expiredDateLabel,
+      inTelegramApp,
+      expiryLabel,
+      daysLeft,
+      screen,
+      currentTitle,
+      currentChapter,
+      hasLockOnScreen,
+      isPlayingAudio,
+      audioMuted,
+      audioHasError,
+      currentSongTitle,
+      novelsStarted,
+      watchingCount: continueWatching.length,
+      myListCount,
+      favSongsCount: Array.isArray(favSongs) ? favSongs.length : 0
+    };
+  }
+
+  function makeAvatarElement(imgClass, fbClass) {
+    const frag = document.createDocumentFragment();
+    const img = document.createElement("img");
+    img.className = imgClass;
+    img.alt = "Hima";
+    img.src = HIMA_CFG.avatarFiles[0];
+    let tryIdx = 0;
+
+    const fb = document.createElement("span");
+    fb.className = fbClass;
+    fb.style.display = "none";
+    fb.textContent = "👦🏻";
+
+    img.addEventListener("error", () => {
+      tryIdx += 1;
+      if (tryIdx < HIMA_CFG.avatarFiles.length) {
+        img.src = HIMA_CFG.avatarFiles[tryIdx];
+      } else {
+        img.style.display = "none";
+        fb.style.display = "flex";
+      }
+    });
+
+    frag.appendChild(img);
+    frag.appendChild(fb);
+    return frag;
+  }
+
+  function openExternalUrl(url) {
+    if (!url) return;
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+      if (url.startsWith("https://t.me/") && typeof tg.openTelegramLink === "function") {
+        tg.openTelegramLink(url);
+        return;
+      }
+      if (typeof tg.openLink === "function") {
+        tg.openLink(url);
+        return;
+      }
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  function playTap() {
+    try { if (window.HHBLAudio && typeof window.HHBLAudio.tap === "function") window.HHBLAudio.tap(); } catch (e) {}
+  }
+
+  function formatSundayDate(utcMs, lang) {
+    const sl = new Date(utcMs + 5.5 * 3600 * 1000);
+    const mEn = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const mSi = ["ජන", "පෙබ", "මාර්තු", "අප්‍රේල්", "මැයි", "ජූනි", "ජූලි", "අගෝ", "සැප්", "ඔක්", "නොවැ", "දෙසැ"];
+    const d = String(sl.getUTCDate()).padStart(2, "0");
+    return lang === "en"
+      ? `Sun, ${mEn[sl.getUTCMonth()]} ${d} • 8:00 PM`
+      : `ඉරිදා, ${mSi[sl.getUTCMonth()]} ${d} • රාත්‍රී 8:00`;
+  }
+
+  function getSundaySchedule() {
+    const cfg = getRotation();
+    if (!cfg || !Array.isArray(cfg.order) || !cfg.order.length) return null;
+
+    const nowMs = Date.now();
+    const anchorMs = new Date(cfg.anchorSundayIso).getTime();
+    const weekMs = 7 * 24 * 3600 * 1000;
+    const elapsed = nowMs < anchorMs ? 0 : Math.floor((nowMs - anchorMs) / weekMs) + 1;
+    const targetMs = anchorMs + elapsed * weekMs;
+    const diff = Math.max(0, targetMs - nowMs);
+
+    const dramas = getDramas();
+    const len = cfg.order.length;
+    const lineup = [0, 1, 2, 3].map((off) => {
+      const cyc = elapsed + off;
+      const slot = cfg.order[((cyc % len) + len) % len];
+      const dIdx = dramas.findIndex((d) => d.titleEn === slot.titleEn || d.titleSi === slot.titleSi);
+      const drama = dIdx >= 0 ? dramas[dIdx] : null;
+      const seasons = (drama && drama.seasons) || [];
+      const eps = (seasons[Math.max(0, seasons.length - 1)] || {}).episodes || [];
+      const lastNum = eps.length ? eps[eps.length - 1].num : 0;
+      const epNum = lastNum + 1 + Math.max(0, Math.floor((cyc - 1) / len));
+      return { slot, dIdx, epNum, sCount: seasons.length, utcMs: targetMs + off * weekMs };
+    });
+
+    return {
+      days: Math.floor(diff / (24 * 3600 * 1000)),
+      hours: Math.floor((diff / (3600 * 1000)) % 24),
+      mins: Math.floor((diff / (60 * 1000)) % 60),
+      lineup
+    };
+  }
+
+  function matchNovel(q) {
+    const novels = getNovels();
+    for (let i = 0; i < novels.length; i++) {
+      const n = novels[i];
+      const fields = [n.titleSi, n.titleEn, n.author, ...(n.genreTags || [])]
+        .map((x) => String(x || "").toLowerCase())
+        .filter((x) => x.length >= 3);
+      for (let j = 0; j < fields.length; j++) {
+        if (q.includes(fields[j])) return n;
+      }
+    }
+    return null;
+  }
+
+  function matchDrama(q) {
+    const dramas = getDramas();
+    for (let i = 0; i < dramas.length; i++) {
+      const d = dramas[i];
+      const keys = [
+        (d.titleEn || "").toLowerCase(),
+        (d.titleSi || "").toLowerCase(),
+        ...(DRAMA_ALIASES[d.titleEn] || [])
+      ];
+      for (let j = 0; j < keys.length; j++) {
+        const k = keys[j];
+        if (k && k.length >= 2 && q.includes(k)) {
+          return { drama: d, index: i };
+        }
+      }
+    }
+    return null;
+  }
+
+  function statusLabel(st, lang) {
+    const map = {
+      ongoing: lang === "en" ? "🔴 Ongoing" : "🔴 විකාශය වේ",
+      completed: lang === "en" ? "✅ Completed" : "✅ සම්පූර්ණයි",
+      next_season: lang === "en" ? "✨ New Season Soon" : "✨ නව කතා සමය ළඟදීම",
+      upcoming: lang === "en" ? "⏳ Coming Soon" : "⏳ ළඟදීම"
+    };
+    return map[st] || map.ongoing;
+  }
+
+  // --------------------------------------------------------------------------
+  // CONTEXT-AWARE ALL-AROUND RESPONSE ENGINE
+  // --------------------------------------------------------------------------
+  function getWelcomeReply(lang) {
+    const ctx = getLiveUserContext();
+    const helloName = ctx.firstName ? ` ${escHtml(ctx.firstName)}` : "";
+
+    if (ctx.screen === "novel_reader") {
+      if (lang === "en") {
+        const lockHint = ctx.hasLockOnScreen
+          ? `<br>🔒 I see this chapter is currently locked — tap <b>Unlock VIP</b> below if you have an active VIP pass!`
+          : "";
+        return {
+          html:
+            `📖 Hey${helloName}! I'm <b>Hima</b>. I see you're reading <b>${escHtml(ctx.currentTitle || "a BL Novel")}</b>${ctx.currentChapter ? ` (${escHtml(ctx.currentChapter)})` : ""}.${lockHint}<br><br>` +
+            `Ask me how to adjust font/themes, unlock VIP chapters, find more novels, or submit your own story!`,
+          actions: ctx.hasLockOnScreen
+            ? [
+                { label: "👑 Unlock VIP Chapters", type: "url", url: HIMA_CFG.vipLoginBotUrl },
+                { label: "📖 How to Read Novels", type: "ask", query: "How to read novels?" }
+              ]
+            : [
+                { label: "📖 Novel Reader Tips", type: "ask", query: "How to read novels?" },
+                { label: "✍️ Submit My Novel", type: "ask", query: "How to submit a novel?" }
+              ]
+        };
+      }
+      const lockHintSi = ctx.hasLockOnScreen
+        ? `<br>🔒 මෙම පරිච්ඡේදය දැනට අගුළු දමා ඇති බව පෙනේ — VIP සාමාජිකයෙක් නම් පහත බොත්තම ඔබා සක්‍රිය කරගන්න!`
+        : "";
+      return {
+        html:
+          `📖 ආයුබෝවන්${helloName}! මම <b>හිමා (Hima)</b>. ඔබ දැන් <b>${escHtml(ctx.currentTitle || "නවකතාවක්")}</b>${ctx.currentChapter ? ` (${escHtml(ctx.currentChapter)})` : ""} කියවමින් සිටින බව පෙනේ.${lockHintSi}<br><br>` +
+          `නවකතා කියවන ආකාරය, VIP පරිච්ඡේද සක්‍රිය කිරීම, හෝ ඔබේම නවකතාවක් යොමු කරන ආකාරය ගැන අහන්න!`,
+        actions: ctx.hasLockOnScreen
+          ? [
+              { label: "👑 VIP පරිච්ඡේද සක්‍රිය කරන්න", type: "url", url: HIMA_CFG.vipLoginBotUrl },
+              { label: "📖 කියවීමේ උපදෙස්", type: "ask", query: "නවකතා කියවන්නේ කොහොමද?" }
+            ]
+          : [
+              { label: "📖 කියවීමේ උපදෙස්", type: "ask", query: "නවකතා කියවන්නේ කොහොමද?" },
+              { label: "✍️ මගේ නවකතාවක් එවන්න", type: "ask", query: "නවකතාවක් එවන්නේ කොහොමද?" }
+            ]
+      };
+    }
+
+    const vipSummaryEn = ctx.isVip
+      ? `👑 Your Mini App VIP pass is <b>Active${ctx.expiryLabel ? ` until ${ctx.expiryLabel}` : ""}</b>.`
+      : `👤 You're browsing in <b>Guest mode</b> (already VIP? Tap <b>Verify VIP</b> below to unlock Songs &amp; Novels).`;
+    const vipSummarySi = ctx.isVip
+      ? `👑 ඔබගේ Mini App VIP අවසරපත <b>සක්‍රියයි${ctx.expiryLabel ? ` (${ctx.expiryLabel} දක්වා)` : ""}</b>.`
+      : `👤 ඔබ දැනට <b>Guest</b> ලෙස පිවිස ඇත (දැනටමත් VIP නම් පහත <b>VIP තහවුරු කරන්න</b> ඔබන්න).`;
+
+    if (lang === "en") {
+      return {
+        html:
+          `👋 Hey${helloName}! I'm <b>${HIMA_CFG.nameEn}</b>, your all-around Him &amp; Him helper.<br>` +
+          `${vipSummaryEn}<br><br>` +
+          `Ask me anything about <b>reading novels</b>, <b>listening to songs</b>, <b>submitting subscriber novels</b>, <b>dramas</b>, <b>Sunday schedule</b>, or <b>VIP rates</b>!`,
+        actions: ctx.isVip
+          ? []
+          : [{ label: "👑 Verify VIP / Unlock All", type: "url", url: HIMA_CFG.vipLoginBotUrl }]
+      };
+    }
+    return {
+      html:
+        `👋 ආයුබෝවන්${helloName}! මම <b>${HIMA_CFG.nameSi} (${HIMA_CFG.nameEn})</b> — Him &amp; Him සම්පූර්ණ සහායක.<br>` +
+        `${vipSummarySi}<br><br>` +
+        `<b>නවකතා කියවීම</b>, <b>ගීත ඇසීම</b>, <b>ඔබේ නවකතා යොමු කිරීම</b>, <b>නාට්‍ය මාලා</b>, <b>ඉරිදා කාලසටහන</b> හෝ <b>VIP ගාස්තු</b> ගැන ඕනෑම දෙයක් අහන්න!`,
+      actions: ctx.isVip
+        ? []
+        : [{ label: "👑 VIP තහවුරු කරන්න", type: "url", url: HIMA_CFG.vipLoginBotUrl }]
+    };
+  }
+
+  // === HH_HIMA_TROUBLESHOOTER_V5 ===
+  async function runVipResyncAction() {
+    const lang = getAppLang();
+    const C = HIMA_CFG;
+    let verified = false;
+    try {
+      if (typeof window.hhVerifyVipAccess === "function") {
+        verified = Boolean(await window.hhVerifyVipAccess());
+      }
+    } catch (e) {}
+
+    const ctx = getLiveUserContext();
+    if (verified || ctx.isVip) {
+      window.dispatchEvent(new CustomEvent("hh-vip-state-updated"));
+      renderStatusStrip();
+      const expText = ctx.expiryLabel ? ` (${ctx.expiryLabel})` : "";
+      appendMsg(
+        "bot",
+        lang === "en"
+          ? `✅ <b>VIP Pass Restored!</b>${expText}<br>I synced your saved VIP pass from Telegram CloudStorage — all VIP Songs &amp; Novel Chapters are unlocked now!`
+          : `✅ <b>ඔබගේ VIP අවසරපත නැවත සක්‍රිය විය!</b>${expText}<br>Telegram CloudStorage වෙතින් ඔබගේ VIP තොරතුරු සොයා ගත්තා — දැන් සියලුම VIP ගීත සහ නවකතා විවෘතයි!`,
+        [
+          { label: lang === "en" ? "🎧 Go to Songs" : "🎧 ගීත වෙත යන්න", type: "section", target: "ost" },
+          { label: lang === "en" ? "📖 Go to Novels" : "📖 නවකතා වෙත යන්න", type: "section", target: "novels" }
+        ],
+        lang,
+        true
+      );
+      return;
+    }
+
+    if (ctx.isExpiredPass) {
+      appendMsg(
+        "bot",
+        lang === "en"
+          ? `⚠️ <b>What Happened:</b> Your saved VIP pass expired on <b>${ctx.expiredDateLabel}</b>, so VIP Songs &amp; Novel Chapters automatically locked.<br><br>` +
+            `👉 <b>What to Do:</b> Renew your VIP pass in <b>@himandhim_vip_bot</b> (within ${C.graceDays} days of expiry to keep your locked rate &amp; Free Archive).`
+          : `⚠️ <b>සිදුවී ඇති දේ:</b> ඔබගේ VIP අවසරපත <b>${ctx.expiredDateLabel}</b> දින කල් ඉකුත් වී ඇති බැවින් VIP ගීත සහ නවකතා ස්වයංක්‍රියව අගුළු වැටී ඇත.<br><br>` +
+            `👉 <b>කළ යුතු දේ:</b> <b>@himandhim_vip_bot</b> වෙත ගොස් නැවත අලුත් කරන්න (දින ${C.graceDays}ක් ඇතුළත අලුත් කිරීමෙන් ඔබගේ පැරණි ගාස්තුව සහ නොමිලේ Archive රැකගත හැක).`,
+        [{ label: lang === "en" ? "👑 Renew in VIP Bot" : "👑 VIP Bot හරහා අලුත් කරන්න", type: "url", url: C.botUrl }],
+        lang,
+        true
+      );
+      return;
+    }
+
+    const browserWarnEn = !ctx.inTelegramApp
+      ? `• ⚠️ You appear to be outside the Telegram app — please open this Mini App directly inside Telegram.<br>`
+      : "";
+    const browserWarnSi = !ctx.inTelegramApp
+      ? `• ⚠️ ඔබ Telegram App එකෙන් පිටත Browser එකකින් පිවිස ඇති බව පෙනේ — කරුණාකර Telegram App එක තුළින්ම මෙය විවෘත කරන්න.<br>`
+      : "";
+
+    appendMsg(
+      "bot",
+      lang === "en"
+        ? `🔍 <b>No Saved VIP Pass Found Yet</b><br>` +
+          `${browserWarnEn}` +
+          `<b>What Happened:</b> Your VIP pass hasn't been linked to this device/Telegram Cloud yet.<br><br>` +
+          `👉 <b>Already an Approved VIP? (Works 24/7 Even If Admin PC Is Off!):</b><br>` +
+          `1️⃣ Open your chat with <b>@himandhim_vip_bot</b>.<br>` +
+          `2️⃣ Scroll up to your earlier <b>Payment Approved / 🎧 Tap to Unlock VIP Songs</b> message (or tap <b>🎬 Him &amp; Him App</b> at the bottom of the bot chat) and tap it once.<br>` +
+          `3️⃣ That signed link unlocks Songs &amp; Novels immediately without waiting!<br><br>` +
+          `🆕 <b>Not VIP yet?</b> Tap below to join (${C.hoursEn}).`
+        : `🔍 <b>සුරැකුණු VIP අවසරපතක් හමු නොවීය</b><br>` +
+          `${browserWarnSi}` +
+          `<b>සිදුවී ඇති දේ:</b> ඔබගේ VIP අවසරපත තවම මෙම දුරකථනයට/Cloud වෙත සම්බන්ධ කර නොමැත.<br><br>` +
+          `👉 <b>ඔබ දැනටමත් අනුමත VIP සාමාජිකයෙක් නම් (Bot Offline වුවත් 24/7 වැඩ කරයි!):</b><br>` +
+          `1️⃣ <b>@himandhim_vip_bot</b> Chat එක විවෘත කරන්න.<br>` +
+          `2️⃣ ඔබට කලින් ලැබුණු <b>Payment Approved / 🎧 Tap to Unlock VIP Songs</b> පණිවිඩයේ බොත්තම (හෝ Bot මෙනුවේ <b>🎬 Him &amp; Him App</b>) එක් වරක් ඔබන්න.<br>` +
+          `3️⃣ එමගින් ක්ෂණිකව VIP ගීත සහ නවකතා සක්‍රිය වේ!<br><br>` +
+          `🆕 <b>තවම VIP නැද්ද?</b> පහත බොත්තම ඔබා සම්බන්ධ වන්න (${C.hoursSi}).`,
+      [
+        { label: lang === "en" ? "👑 Open VIP Bot Chat" : "👑 VIP Bot Chat විවෘත කරන්න", type: "url", url: C.botUrl },
+        { label: lang === "en" ? "🔓 Request Fresh VIP Link" : "🔓 නව VIP Link එක ගන්න", type: "url", url: C.vipLoginBotUrl }
+      ],
+      lang,
+      true
+    );
+  }
+
+  function runUnmuteAudioAction() {
+    const lang = getAppLang();
+    const audioEl = document.getElementById("hh-spotify-audio-engine");
+    window.hhUserSongVolume = 1;
+    if (audioEl) {
+      audioEl.muted = false;
+      audioEl.volume = 1;
+      if (audioEl.paused && audioEl.currentSrc) {
+        audioEl.play().catch(() => {});
+      }
+    }
+    const slider = document.getElementById("hh-mp-vol-slider");
+    if (slider) slider.value = "100";
+    const muteBtn = document.getElementById("hh-mp-mute");
+    if (muteBtn) muteBtn.textContent = "🔊";
+    if (window.HHBLAudio && window.HHBLAudio.isMuted && window.HHBLAudio.isMuted()) {
+      window.HHBLAudio.toggle();
+    }
+    appendMsg(
+      "bot",
+      lang === "en"
+        ? `🔊 <b>Audio Unmuted &amp; Volume Set to 100%!</b><br>Also check your phone's side volume buttons / silent switch, then tap any song to play.`
+        : `🔊 <b>ශබ්දය 100% දක්වා සක්‍රිය කළා!</b><br>ඔබගේ දුරකථනයේ Volume බොත්තම්ද පරීක්ෂා කර දැන් ගීතය වාදනය කරන්න.`,
+      [{ label: lang === "en" ? "🎧 Go to Songs" : "🎧 ගීත වෙත යන්න", type: "section", target: "ost" }],
+      lang,
+      true
+    );
+  }
+
+  function diagnoseAndSolveProblem(topic, lang) {
+    const ctx = getLiveUserContext();
+    const C = HIMA_CFG;
+
+    if (topic === "menu") {
+      return lang === "en"
+        ? {
+            html:
+              `🔧 <b>Hima Smart Problem Solver</b><br>` +
+              `Tell me what's going wrong (or tap a problem below) — I'll check your live app status and tell you <b>what happened</b> and <b>how to fix it</b>:`,
+            actions: [
+              { label: "🎧 Songs Not Playing / 15s Stop", type: "diagnose", topic: "songs" },
+              { label: "📖 Can't Read Novels / Locked", type: "diagnose", topic: "novels" },
+              { label: "🎬 Drama Episodes Won't Open", type: "diagnose", topic: "dramas" },
+              { label: "🤖 Bot Not Replying (Offline)", type: "diagnose", topic: "offline" },
+              { label: "💳 Payment / Card / Receipt Issue", type: "diagnose", topic: "payment" },
+              { label: "🔄 Re-Sync Saved VIP Pass", type: "resync_vip" }
+            ]
+          }
+        : {
+            html:
+              `🔧 <b>හිමා ගැටළු විසඳුම් සහායක</b><br>` +
+              `ඔබට මුහුණ දෙන ගැටළුව පහතින් තෝරන්න — මම ඔබගේ වත්මන් තත්ත්වය පරීක්ෂා කර <b>සිදුවී ඇති දේ</b> සහ <b>විසඳුම</b> කියන්නම්:`,
+            actions: [
+              { label: "🎧 ගීත ඇහෙන්නේ නෑ / 15s නවතිනවා", type: "diagnose", topic: "songs" },
+              { label: "📖 නවකතා කියවන්න බෑ / Lock", type: "diagnose", topic: "novels" },
+              { label: "🎬 කතා කොටස් විවෘත වෙන්නේ නෑ", type: "diagnose", topic: "dramas" },
+              { label: "🤖 Bot රිප්ලයි නෑ (Offline)", type: "diagnose", topic: "offline" },
+              { label: "💳 ගෙවීම් / Card / රිසිට් ගැටළු", type: "diagnose", topic: "payment" },
+              { label: "🔄 මගේ VIP නැවත පරීක්ෂා කරන්න", type: "resync_vip" }
+            ]
+          };
+    }
+
+    if (topic === "songs") {
+      // Live diagnosis for Songs
+      if (ctx.audioMuted) {
+        return lang === "en"
+          ? {
+              html:
+                `🔎 <b>Found the Issue!</b><br>` +
+                `<b>What Happened:</b> Your Mini App music player is currently <b>muted or set to 0% volume</b>.<br><br>` +
+                `👉 <b>What to Do:</b> Tap <b>🔊 Unmute &amp; Fix Sound</b> below (and make sure your phone isn't on silent).`,
+              actions: [
+                { label: "🔊 Unmute & Fix Sound", type: "unmute_audio" },
+                { label: "🎧 Go to Songs", type: "section", target: "ost" }
+              ]
+            }
+          : {
+              html:
+                `🔎 <b>ගැටළුව හඳුනා ගත්තා!</b><br>` +
+                `<b>සිදුවී ඇති දේ:</b> ඔබගේ Mini App සංගීත Player එක දැනට <b>Mute කර හෝ ශබ්දය 0%</b> කර ඇත.<br><br>` +
+                `👉 <b>කළ යුතු දේ:</b> පහත <b>🔊 ශබ්දය සක්‍රිය කරන්න</b> බොත්තම ඔබන්න (දුරකථනයේ Volume ද වැඩි කරන්න).`,
+              actions: [
+                { label: "🔊 ශබ්දය සක්‍රිය කරන්න", type: "unmute_audio" },
+                { label: "🎧 ගීත වෙත යන්න", type: "section", target: "ost" }
+              ]
+            };
+      }
+
+      if (ctx.isExpiredPass) {
+        return lang === "en"
+          ? {
+              html:
+                `🔎 <b>Diagnosis: VIP Pass Expired</b><br>` +
+                `<b>What Happened:</b> Your VIP pass expired on <b>${ctx.expiredDateLabel}</b>, so full songs locked back to 15-second previews.<br><br>` +
+                `👉 <b>What to Do:</b> Renew inside <b>@himandhim_vip_bot</b> — once approved, tap the new <b>🎧 Unlock VIP Songs</b> button once.`,
+              actions: [{ label: "👑 Renew VIP in Bot", type: "url", url: C.botUrl }]
+            }
+          : {
+              html:
+                `🔎 <b>හඳුනාගත් ගැටළුව: VIP කාලය අවසන්</b><br>` +
+                `<b>සිදුවී ඇති දේ:</b> ඔබගේ VIP සාමාජිකත්වය <b>${ctx.expiredDateLabel}</b> දින අවසන් වූ නිසා ගීත තත්පර 15කට සීමා වී ඇත.<br><br>` +
+                `👉 <b>කළ යුතු දේ:</b> <b>@himandhim_vip_bot</b> හරහා අලුත් කර නව <b>🎧 Unlock VIP Songs</b> බොත්තම එක් වරක් ඔබන්න.`,
+              actions: [{ label: "👑 VIP අලුත් කරන්න", type: "url", url: C.botUrl }]
+            };
+      }
+
+      if (!ctx.isVip) {
+        return lang === "en"
+          ? {
+              html:
+                `🔎 <b>Diagnosis: VIP Pass Not Linked Yet</b><br>` +
+                `<b>What Happened:</b> Your Mini App is currently in <b>Guest mode</b>, so VIP songs stop after 15 seconds (or show the VIP lock popup).<br><br>` +
+                `👉 <b>Do This Step by Step:</b><br>` +
+                `1️⃣ First tap <b>🔄 Re-Sync Saved VIP</b> below to restore your pass from Telegram Cloud.<br>` +
+                `2️⃣ If you are already an approved VIP (even if Admin PC is offline right now!), open <b>@himandhim_vip_bot</b> and tap your earlier <b>🎧 Tap to Unlock VIP Songs</b> button from chat history.<br>` +
+                `3️⃣ If you haven't joined VIP yet, tap <b>👑 Join VIP</b> (${C.hoursEn}).`,
+              actions: [
+                { label: "🔄 Re-Sync Saved VIP", type: "resync_vip" },
+                { label: "🔓 Open VIP Songs Bot", type: "url", url: C.songsBotUrl },
+                { label: "👑 Join VIP", type: "url", url: C.botUrl }
+              ]
+            }
+          : {
+              html:
+                `🔎 <b>හඳුනාගත් ගැටළුව: VIP සම්බන්ධ කර නොමැත</b><br>` +
+                `<b>සිදුවී ඇති දේ:</b> ඔබ දැනට <b>Guest</b> ලෙස සිටින බැවින් VIP ගීත තත්පර 15කින් නවතිනවා (හෝ Lock පෙන්වනවා).<br><br>` +
+                `👉 <b>මෙය කරන්න:</b><br>` +
+                `1️⃣ පළමුව පහත <b>🔄 මගේ VIP පරීක්ෂා කරන්න</b> ඔබා Cloud හි ඇති අවසරපත සක්‍රිය කරන්න.<br>` +
+                `2️⃣ ඔබ දැනටමත් VIP නම් (Admin PC Offline වුවත්!), <b>@himandhim_vip_bot</b> Chat එකේ කලින් ලැබුණු <b>🎧 Tap to Unlock VIP Songs</b> බොත්තම එක් වරක් ඔබන්න.<br>` +
+                `3️⃣ තවම VIP නැත්නම් පහත බොත්තමෙන් සම්බන්ධ වන්න (${C.hoursSi}).`,
+              actions: [
+                { label: "🔄 මගේ VIP පරීක්ෂා කරන්න", type: "resync_vip" },
+                { label: "🔓 VIP ගීත සක්‍රිය කරන්න", type: "url", url: C.songsBotUrl },
+                { label: "👑 VIP ලබාගන්න", type: "url", url: C.botUrl }
+              ]
+            };
+      }
+
+      return lang === "en"
+        ? {
+            html:
+              `🔎 <b>Diagnosis: Your VIP Pass Is Active!</b>${ctx.expiryLabel ? ` (Until ${ctx.expiryLabel})` : ""}<br>` +
+              `<b>What Likely Happened:</b><br>` +
+              `• Some upcoming tracks without an MP3 uploaded yet redirect to YouTube.<br>` +
+              `• Phone silent switch / Bluetooth / slow connection paused playback.<br><br>` +
+              `👉 <b>Try This:</b><br>` +
+              `1️⃣ Tap <b>🔊 Unmute &amp; Reset Volume</b> below.<br>` +
+              `2️⃣ Close the floating player (<b>✕</b>) and tap the song again.<br>` +
+              `3️⃣ Check your phone's media volume &amp; internet connection.`,
+            actions: [
+              { label: "🔊 Unmute & Reset Volume", type: "unmute_audio" },
+              { label: "🎧 Go to Songs", type: "section", target: "ost" }
+            ]
+          }
+        : {
+            html:
+              `🔎 <b>පරීක්ෂාව: ඔබගේ VIP සක්‍රියයි!</b>${ctx.expiryLabel ? ` (${ctx.expiryLabel} දක්වා)` : ""}<br>` +
+              `<b>සිදුවී තිබිය හැකි දේ:</b><br>` +
+              `• තවම Audio Upload නොකළ සමහර ගීත YouTube වෙත යොමු වේ.<br>` +
+              `• දුරකථනය Silent mode, Bluetooth හෝ අන්තර්ජාල වේගය අඩු වීම නිසා නැවතී තිබිය හැක.<br><br>` +
+              `👉 <b>මෙය උත්සාහ කරන්න:</b><br>` +
+              `1️⃣ පහත <b>🔊 ශබ්දය සක්‍රිය කරන්න</b> ඔබන්න.<br>` +
+              `2️⃣ පහළ Player එකේ <b>✕</b> ඔබා නැවත ගීතය Play කරන්න.<br>` +
+              `3️⃣ දුරකථනයේ Media Volume පරීක්ෂා කරන්න.`,
+            actions: [
+              { label: "🔊 ශබ්දය සක්‍රිය කරන්න", type: "unmute_audio" },
+              { label: "🎧 ගීත වෙත යන්න", type: "section", target: "ost" }
+            ]
+          };
+    }
+
+    if (topic === "novels") {
+      if (!ctx.isVip) {
+        const expNoteEn = ctx.isExpiredPass ? `Your VIP pass expired on <b>${ctx.expiredDateLabel}</b>.` : `Your VIP pass isn't linked in this Mini App yet.`;
+        const expNoteSi = ctx.isExpiredPass ? `ඔබගේ VIP කාලය <b>${ctx.expiredDateLabel}</b> අවසන් වී ඇත.` : `ඔබගේ VIP අවසරපත තවම මෙහි සම්බන්ධ වී නොමැත.`;
+        return lang === "en"
+          ? {
+              html:
+                `🔎 <b>Novel Access Diagnosis</b><br>` +
+                `<b>What Happened:</b> ${expNoteEn} Chapter 1 is usually FREE, while <b>🔒 VIP Chapters</b> stay locked until your VIP pass is active.<br><br>` +
+                `👉 <b>What to Do:</b><br>` +
+                `1️⃣ Tap <b>🔄 Re-Sync Saved VIP</b> below to check Telegram CloudStorage.<br>` +
+                `2️⃣ Already an approved VIP (even if Admin PC is off)? Open <b>@himandhim_vip_bot</b> and tap your earlier <b>Payment Approved / 🎧 Unlock VIP Songs</b> button once.<br>` +
+                `3️⃣ If a <b>18+ lock</b> appears inside a book, tap <b>✅ I am 18+ • Unlock Book</b>.<br>` +
+                `4️⃣ If the screen blurred/paused, tap <b>📖 Resume Reading</b> (copyright shield activates when switching apps).`,
+              actions: [
+                { label: "🔄 Re-Sync Saved VIP", type: "resync_vip" },
+                { label: "👑 Verify / Join VIP", type: "url", url: C.vipLoginBotUrl },
+                { label: "📖 Open Novels", type: "section", target: "novels" }
+              ]
+            }
+          : {
+              html:
+                `🔎 <b>නවකතා ගැටළු පරීක්ෂාව</b><br>` +
+                `<b>සිදුවී ඇති දේ:</b> ${expNoteSi} පළමු පරිච්ඡේදය (Ch.1) නොමිලේ වන අතර <b>🔒 VIP පරිච්ඡේද</b> කියවීමට සක්‍රිය VIP අවශ්‍යයි.<br><br>` +
+                `👉 <b>කළ යුතු දේ:</b><br>` +
+                `1️⃣ පහත <b>🔄 මගේ VIP පරීක්ෂා කරන්න</b> ඔබන්න.<br>` +
+                `2️⃣ ඔබ දැනටමත් VIP නම් (Bot Offline වුවත්!), <b>@himandhim_vip_bot</b> හි කලින් ලැබුණු <b>🎧 Unlock VIP Songs</b> බොත්තම එක් වරක් ඔබන්න.<br>` +
+                `3️⃣ පොත තුළ <b>18+ අගුළක්</b> පෙන්වයි නම් <b>✅ I am 18+</b> ඔබන්න.<br>` +
+                `4️⃣ තිරය අඳුරු/බොඳ වී ඇත්නම් (Copy ආරක්ෂාව නිසා) <b>📖 Resume Reading</b> ඔබන්න.`,
+              actions: [
+                { label: "🔄 මගේ VIP පරීක්ෂා කරන්න", type: "resync_vip" },
+                { label: "👑 VIP තහවුරු කරන්න", type: "url", url: C.vipLoginBotUrl },
+                { label: "📖 නවකතා වෙත යන්න", type: "section", target: "novels" }
+              ]
+            };
+      }
+
+      return lang === "en"
+        ? {
+            html:
+              `🔎 <b>Diagnosis: Your VIP Pass Is Active!</b><br>` +
+              `If a novel isn't displaying properly, here's what usually happened:<br>` +
+              `• <b>Blurred / Paused Screen:</b> Switching apps or pressing screenshot triggers the copyright shield — tap <b>📖 Resume Reading</b>.<br>` +
+              `• <b>Text Too Small / Glare:</b> Tap <b>A+ / A-</b> and <b>🌙 / 📜 / 🖤</b> at the top of the reader.<br>` +
+              `• <b>Copy/Paste Disabled:</b> Normal copyright protection for our authors.<br>` +
+              `• <b>18+ Notice Inside Book:</b> Tap <b>✅ I am 18+ • Unlock Book</b> once.`,
+            actions: [
+              { label: "📖 Open Novels", type: "section", target: "novels" },
+              { label: "📖 Full Reading Guide", type: "ask", query: "How to read novels?" }
+            ]
+          }
+        : {
+            html:
+              `🔎 <b>පරීක්ෂාව: ඔබගේ VIP සක්‍රියයි!</b><br>` +
+              `නවකතා කියවීමේදී ගැටළුවක් ඇත්නම් මෙය පරීක්ෂා කරන්න:<br>` +
+              `• <b>තිරය බොඳ වී / නැවතී ඇත්නම්:</b> වෙනත් App එකකට මාරු වූ විට කතෘ හිමිකම් ආරක්ෂාව වැටේ — <b>📖 Resume Reading</b> ඔබන්න.<br>` +
+              `• <b>අකුරු පොඩියි නම්:</b> ඉහළ තීරුවේ <b>A+ / A-</b> සහ <b>🌙 / 📜 / 🖤</b> භාවිතා කරන්න.<br>` +
+              `• <b>Copy කරන්න බැරි ඇයි:</b> ලේඛකයින්ගේ අයිතිය රැකීමට Copy අවහිර කර ඇත.`,
+            actions: [
+              { label: "📖 නවකතා වෙත යන්න", type: "section", target: "novels" },
+              { label: "📖 කියවීමේ උපදෙස්", type: "ask", query: "නවකතා කියවන්නේ කොහොමද?" }
+            ]
+          };
+    }
+
+    if (topic === "dramas") {
+      return lang === "en"
+        ? {
+            html:
+              `🔎 <b>Why Drama Episodes Won't Open (3 Common Causes)</b><br>` +
+              `1️⃣ <b>"Private Channel" / Can't View Video:</b> Episodes play inside our private VIP channels. Make sure your VIP pass is active and that you joined the channel using your 1-time invite link from <b>@himandhim_vip_bot</b>.<br>` +
+              `2️⃣ <b>Older Episodes Missing:</b> Monthly <i>Main Only</i> passes only cover current-month episodes (older ones clear on the 1st). Older episodes are stored in <b>🏛️ Archive Vault</b> — tap <b>Claim Archive Link</b> below.<br>` +
+              `3️⃣ <b>Opened Outside Telegram:</b> Install and open via the official <b>Telegram App</b>.`,
+            actions: [
+              { label: "🏛️ Claim / Upgrade Archive", type: "url", url: C.archiveBotUrl },
+              { label: "👑 Check / Renew VIP", type: "url", url: C.botUrl }
+            ]
+          }
+        : {
+            html:
+              `🔎 <b>නාට්‍ය කොටස් විවෘත නොවීමට ප්‍රධාන හේතු 3</b><br>` +
+              `1️⃣ <b>"Private Channel" දෝෂය:</b> කොටස් විවෘත වන්නේ පෞද්ගලික VIP නාලිකා තුළය. ඔබගේ VIP කාලය සක්‍රිය දැයි සහ Bot එවූ Invite Link එකෙන් නාලිකාවට එක්වී ඇත්දැයි පරීක්ෂා කරන්න.<br>` +
+              `2️⃣ <b>පැරණි කොටස් නැද්ද?:</b> <i>Main Only</i> පැකේජ වලින් නැරඹිය හැක්කේ වත්මන් මාසයේ කොටස් පමණි. පැරණි කොටස් සඳහා <b>🏛️ Archive Vault</b> වෙත සම්බන්ධ විය යුතුය.<br>` +
+              `3️⃣ <b>Telegram App අවශ්‍යයි:</b> සියලුම වීඩියෝ Telegram App එක හරහා පමණක් විවෘත වේ.`,
+            actions: [
+              { label: "🏛️ Archive Link ලබාගන්න", type: "url", url: C.archiveBotUrl },
+              { label: "👑 VIP Bot වෙත යන්න", type: "url", url: C.botUrl }
+            ]
+          };
+    }
+
+    if (topic === "offline") {
+      return lang === "en"
+        ? {
+            html:
+              `🔎 <b>Bot Not Replying / Admin Offline? Here's What Happened</b><br>` +
+              `Admin approvals and bot commands operate daily <b>${C.hoursEn}</b>. If the bot PC is temporarily off, Telegram safely saves your message/receipt until it comes back online.<br><br>` +
+              `✨ <b>Already an Approved VIP? Unlock 24/7 Right Now Without the Bot:</b><br>` +
+              `1️⃣ Tap <b>🔄 Re-Sync Saved VIP</b> below to pull your saved pass from Telegram Cloud.<br>` +
+              `2️⃣ Or open <b>@himandhim_vip_bot</b>, scroll up to your previous <b>Payment Approved / 🎧 Tap to Unlock VIP Songs</b> message, and tap that button once — it unlocks Songs &amp; Novels immediately even while the bot is offline!<br>` +
+              `3️⃣ <b>New members:</b> Free Chapter 1 novels &amp; 15s song previews work 24/7 while you wait for approval.`,
+            actions: [
+              { label: "🔄 Re-Sync Saved VIP", type: "resync_vip" },
+              { label: "👑 Open Bot Chat History", type: "url", url: C.botUrl }
+            ]
+          }
+        : {
+            html:
+              `🔎 <b>Bot රිප්ලයි නැද්ද? සිදුවී ඇති දේ සහ විසඳුම</b><br>` +
+              `Admin අනුමත කිරීම් සහ Bot සේවාව ක්‍රියාත්මක වන්නේ <b>${C.hoursSi}</b>. Bot තාවකාලිකව Offline වුවහොත් ඔබ එවූ රිසිට්පත් Telegram හි ආරක්ෂිතව රැඳී තිබී Online වූ වහාම සැකසේ.<br><br>` +
+              `✨ <b>ඔබ දැනටමත් VIP නම් (Bot Offline වුවත් 24/7 දැන්ම සක්‍රිය කරන්න):</b><br>` +
+              `1️⃣ පහත <b>🔄 මගේ VIP පරීක්ෂා කරන්න</b> ඔබන්න.<br>` +
+              `2️⃣ නැතහොත් <b>@himandhim_vip_bot</b> Chat එකේ ඔබට කලින් ලැබුණු <b>Payment Approved / 🎧 Tap to Unlock VIP Songs</b> බොත්තම එක් වරක් ඔබන්න — එවිට ගීත සහ නවකතා ක්ෂණිකව විවෘත වේ!<br>` +
+              `3️⃣ <b>නව සාමාජිකයින්ට:</b> අනුමත වන තුරු නොමිලේ Ch.1 නවකතා සහ 15s ගීත පෙරදසුන් 24/7 භාවිතා කළ හැක.`,
+            actions: [
+              { label: "🔄 මගේ VIP පරීක්ෂා කරන්න", type: "resync_vip" },
+              { label: "👑 Bot Chat එක විවෘත කරන්න", type: "url", url: C.botUrl }
+            ]
+          };
+    }
+
+    // payment topic
+    return lang === "en"
+      ? {
+          html:
+            `🔎 <b>Payment, Receipt &amp; Card Troubleshooting</b><br>` +
+            `• <b>"Daily Receipt Limit (1/Day)":</b> Not a strike! You already uploaded 1 receipt today. Wait until tomorrow, or tap <b>📩 Request Extra Receipt Approval</b> in the bot if paying for a separate Archive upgrade.<br>` +
+            `• <b>"Wrong Amount" Notice:</b> No strike was added and +1 upload slot was unlocked for today — transfer the remaining/exact amount and resend your slip.<br>` +
+            `• <b>"Pay by Card Blocked (30 Days)":</b> Triggered after 2 unpaid card link requests. You can still join/renew immediately via <b>🏦 Bank Transfer</b> (<code>${C.bankAccount}</code> — ${C.bankName}, ${C.bankHolder}).<br>` +
+            `• <b>Paid by Card but Not Activated:</b> Remember to send your <b>PAYable receipt screenshot</b> into <b>@himandhim_vip_bot</b> (card payments don't auto-activate).`,
+          actions: [
+            { label: "👑 Open VIP Bot", type: "url", url: C.botUrl },
+            { label: "💎 View VIP Rates", type: "ask", query: "VIP rates" }
+          ]
+        }
+      : {
+          html:
+            `🔎 <b>ගෙවීම්, රිසිට්පත් සහ Card ගැටළු විසඳුම්</b><br>` +
+            `• <b>"දිනකට 1 රිසිට්පතක් පමණි":</b> මෙය Strike එකක් නොවේ! හෙට නැවත එවන්න, නැතහොත් Archive upgrade එකක් නම් Bot හි <b>📩 Request Extra Receipt Approval</b> ඔබන්න.<br>` +
+            `• <b>"ගෙවූ මුදල වැරදියි" දැන්වීම:</b> Strike එකතු කර නැත; ඉතිරි මුදල ගෙවා නව රිසිට්පත එවීමට අද දිනට අමතර අවස්ථාවක් විවෘත කර ඇත.<br>` +
+            `• <b>"Card ගෙවීම් දින 30කට අත්හිටුවා ඇත":</b> ගෙවීම් නොකර Card Link 2ක් ඉල්ලීම නිසා මෙය සිදුවේ. නමුත් <b>🏦 Bank Transfer</b> (<code>${C.bankAccount}</code> — ${C.bankName}, ${C.bankHolder}) මගින් දැන්ම ගෙවිය හැක.<br>` +
+            `• <b>Card ගෙව්වා නමුත් සක්‍රිය නැද්ද?:</b> ගෙවීමෙන් පසු PAYable Receipt Screenshot එක අනිවාර්යයෙන්ම <b>@himandhim_vip_bot</b> වෙත එවිය යුතුය.`,
+          actions: [
+            { label: "👑 VIP Bot වෙත යන්න", type: "url", url: C.botUrl },
+            { label: "💎 VIP ගාස්තු", type: "ask", query: "VIP ගාස්තු කීයද?" }
+          ]
+        };
+  }
+
+  function buildStatusReply(lang) {
+    const ctx = getLiveUserContext();
+    const screenNameEn = {
+      home: "Home Catalog",
+      drama_detail: `Drama Page (${ctx.currentTitle || "Drama"})`,
+      novel_reader: `Novel Reader (${ctx.currentTitle || "Novel"}${ctx.currentChapter ? " • " + ctx.currentChapter : ""})`
+    }[ctx.screen];
+    const screenNameSi = {
+      home: "මුල් පිටුව (Home)",
+      drama_detail: `නාට්‍ය පිටුව (${ctx.currentTitle || "Drama"})`,
+      novel_reader: `නවකතා කියවනය (${ctx.currentTitle || "Novel"}${ctx.currentChapter ? " • " + ctx.currentChapter : ""})`
+    }[ctx.screen];
+
+    if (lang === "en") {
+      const vipLine = ctx.isVip
+        ? `✅ <b>VIP Mini App Pass:</b> Active${ctx.expiryLabel ? ` until <b>${ctx.expiryLabel}</b> (${ctx.daysLeft}d left)` : ""}`
+        : `🔒 <b>VIP Mini App Pass:</b> Not linked yet (Free Ch.1 &amp; 15s song previews available)`;
+      const audioLine = ctx.isPlayingAudio
+        ? `<br>🎧 <b>Now Playing:</b> ${escHtml(ctx.currentSongTitle || "Drama Soundtrack")}`
+        : "";
+      return {
+        html:
+          `🪪 <b>Your Live Mini App Status</b><br>` +
+          `${vipLine}<br>` +
+          `📍 <b>Current Screen:</b> ${escHtml(screenNameEn)}${audioLine}<br>` +
+          `📊 <b>Your Activity:</b> ${ctx.watchingCount} Drama(s) in progress • ${ctx.novelsStarted} Novel(s) started • ${ctx.favSongsCount} Favorite song(s) • ${ctx.myListCount} in My List<br><br>` +
+          `<i>Need your official HH-VIP / AR-VIP Pass ID or renewal info? Check inside @himandhim_vip_bot.</i>`,
+        actions: ctx.isVip
+          ? [
+              { label: "🪪 Official Bot Status", type: "url", url: HIMA_CFG.botUrl },
+              { label: "🏛️ Claim Archive Link", type: "url", url: HIMA_CFG.archiveBotUrl }
+            ]
+          : [
+              { label: "👑 Already VIP? Verify Now", type: "url", url: HIMA_CFG.vipLoginBotUrl },
+              { label: "💎 Join VIP", type: "url", url: HIMA_CFG.botUrl }
+            ]
+      };
+    }
+
+    const vipLineSi = ctx.isVip
+      ? `✅ <b>Mini App VIP තත්ත්වය:</b> සක්‍රියයි${ctx.expiryLabel ? ` (<b>${ctx.expiryLabel}</b> දක්වා • දින ${ctx.daysLeft}ක් ඉතිරියි)` : ""}`
+      : `🔒 <b>Mini App VIP තත්ත්වය:</b> සක්‍රිය කර නොමැත (නොමිලේ Ch.1 සහ 15s ගීත පෙරදසුන් ලබාගත හැක)`;
+    const audioLineSi = ctx.isPlayingAudio
+      ? `<br>🎧 <b>දැන් වාදනය වේ:</b> ${escHtml(ctx.currentSongTitle || "නාට්‍ය ගීතය")}`
+      : "";
+    return {
+      html:
+        `🪪 <b>ඔබගේ වත්මන් Mini App තත්ත්වය</b><br>` +
+        `${vipLineSi}<br>` +
+        `📍 <b>වත්මන් පිටුව:</b> ${escHtml(screenNameSi)}${audioLineSi}<br>` +
+        `📊 <b>ඔබගේ එකතුව:</b> නරඹන නාට්‍ය ${ctx.watchingCount} • කියවන නවකතා ${ctx.novelsStarted} • ප්‍රියතම ගීත ${ctx.favSongsCount} • My List ${ctx.myListCount}<br><br>` +
+        `<i>ඔබගේ නිල HH-VIP / AR-VIP අංකය බැලීමට @himandhim_vip_bot හි My VIP Status භාවිතා කරන්න.</i>`,
+      actions: ctx.isVip
+        ? [
+            { label: "🪪 Bot හි VIP Status", type: "url", url: HIMA_CFG.botUrl },
+            { label: "🏛️ Archive Link ගන්න", type: "url", url: HIMA_CFG.archiveBotUrl }
+          ]
+        : [
+            { label: "👑 දැනටමත් VIP? තහවුරු කරන්න", type: "url", url: HIMA_CFG.vipLoginBotUrl },
+            { label: "💎 VIP ලබාගන්න", type: "url", url: HIMA_CFG.botUrl }
+          ]
+    };
+  }
+
+  function buildReply(rawText) {
+    const q = (rawText || "").trim().toLowerCase();
+    const lang = detectReplyLang(rawText);
+    const C = HIMA_CFG;
+    const ctx = getLiveUserContext();
+
+    // 0. Rename & Voice Preferences
+    const renameMatchEn = rawText.match(/(?:call\s+me|my\s+name\s+is|i\s*am|i'm)\s+(.{2,30})$/i);
+    const renameMatchSi = rawText.match(/(?:මගේ\s+නම|මට\s+කියන්න|mage\s+nama)\s+(.{2,30})$/i);
+    if (renameMatchEn || renameMatchSi) {
+      const picked = cleanUserNameInput((renameMatchEn || renameMatchSi)[1]);
+      if (picked && !/^(vip|guest|status|help|hima)$/i.test(picked)) {
+        saveHimaProfile({ name: picked });
+        renderStatusStrip();
+        return {
+          html: lang === "en"
+            ? `✅ Got it! I'll call you <b>${escHtml(picked)}</b> from now on.`
+            : `✅ හරි! මින් ඉදිරියට මම ඔබට <b>${escHtml(picked)}</b> කියලා කතා කරන්නම්.`,
+          actions: []
+        };
+      }
+    }
+    if (/(change\s*(my\s*)?name|rename|නම\s*වෙනස්|nama\s*wenas)/i.test(q)) {
+      onboardingStep = "name";
+      syncLangUI();
+      return {
+        html: lang === "en"
+          ? `✏️ Sure! Type the new name you'd like me to call you:`
+          : `✏️ හොඳයි! මම ඔබට කතා කළ යුතු අලුත් නම ටයිප් කරන්න:`,
+        actions: []
+      };
+    }
+    if (/(voice\s*off|mute\s*voice|stop\s*speaking|හඬ\s*නවත්ත|නිහඬ)/i.test(q)) {
+      saveHimaProfile({ voiceOn: false });
+      stopHimaSpeech();
+      syncLangUI();
+      return {
+        html: lang === "en" ? `🔇 Hima's voice is now <b>OFF</b>. Tap 🔇 at the top anytime to turn it back on.` : `🔇 හිමාගේ හඬ <b>නවතා ඇත (OFF)</b>. නැවත සක්‍රිය කිරීමට ඉහළ 🔇 ඔබන්න.`,
+        actions: []
+      };
+    }
+    if (/(voice\s*on|unmute\s*voice|speak|හඬ\s*සක්‍රිය)/i.test(q)) {
+      saveHimaProfile({ voiceOn: true });
+      syncLangUI();
+      return {
+        html: lang === "en" ? `🔊 Hima's male voice is now <b>ON</b>!` : `🔊 හිමාගේ හඬ <b>සක්‍රිය කර ඇත (ON)</b>!`,
+        actions: []
+      };
+    }
+
+    // 1. Live User Status / Check My Account
+    if (/(my\s*status|current\s*status|check\s*status|am\s*i\s*vip|vip\s*status|my\s*account|mage\s*status|mage\s*vip|මගේ\s*(විස්තර|තත්ත්වය|vip)|status\s*check)/i.test(q) || q === "status") {
+      return buildStatusReply(lang);
+    }
+
+    // 1B. Smart Troubleshooter — Detect User Complaints & Diagnose Live
+    const hasProblemCue = /(not\s*work|doesn'?t\s*work|won'?t\s*(work|play|open|load)|can'?t\s*(listen|play|read|open|watch|see|hear)|cannot\s*(listen|play|read|open|watch|see|hear)|no\s*sound|muted|silent|stuck|stop(s|ped)?\s*at\s*15|only\s*15|locked|blank|black\s*screen|blur|private\s*channel|missing|offline|not\s*reply|no\s*reply|blocked|strike|rejected|limit\s*reached|wrong\s*amount|error|problem|issue|broken|fix|trouble|වැඩ\s*නෑ|වැඩ\s*කරන්නේ\s*නෑ|ඇහෙන්නේ\s*නෑ|කියවන්න\s*බෑ|බලන්න\s*බෑ|විවෘත\s*වෙන්නේ\s*නෑ|විවෘත\s*නෑ|නවතිනවා|පේන්නේ\s*නෑ|බ්ලොක්|රිප්ලයි\s*නෑ|ප්‍රශ්න|ගැටළු|wada\s*na|ahenne\s*na|kiyawanna\s*ba|balanna\s*ba|reply\s*na|prashna)/i.test(q);
+    if (hasProblemCue) {
+      if (/(song|songs|music|audio|ost|sound|mute|15\s*s|15\s*sec|preview|listen|sindu|geetha|සින්දු|ගීත|ඇහෙන්නේ|ahenne)/i.test(q)) {
+        return diagnoseAndSolveProblem("songs", lang);
+      }
+      if (/(novel|novels|book|chapter|read|blur|curtain|copy|nawakatha|නවකතා|පොත|පරිච්ඡේද|කියවන්න|kiyawanna)/i.test(q)) {
+        return diagnoseAndSolveProblem("novels", lang);
+      }
+      if (/(bot|offline|pc\s*off|not\s*reply|no\s*reply|admin\s*not|බොට්|රිප්ලයි|reply\s*na)/i.test(q)) {
+        return diagnoseAndSolveProblem("offline", lang);
+      }
+      if (/(card|receipt|slip|strike|reject|limit|wrong\s*amount|payable|bank|කාඩ්|රිසිට්|ගෙවීම්|බ්ලොක්)/i.test(q)) {
+        return diagnoseAndSolveProblem("payment", lang);
+      }
+      if (/(drama|episode|video|channel|private|watch|missing|archive|කොටස්|නාට්‍ය|බලන්න|balanna)/i.test(q)) {
+        return diagnoseAndSolveProblem("dramas", lang);
+      }
+      return diagnoseAndSolveProblem("menu", lang);
+    }
+    if (/(fix\s*a?\s*problem|troubleshoot|ගැටළු\s*විසඳ)/i.test(q)) {
+      return diagnoseAndSolveProblem("menu", lang);
+    }
+
+    // 2. How to Submit / Post Subscriber Novels (Checked BEFORE general novel reading)
+    if (/(submit|post|publish|upload|attach|send|write|writer|author|ewanna|danna|liyanna|පළ\s*කර|යොමු|එවන්න|ලේඛක|ලියන්න)/i.test(q) && /(novel|story|book|nawakatha|katha|නවකතා|කෙටිකතා|කතාව)/i.test(q)) {
+      const vipNoteEn = ctx.isVip
+        ? `✅ Good news — your VIP pass is active, so you're eligible to submit!`
+        : `🔒 Note: <b>✍️ Attach Novel</b> is restricted to <b>active VIP subscribers only</b>.`;
+      const vipNoteSi = ctx.isVip
+        ? `✅ ඔබගේ VIP සාමාජිකත්වය සක්‍රිය බැවින් ඔබට නවකතා යොමු කළ හැක!`
+        : `🔒 සැ.යු: <b>✍️ Attach Novel</b> පහසුකම විවෘත වන්නේ <b>සක්‍රිය VIP සාමාජිකයින්ට පමණි</b>.`;
+
+      if (lang === "en") {
+        return {
+          html:
+            `✍️ <b>How to Post Your Own Novel on Him &amp; Him</b><br>` +
+            `${vipNoteEn}<br><br>` +
+            `1️⃣ Open <b>@himandhim_vip_bot</b> and tap <b>✍️ Attach Novel</b>.<br>` +
+            `2️⃣ <b>Originality Rule:</b> Must be 100% original and <b>never published on Wattpad, Facebook, or any social media</b> (now or later).<br>` +
+            `3️⃣ <b>Include:</b> Story Title, Author/Pen Name, Short Synopsis &amp; Chapters.<br>` +
+            `4️⃣ <b>Accepted Formats:</b> Attach a <code>.doc</code>, <code>.docx</code>, <code>.pdf</code>, or <code>.txt</code> file (1 KB – 20 MB), OR paste text (minimum <b>500 characters / 50 words</b>).<br>` +
+            `5️⃣ Tap <b>✅ Confirm &amp; Submit Novel</b> on the preview (max <b>2/day</b>; session auto-closes after 15 min).<br>` +
+            `⚠️ <i>Strictly for novels only — sending unrelated chat messages disables novel upload access.</i>`,
+          actions: [
+            { label: "✍️ Open Attach Novel (Bot)", type: "url", url: C.novelBotUrl },
+            { label: "📖 Browse Published Novels", type: "section", target: "novels" }
+          ]
+        };
+      }
+      return {
+        html:
+          `✍️ <b>ඔබේ නවකතාවක් Him &amp; Him MiniApp එකේ පළ කරන ආකාරය</b><br>` +
+          `${vipNoteSi}<br><br>` +
+          `1️⃣ <b>@himandhim_vip_bot</b> වෙත ගොස් <b>✍️ Attach Novel</b> බොත්තම ඔබන්න.<br>` +
+          `2️⃣ <b>කොන්දේසිය:</b> Wattpad, Facebook හෝ වෙනත් කිසිදු Social Media එකක <b>මීට පෙර පළ නොකළ</b> 100% ස්වතන්ත්‍ර නිර්මාණයක් විය යුතුය.<br>` +
+          `3️⃣ <b>ඇතුළත් කළ යුතු දේ:</b> කතාවේ නම, ලේඛක නම, කෙටි හැඳින්වීම සහ කොටස්.<br>` +
+          `4️⃣ <b>එවිය හැකි ආකාර:</b> <code>.doc</code>, <code>.docx</code>, <code>.pdf</code>, <code>.txt</code> ගොනුවක් ලෙස, හෝ අවම වශයෙන් <b>අකුරු 500+ (වචන 50+)</b> පණිවිඩයක් ලෙස.<br>` +
+          `5️⃣ පෙරදසුන පරීක්ෂා කර <b>✅ Confirm &amp; Submit Novel</b> ඔබන්න (දිනකට උපරිම <b>2</b>).<br>` +
+          `⚠️ <i>නවකතා නොවන අනවශ්‍ය පණිවිඩ එවීමෙන් මෙම පහසුකම අවහිර වේ.</i>`,
+        actions: [
+          { label: "✍️ නවකතාවක් එවන්න (Bot)", type: "url", url: C.novelBotUrl },
+          { label: "📖 පළ වූ නවකතා බලන්න", type: "section", target: "novels" }
+        ]
+      };
+    }
+
+    // 3. How to Read Novels / Novel Reader Help (Themes, Font, Locks, Copy Protection)
+    if (/(how\s*to\s*read|read\s*novel|novel\s*(help|guide|tips|reader|lock|chapter|theme|font|copy|screenshot|curtain)|නවකතා\s*කියව|කියවන්නේ\s*කොහොමද|පරිච්ඡේද)/i.test(q)) {
+      const unlockTipEn = ctx.isVip
+        ? `✅ Your VIP pass is already active — all VIP chapters are unlocked for you!`
+        : `🔒 Chapter 1 is usually <b>FREE</b> to try. For VIP chapters, tap <b>Unlock VIP</b> below once after joining VIP.`;
+      const unlockTipSi = ctx.isVip
+        ? `✅ ඔබගේ VIP සක්‍රිය බැවින් සියලුම VIP පරිච්ඡේද දැන් කියවිය හැක!`
+        : `🔒 පළමු පරිච්ඡේදය (Ch.1) බොහෝවිට <b>නොමිලේ</b>. VIP පරිච්ඡේද සඳහා පහත බොත්තම ඔබා VIP තහවුරු කරන්න.`;
+
+      if (lang === "en") {
+        return {
+          html:
+            `📖 <b>How to Read BL Novels in Him &amp; Him</b><br>` +
+            `1️⃣ Tap <b>📖 Novels</b> on the bottom bar (or search by title, author, or filter: <i>18+</i>, <i>Ongoing</i>, <i>Completed</i>, <i>VIP</i>).<br>` +
+            `2️⃣ Tap any book cover to open the <b>Protected In-App Reader</b> — your last chapter saves automatically so you can resume anytime.<br>` +
+            `3️⃣ <b>Reading Controls (Top Bar):</b> Tap <b>A- / A+</b> to resize text, and switch themes: <b>🌙 Midnight</b>, <b>📜 Sepia</b>, or <b>🖤 Velvet</b>.<br>` +
+            `4️⃣ <b>Chapters:</b> Switch chapters using the top chapter pills or <b>Prev / Next Chapter</b> buttons at the bottom.<br>` +
+            `5️⃣ <b>Copyright Shield:</b> Copy/paste is disabled and switching apps pauses reading with a privacy screen — just tap <b>Resume Reading</b>.<br><br>` +
+            `${unlockTipEn}`,
+          actions: [
+            { label: "📖 Go to Novels", type: "section", target: "novels" },
+            ctx.isVip
+              ? { label: "✍️ Submit My Novel", type: "ask", query: "How to submit a novel?" }
+              : { label: "👑 Unlock VIP Chapters", type: "url", url: C.vipLoginBotUrl }
+          ]
+        };
+      }
+      return {
+        html:
+          `📖 <b>Him &amp; Him හි නවකතා කියවන ආකාරය</b><br>` +
+          `1️⃣ පහළ මෙනුවෙන් <b>📖 Novels</b> ඔබන්න (නම, කතුවරයා හෝ <i>18+ / Ongoing / Completed</i> අනුව සෙවිය හැක).<br>` +
+          `2️⃣ ඕනෑම පොතක් මත ඔබා <b>In-App Book Reader</b> විවෘත කරන්න — ඔබ කියවූ අවසන් පරිච්ඡේදය ස්වයංක්‍රීයව මතක තබා ගනී.<br>` +
+          `3️⃣ <b>කියවීමේ පහසුකම් (ඉහළ තීරුව):</b> අකුරු ලොකු/කුඩා කිරීමට <b>A- / A+</b> ද, පසුබිම් වර්ණ සඳහා <b>🌙 / 📜 / 🖤</b> ද භාවිතා කරන්න.<br>` +
+          `4️⃣ <b>පරිච්ඡේද මාරු කිරීම:</b> ඉහළ <b>Ch 1, Ch 2...</b> බොත්තම් හෝ පහළ <b>Prev / Next Chapter</b> භාවිතා කරන්න.<br>` +
+          `5️⃣ <b>කතෘ හිමිකම් ආරක්ෂාව:</b> Copy කිරීම තහනම් වන අතර වෙනත් App එකකට මාරු වුවහොත් ආරක්ෂිත තිරයක් වැටේ — නැවත කියවීමට <b>Resume Reading</b> ඔබන්න.<br><br>` +
+          `${unlockTipSi}`,
+        actions: [
+          { label: "📖 නවකතා අංශයට", type: "section", target: "novels" },
+          ctx.isVip
+            ? { label: "✍️ මගේ නවකතාවක් එවන්න", type: "ask", query: "නවකතාවක් එවන්නේ කොහොමද?" }
+            : { label: "👑 VIP පරිච්ඡේද සක්‍රිය කරන්න", type: "url", url: C.vipLoginBotUrl }
+        ]
+      };
+    }
+
+    // 4. How to Listen to Songs & Music Player Guide
+    if (/(how\s*to\s*listen|listen\s*song|play\s*song|song|songs|ost|music|audio|track|album|player|favorite|sindu|geetha|ගීත|සින්දු|අහන්න|අසන්න|preview|15s)/i.test(q)) {
+      const albs = getAudioAlbums();
+      const tracks = albs.reduce((a, b) => a + ((b.tracks && b.tracks.length) || 0), 0);
+      const vipSongStatusEn = ctx.isVip
+        ? `✅ Your VIP pass is active — full songs are unlocked 24/7!`
+        : `🔒 Non-VIPs get a <b>15s preview</b> on VIP tracks. Active Main VIP members tap <b>🎧 Unlock VIP Songs</b> in <b>@himandhim_vip_bot</b> once to unlock full streaming 24/7!`;
+      const vipSongStatusSi = ctx.isVip
+        ? `✅ ඔබගේ VIP සක්‍රිය බැවින් සියලුම සම්පූර්ණ ගීත 24/7 ඇසිය හැක!`
+        : `🔒 VIP නොවන අයට <b>තත්පර 15 පෙරදසුනක්</b> ඇසිය හැක. සක්‍රිය VIP සාමාජිකයින් <b>@himandhim_vip_bot</b> හි <b>🎧 Unlock VIP Songs</b> එක් වරක් එබූ පසු සම්පූර්ණ ගීත 24/7 විවෘත වේ!`;
+
+      if (lang === "en") {
+        return {
+          html:
+            `🎧 <b>How to Listen to Him &amp; Him Drama Songs (${albs.length} Albums • ${tracks} Tracks)</b><br>` +
+            `1️⃣ Tap <b>🎧 Songs &amp; OST</b> on the bottom bar.<br>` +
+            `2️⃣ Pick any drama album card (2-column grid) and tap a track to stream.<br>` +
+            `3️⃣ <b>Floating Player Controls:</b> Use the seek bar, <b>⏮ / ↺10s / ▶❚❚ / 10s↻ / ⏭</b>, volume slider, <b>❤️</b> to save to Favorites, and <b>✕</b> to close.<br>` +
+            `4️⃣ Songs are <b>in-app stream only</b> (no downloads) and keep your resume position automatically.<br><br>` +
+            `${vipSongStatusEn}`,
+          actions: [
+            { label: "🎧 Go to Songs Section", type: "section", target: "ost" },
+            { label: "🔓 Unlock VIP Songs (Bot)", type: "url", url: C.songsBotUrl }
+          ]
+        };
+      }
+      return {
+        html:
+          `🎧 <b>Him &amp; Him නාට්‍ය ගීත අසන ආකාරය (ඇල්බම ${albs.length} • ගීත ${tracks})</b><br>` +
+          `1️⃣ පහළ මෙනුවෙන් <b>🎧 Songs &amp; OST</b> ඔබන්න.<br>` +
+          `2️⃣ කැමති නාට්‍ය ඇල්බමය තෝරා ගීතය මත ඔබන්න.<br>` +
+          `3️⃣ <b>Mini Player පාලනයන්:</b> ගීතය ඉදිරියට/පසුපසට ගෙන යාමට (<b>↺10s / 10s↻</b>), ශබ්දය වෙනස් කිරීමට, <b>❤️</b> මගින් ප්‍රියතම ගීත වලට එක් කිරීමට, සහ <b>✕</b> මගින් වසා දැමීමට හැක.<br>` +
+          `4️⃣ ගීත <b>App එක තුළ Stream කිරීමට පමණි</b> (Download කළ නොහැක).<br><br>` +
+          `${vipSongStatusSi}`,
+        actions: [
+          { label: "🎧 ගීත අංශයට යන්න", type: "section", target: "ost" },
+          { label: "🔓 VIP ගීත සක්‍රිය කරන්න", type: "url", url: C.songsBotUrl }
+        ]
+      };
+    }
+
+    // 5. Specific Novel Lookup (checks live HH_CUSTOM_NOVELS & NOVELS_CATALOG)
+    const novelMatch = matchNovel(q);
+    if (novelMatch && /(novel|book|read|chapter|nawakatha|නවකතා|පොත|කියව)/i.test(q)) {
+      const chs = Array.isArray(novelMatch.chapters) ? novelMatch.chapters : [];
+      const freeCount = chs.filter((c) => !c.vipOnly).length;
+      const vipCount = chs.length - freeCount;
+      const acts = [];
+      if (novelMatch.id && typeof window.openBLNovelReader === "function") {
+        acts.push({ label: lang === "en" ? `📖 Read ${novelMatch.titleEn || novelMatch.titleSi}` : `📖 ${novelMatch.titleSi} කියවන්න`, type: "novel", novelId: novelMatch.id });
+      } else {
+        acts.push({ label: lang === "en" ? "📖 Open Novels" : "📖 නවකතා බලන්න", type: "section", target: "novels" });
+      }
+      if (!ctx.isVip && vipCount > 0) {
+        acts.push({ label: lang === "en" ? "👑 Unlock VIP Chapters" : "👑 VIP සක්‍රිය කරන්න", type: "url", url: C.vipLoginBotUrl });
+      }
+
+      return lang === "en"
+        ? {
+            html:
+              `📖 <b>${escHtml(novelMatch.titleEn || novelMatch.titleSi)} (${escHtml(novelMatch.titleSi || "")})</b><br>` +
+              (novelMatch.author ? `• <b>Author:</b> ${escHtml(novelMatch.author)}<br>` : "") +
+              (chs.length ? `• <b>Chapters:</b> ${chs.length} total (${freeCount} Free, ${vipCount} VIP)<br>` : "") +
+              `• ${escHtml(novelMatch.descEn || novelMatch.descSi || "")}`,
+            actions: acts
+          }
+        : {
+            html:
+              `📖 <b>${escHtml(novelMatch.titleSi || novelMatch.titleEn)} (${escHtml(novelMatch.titleEn || "")})</b><br>` +
+              (novelMatch.author ? `• <b>කතුවරයා:</b> ${escHtml(novelMatch.author)}<br>` : "") +
+              (chs.length ? `• <b>පරිච්ඡේද:</b> සම්පූර්ණ ${chs.length} (නොමිලේ ${freeCount} • VIP ${vipCount})<br>` : "") +
+              `• ${escHtml(novelMatch.descSi || novelMatch.descEn || "")}`,
+            actions: acts
+          };
+    }
+
+    // 6. General Novels List / Browse Novels
+    if (/(novel|novels|book|books|nawakatha|නවකතා|පොත්)/i.test(q)) {
+      const novs = getNovels();
+      const lines = novs.slice(0, 8).map((n) => {
+        const chLen = Array.isArray(n.chapters) ? n.chapters.length : 0;
+        const nm = lang === "en" ? `${n.titleEn || n.titleSi}` : `${n.titleSi || n.titleEn}`;
+        return `• <b>${escHtml(nm)}</b>${chLen ? ` (${chLen} ch)` : ""}`;
+      }).join("<br>");
+      return lang === "en"
+        ? {
+            html:
+              `📖 <b>BL Novel Universe (${novs.length} Novels)</b><br>${lines}<br><br>` +
+              `Tap below to browse novels, see reader instructions, or submit your own original novel:`,
+            actions: [
+              { label: "📖 Open Novels", type: "section", target: "novels" },
+              { label: "📖 How to Read", type: "ask", query: "How to read novels?" },
+              { label: "✍️ Submit Novel", type: "ask", query: "How to submit a novel?" }
+            ]
+          }
+        : {
+            html:
+              `📖 <b>BL නවකතා එකතුව (නවකතා ${novs.length})</b><br>${lines}<br><br>` +
+              `නවකතා කියවීමට, උපදෙස් බැලීමට හෝ ඔබේම නවකතාවක් යොමු කිරීමට පහත බොත්තම් භාවිතා කරන්න:`,
+            actions: [
+              { label: "📖 නවකතා බලන්න", type: "section", target: "novels" },
+              { label: "📖 කියවන ආකාරය", type: "ask", query: "නවකතා කියවන්නේ කොහොමද?" },
+              { label: "✍️ නවකතාවක් එවන්න", type: "ask", query: "නවකතාවක් එවන්නේ කොහොමද?" }
+            ]
+          };
+    }
+
+    // 7. Specific Drama Lookup
+    const dm = matchDrama(q);
+    if (dm) {
+      const { drama, index } = dm;
+      const seasons = drama.seasons || [];
+      const totalEps = seasons.reduce((sum, s) => sum + ((s.episodes && s.episodes.length) || 0), 0);
+      return lang === "en"
+        ? {
+            html:
+              `🎬 <b>${escHtml(drama.titleEn)} (${escHtml(drama.titleSi)})</b><br>` +
+              `• <b>Status:</b> ${statusLabel(drama.status, "en")}<br>` +
+              `• <b>Catalog:</b> ${seasons.length} Season(s) • ${totalEps} Episode(s)<br>` +
+              `• ${escHtml(drama.descEn || drama.descSi)}`,
+            actions: [
+              { label: `▶ Open ${drama.titleEn}`, type: "drama", dramaIndex: index },
+              { label: "👑 Join / Renew VIP", type: "url", url: C.botUrl }
+            ]
+          }
+        : {
+            html:
+              `🎬 <b>${escHtml(drama.titleSi)} (${escHtml(drama.titleEn)})</b><br>` +
+              `• <b>තත්ත්වය:</b> ${statusLabel(drama.status, "si")}<br>` +
+              `• <b>කොටස්:</b> Season ${seasons.length} • සම්පූර්ණ කොටස් ${totalEps}<br>` +
+              `• ${escHtml(drama.descSi || drama.descEn)}`,
+            actions: [
+              { label: `▶ ${drama.titleSi} නරඹන්න`, type: "drama", dramaIndex: index },
+              { label: "👑 VIP ලබාගන්න", type: "url", url: C.botUrl }
+            ]
+          };
+    }
+
+    // 8. Sunday 8:00 PM Schedule
+    if (/(sunday|irida|ඉරිදා|schedule|lineup|next\s*ep|ilanga|ඊළඟ|tonight|ada\s*(drama|katha|ep)|අද|kawadada|කවදද|8\s*pm|8:00|release)/i.test(q)) {
+      const sc = getSundaySchedule();
+      if (sc) {
+        const rows = sc.lineup.map((it, i) => {
+          const nm = lang === "en" ? it.slot.displayEn : it.slot.titleSi;
+          const sTag = it.sCount > 1 ? `S${it.sCount} • ` : "";
+          const ep = lang === "en" ? `${sTag}Ep ${it.epNum}` : `${sTag}${it.epNum} වන කොටස`;
+          return `${i === 0 ? "🔥 " : `${i + 1}. `}<b>${escHtml(nm)}</b> (${ep})<br><span style="opacity:.82;font-size:11px;">${formatSundayDate(it.utcMs, lang)}</span>`;
+        }).join("<br>");
+        const acts = [{ label: lang === "en" ? "📅 Sunday Billboard" : "📅 ඉරිදා පුවරුව", type: "section", target: "sunday" }];
+        if (sc.lineup[0].dIdx >= 0) {
+          acts.unshift({
+            label: lang === "en" ? `▶ Open ${sc.lineup[0].slot.displayEn}` : `▶ ${sc.lineup[0].slot.titleSi}`,
+            type: "drama",
+            dramaIndex: sc.lineup[0].dIdx
+          });
+        }
+        return {
+          html: lang === "en"
+            ? `🗓️ <b>Sunday 8:00 PM Premiere Schedule</b><br>⏳ Next drop in <b>${sc.days}d ${sc.hours}h ${sc.mins}m</b>!<br><br>${rows}`
+            : `🗓️ <b>ඉරිදා රාත්‍රී 8:00 විකාශන කාලසටහන</b><br>⏳ මීළඟ කොටසට තව <b>දින ${sc.days}, පැය ${sc.hours}, මිනි ${sc.mins}</b>!<br><br>${rows}`,
+          actions: acts
+        };
+      }
+    }
+
+    // 9. Archive Vault & Continuous Free Renewal Rules
+    if (/(archive|parana|පැරණි|old\s*ep|previous|vault|deleted|1st|free\s*archive)/i.test(q)) {
+      return lang === "en"
+        ? {
+            html:
+              `🏛️ <b>Main VIP vs. Archive Vault</b><br>` +
+              `• <b>Main Only (Rs. ${fmtLkr(C.monthlyRate)}/mo):</b> Current-month &amp; upcoming episodes only (older videos clear on the 1st).<br>` +
+              `• <b>Archive Vault (All Previous Episodes):</b> Rs. ${fmtLkr(C.archiveFull)} (1m/2m), Rs. ${fmtLkr(C.archive3m)} (${C.disc3mPct}% off on 3m), Rs. ${fmtLkr(C.archive6m)} (${C.disc6mPct}% off on 6m), or <b>FREE</b> on the 1-Year plan (Rs. ${fmtLkr(C.annualRate)}).<br><br>` +
+              `✨ <b>Continuous Renewal Perk:</b> Pay for Archive once — renew your monthly fee within <b>${C.graceDays} days</b> of expiry and Archive stays <b>FREE</b>! Skipping past ${C.graceDays} days resets Archive to paid again.`,
+            actions: [
+              { label: "🏛️ Claim / Upgrade Archive", type: "url", url: C.archiveBotUrl },
+              { label: "💎 VIP Rates", type: "ask", query: "VIP rates" }
+            ]
+          }
+        : {
+            html:
+              `🏛️ <b>Main VIP සහ Archive Vault වෙනස</b><br>` +
+              `• <b>Main Only (රු. ${fmtLkr(C.monthlyRate)}/මසකට):</b> වත්මන් මාසයේ සහ ඉදිරියට එන කොටස් පමණි (සෑම මසකම 1 වනදා පැරණි කොටස් Main නාලිකාවෙන් ඉවත් වේ).<br>` +
+              `• <b>Archive Vault (සියලු පැරණි කොටස්):</b> මාස 1/2ට රු. ${fmtLkr(C.archiveFull)}, මාස 3ට රු. ${fmtLkr(C.archive3m)} (${C.disc3mPct}% වට්ටම), මාස 6ට රු. ${fmtLkr(C.archive6m)} (${C.disc6mPct}% වට්ටම) — <b>වාර්ෂික (1 Year) පැකේජයට Archive නොමිලේ!</b><br><br>` +
+              `✨ <b>අඛණ්ඩ අලුත් කිරීමේ වාසිය:</b> එක් වරක් Archive ගෙවූ පසු, දින <b>${C.graceDays}ක් ඇතුළත</b> අඛණ්ඩව මාසික ගාස්තුව අලුත් කරන තුරු Archive නොමිලේ!`,
+            actions: [
+              { label: "🏛️ Archive Link ලබාගන්න", type: "url", url: C.archiveBotUrl },
+              { label: "💎 VIP ගාස්තු", type: "ask", query: "VIP ගාස්තු කීයද?" }
+            ]
+          };
+    }
+
+    // 10. VIP Pricing & Payment Methods
+    if (/(price|rate|fee|cost|join|subscribe|vip|pay|bank|account|card|payable|founder|annual|gaana|gana|keeyada|kiyada|kohomada|salli|gewanne|ගාස්තු|ගාන|කීයද|සම්බන්ධ|ගෙවීම්|බැංකු|කාඩ්|250|600)/i.test(q)) {
+      return lang === "en"
+        ? {
+            html:
+              `💎 <b>Him &amp; Him VIP Plans &amp; How to Join</b><br>` +
+              `• <b>Main VIP (Current Episodes):</b> Rs. ${fmtLkr(C.monthlyRate)}/mo<br>` +
+              `• <b>1 Month + Archive Vault:</b> Rs. ${fmtLkr(C.monthlyRate + C.archiveFull)} <i>(Archive stays FREE on continuous monthly renewals)</i><br>` +
+              `• <b>1 Year + FREE Archive:</b> Rs. ${fmtLkr(C.annualRate)}<br>` +
+              `• <b>👑 Founders:</b> Rs. ${fmtLkr(C.founderMonthly)}/mo + FREE Archive<br><br>` +
+              `🏦 <b>Bank:</b> ${C.bankName} • Acc: <code>${C.bankAccount}</code> • ${C.bankHolder} (${C.bankBranch})<br>` +
+              `💳 <b>Card:</b> Visa / Mastercard via PAYable inside the VIP Bot.<br>` +
+              `📸 Send 1 receipt screenshot in <b>@himandhim_vip_bot</b> (${C.hoursEn}).`,
+            actions: [
+              { label: "👑 Open VIP Bot", type: "url", url: C.botUrl },
+              { label: "🏛️ Archive Rules", type: "ask", query: "Archive rules" }
+            ]
+          }
+        : {
+            html:
+              `💎 <b>Him &amp; Him VIP ගාස්තු සහ සම්බන්ධ වන ආකාරය</b><br>` +
+              `• <b>Main VIP (වත්මන් කොටස්):</b> මසකට රු. ${fmtLkr(C.monthlyRate)}<br>` +
+              `• <b>මාස 1 + Archive Vault:</b> රු. ${fmtLkr(C.monthlyRate + C.archiveFull)} <i>(අඛණ්ඩව අලුත් කරන තුරු Archive නොමිලේ)</i><br>` +
+              `• <b>වාර්ෂික (1 Year + Archive නොමිලේ):</b> රු. ${fmtLkr(C.annualRate)}<br>` +
+              `• <b>👑 පැරණි Founders:</b> මසකට රු. ${fmtLkr(C.founderMonthly)} + Archive නොමිලේ<br><br>` +
+              `🏦 <b>බැංකුව:</b> ${C.bankName} • ගිණුම් අංකය: <code>${C.bankAccount}</code> • ${C.bankHolder} (${C.bankBranch})<br>` +
+              `💳 <b>Card:</b> VIP Bot හරහා Visa / Mastercard මගින් ගෙවිය හැක.<br>` +
+              `📸 ගෙවීමෙන් පසු <b>@himandhim_vip_bot</b> වෙත රිසිට්පත එවන්න (${C.hoursSi}).`,
+            actions: [
+              { label: "👑 VIP Bot වෙත යන්න", type: "url", url: C.botUrl },
+              { label: "🏛️ Archive විස්තර", type: "ask", query: "Archive විස්තර" }
+            ]
+          };
+    }
+
+    // 11. Working Hours / Receipts / Grace Period
+    if (/(hour|working|approve|pending|slip|receipt|expire|grace|wait|10\s*am|10\s*pm|welawa|parakku|වේලාව|රිසිට්|අනුමත|කල්\s*ඉකුත්)/i.test(q)) {
+      return lang === "en"
+        ? {
+            html:
+              `🕙 <b>Approval Hours &amp; Renewals</b><br>` +
+              `• <b>Admin Approvals:</b> ${C.hoursEn} (once active, channels, songs &amp; novels work 24/7).<br>` +
+              `• <b>Grace Period:</b> ${C.graceDays} days after expiry to keep your locked rate &amp; free Archive.<br>` +
+              `• <b>Receipts:</b> 1 payment receipt per day inside <b>@himandhim_vip_bot</b>.`,
+            actions: [{ label: "🪪 Check My VIP Status", type: "ask", query: "My status" }]
+          }
+        : {
+            html:
+              `🕙 <b>ක්‍රියාත්මක වේලාවන් සහ අලුත් කිරීම්</b><br>` +
+              `• <b>Admin අනුමත කිරීම්:</b> ${C.hoursSi} (සක්‍රිය කළ පසු 24/7 නැරඹිය හැක).<br>` +
+              `• <b>සහන කාලය:</b> කාලය අවසන් වී දින ${C.graceDays}ක් ඇතුළත අලුත් කිරීමෙන් ඔබගේ ගාස්තුව සහ නොමිලේ Archive රැකගත හැක.`,
+            actions: [{ label: "🪪 මගේ තත්ත්වය බලන්න", type: "ask", query: "මගේ විස්තර" }]
+          };
+    }
+
+    // 12. Watching Issues / 18+ Skip / VIP Login
+    if (/(18\+|age|skip|login|verify|telegram|cant\s*watch|not\s*working|not\s*opening|error|බලන්න\s*බෑ|වැඩ\s*නෑ|විවෘත)/i.test(q)) {
+      return lang === "en"
+        ? {
+            html:
+              `🛠️ <b>Watching Episodes &amp; VIP Verification Help</b><br>` +
+              `• Full episodes open inside our private Telegram VIP channels (you must join Main VIP / Archive Vault via your 1-time bot link).<br>` +
+              `• Already VIP? Tap <b>Verify VIP Login</b> below once to skip the 18+ popup and unlock all VIP Songs &amp; Novel Chapters.`,
+            actions: [
+              { label: "👑 Verify VIP Login", type: "url", url: C.vipLoginBotUrl },
+              { label: "🏛️ Claim Archive Link", type: "url", url: C.archiveBotUrl }
+            ]
+          }
+        : {
+            html:
+              `🛠️ <b>කොටස් නැරඹීම සහ VIP තහවුරු කිරීම</b><br>` +
+              `• සම්පූර්ණ කොටස් විවෘත වන්නේ Telegram VIP නාලිකා තුළය (Main VIP / Archive Vault වෙත සම්බන්ධ වී සිටිය යුතුය).<br>` +
+              `• දැනටමත් VIP නම්, 18+ දැන්වීම මඟ හැරීමට සහ ගීත/නවකතා සක්‍රිය කිරීමට පහත බොත්තම එක් වරක් ඔබන්න.`,
+            actions: [
+              { label: "👑 VIP තහවුරු කරන්න", type: "url", url: C.vipLoginBotUrl },
+              { label: "🏛️ Archive Link", type: "url", url: C.archiveBotUrl }
+            ]
+          };
+    }
+
+    // 13. Short Dramas
+    if (/(short|keti|කෙටි|asammathe|අසම්මත)/i.test(q)) {
+      const sh = getShortDramas();
+      return {
+        html: lang === "en"
+          ? `⚡ We have <b>${sh.length}</b> Short Drama(s) ready to stream. Tap below!`
+          : `⚡ කෙටි නාට්‍ය <b>${sh.length}</b>ක් දැනට නැරඹිය හැක. පහත බොත්තම ඔබන්න!`,
+        actions: [{ label: lang === "en" ? "⚡ Short Dramas" : "⚡ කෙටි නාට්‍ය", type: "section", target: "shorts" }]
+      };
+    }
+
+    // 14. All Dramas Catalog / How to Watch
+    if (/(drama|dramas|series|list|all|katha|කතා|ongoing|completed|watch)/i.test(q)) {
+      const ds = getDramas();
+      const lines = ds.map((d) => {
+        const eps = (d.seasons || []).reduce((a, s) => a + ((s.episodes && s.episodes.length) || 0), 0);
+        const nm = lang === "en" ? `${d.titleEn} (${d.titleSi})` : `${d.titleSi} (${d.titleEn})`;
+        return `• <b>${escHtml(nm)}</b> — ${statusLabel(d.status, lang)} (${eps})`;
+      }).join("<br>");
+      return {
+        html: lang === "en"
+          ? `🎬 <b>Him &amp; Him Dramas (${ds.length})</b><br>${lines}<br><br><i>Tap any drama poster to see seasons &amp; episodes, or type a drama name here!</i>`
+          : `🎬 <b>Him &amp; Him කතා මාලා (${ds.length})</b><br>${lines}<br><br><i>ඕනෑම කතාවක පෝස්ටරය මත ඔබා කොටස් බලන්න, නැතහොත් කතාවේ නම මෙහි ටයිප් කරන්න!</i>`,
+        actions: [
+          { label: lang === "en" ? "🎬 Browse Dramas" : "🎬 කතා මාලා බලන්න", type: "section", target: "dramas" },
+          { label: lang === "en" ? "📅 Sunday Schedule" : "📅 ඉරිදා කාලසටහන", type: "ask", query: lang === "en" ? "Sunday schedule" : "ඉරිදා කාලසටහන" }
+        ]
+      };
+    }
+
+    // 15. Greetings / Help Menu
+    if (/^(hi|hello|hey|halo|helo|hima|හිමා|who\s*are\s*you|ayubowan|gm|gn|help|menu|start|හායි|හෙලෝ|ආයුබෝවන්|උදව්)[\s\!\.\?]*$/i.test(q)) {
+      return getWelcomeReply(lang);
+    }
+
+    // 16. All-Around Fallback Menu
+    return {
+      isFallback: true,
+      html: lang === "en"
+        ? `👦🏻 I'm <b>Hima</b>, your all-around helper! Pick a topic or type a drama/novel name:<br>` +
+          `• 🪪 <b>My Status</b> (VIP pass, reading &amp; watch progress)<br>` +
+          `• 📖 <b>How to Read Novels</b> &amp; ✍️ <b>Submit Subscriber Novels</b><br>` +
+          `• 🎧 <b>How to Listen to Songs</b> &amp; unlock VIP tracks<br>` +
+          `• 🗓️ <b>Sunday Schedule</b>, 💎 <b>VIP Rates</b> &amp; 🏛️ <b>Archive Rules</b>`
+        : `👦🏻 මම <b>හිමා (Hima)</b> — ඔබේ සම්පූර්ණ සහායක! පහත ඕනෑම දෙයක් තෝරන්න හෝ කතාවක නම ටයිප් කරන්න:<br>` +
+          `• 🪪 <b>මගේ තත්ත්වය</b> (VIP කාලය, නවකතා සහ නාට්‍ය විස්තර)<br>` +
+          `• 📖 <b>නවකතා කියවන ආකාරය</b> &amp; ✍️ <b>ඔබේ නවකතා එවන ආකාරය</b><br>` +
+          `• 🎧 <b>ගීත අසන ආකාරය</b> සහ VIP ගීත සක්‍රිය කිරීම<br>` +
+          `• 🗓️ <b>ඉරිදා කාලසටහන</b>, 💎 <b>VIP ගාස්තු</b> &amp; 🏛️ <b>Archive විස්තර</b>`,
+      actions: [
+        { label: lang === "en" ? "🪪 My Status" : "🪪 මගේ තත්ත්වය", type: "ask", query: lang === "en" ? "My status" : "මගේ විස්තර" },
+        { label: lang === "en" ? "📖 Read Novels" : "📖 නවකතා කියවීම", type: "ask", query: lang === "en" ? "How to read novels?" : "නවකතා කියවන්නේ කොහොමද?" },
+        { label: lang === "en" ? "🎧 Listen Songs" : "🎧 ගීත ඇසීම", type: "ask", query: lang === "en" ? "How to listen to songs?" : "ගීත අසන්නේ කොහොමද?" },
+        { label: lang === "en" ? "✍️ Post Novel" : "✍️ නවකතා එවීම", type: "ask", query: lang === "en" ? "How to submit a novel?" : "නවකතාවක් එවන්නේ කොහොමද?" }
+      ]
+    };
+  }
+
+  async function resolveReply(text) {
+    const local = buildReply(text);
+    if (!local.isFallback || !HIMA_CFG.aiEndpoint) return local;
+    try {
+      const res = await fetch(HIMA_CFG.aiEndpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text, lang: detectReplyLang(text), assistant: "Hima" })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.reply) {
+          return { html: escHtml(data.reply).replace(/\n/g, "<br>"), actions: local.actions };
+        }
+      }
+    } catch (e) {}
+    return local;
+  }
+
+  // --------------------------------------------------------------------------
+  // IN-APP ACTIONS
+  // --------------------------------------------------------------------------
+  function closeOtherModalsIfNavigating() {
+    ["hh-fantasy-modal", "hh-novel-reader-modal", "hh-nr-privacy-curtain"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.remove();
+    });
+  }
+
+  function runAction(act) {
+    playTap();
+    if (!act) return;
+    if (act.type === "onboard_lang" && (act.lang === "si" || act.lang === "en")) {
+      saveHimaProfile({ lang: act.lang });
+      appendMsg("user", act.lang === "si" ? "සිංහල (Sinhala)" : "English", [], act.lang, false);
+      if (!himaProfile.name) {
+        promptNameStep(false);
+      } else {
+        onboardingStep = null;
+        syncLangUI();
+        const w = getWelcomeReply(act.lang);
+        appendMsg("bot", w.html, w.actions, act.lang, true);
+      }
+      return;
+    }
+    if (act.type === "onboard_name" && act.name) {
+      appendMsg("user", escHtml(act.name), [], getAppLang(), false);
+      completeNameStep(act.name);
+      return;
+    }
+    if (act.type === "ask" && act.query) {
+      sendMessage(act.query);
+      return;
+    }
+    if (act.type === "resync_vip") {
+      runVipResyncAction();
+      return;
+    }
+    if (act.type === "unmute_audio") {
+      runUnmuteAudioAction();
+      return;
+    }
+    if (act.type === "diagnose" && act.topic) {
+      const lang = getAppLang();
+      const diag = diagnoseAndSolveProblem(act.topic, lang);
+      appendMsg("bot", diag.html, diag.actions || [], lang, true);
+      return;
+    }
+    stopHimaSpeech();
+    if (act.type === "url" && act.url) {
+      openExternalUrl(act.url);
+      return;
+    }
+    if (act.type === "novel" && act.novelId) {
+      closeDrawer();
+      if (typeof window.openBLNovelReader === "function") {
+        window.openBLNovelReader(act.novelId);
+      }
+      return;
+    }
+    if (act.type === "drama" && typeof act.dramaIndex === "number") {
+      closeDrawer();
+      const nr = document.getElementById("hh-novel-reader-modal");
+      if (nr) nr.remove();
+      if (typeof window.openFantasyDramaModal === "function") {
+        window.openFantasyDramaModal(act.dramaIndex, 0);
+      } else if (typeof openDrama === "function") {
+        openDrama(act.dramaIndex, 0);
+      }
+      return;
+    }
+    if (act.type === "section") {
+      closeDrawer();
+      closeOtherModalsIfNavigating();
+      if (typeof showHome === "function") {
+        try { showHome(); } catch (e) {}
+      }
+      setTimeout(() => {
+        const targets = {
+          sunday: document.getElementById("hh-sunday-billboard-section"),
+          dramas: document.getElementById("hh-drama-filter-bar") || document.getElementById("drama-grid"),
+          shorts: document.getElementById("hh-short-dramas-section"),
+          ost: document.getElementById("hh-audio-albums-section"),
+          novels: document.getElementById("hh-novels-section")
+        };
+        const el = targets[act.target];
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 90);
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // UI STYLES & MOUNTING (Z-INDEX ABOVE NOVEL READER & DRAMA MODAL)
+  // --------------------------------------------------------------------------
+  function injectStyles() {
+    if (document.getElementById("hh-hima-styles")) return;
+    const st = document.createElement("style");
+    st.id = "hh-hima-styles";
+    st.textContent = `
+      #hh-hima-fab {
+        position: fixed; right: 14px; bottom: 76px; z-index: 9960;
+        display: inline-flex; align-items: center; gap: 8px;
+        padding: 5px 13px 5px 5px; border-radius: 999px;
+        border: 1.5px solid rgba(46, 230, 214, 0.85);
+        background: linear-gradient(135deg, rgba(24, 15, 48, 0.96), rgba(48, 16, 66, 0.96));
+        color: #ffffff; font-size: 12px; font-weight: 800;
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.82), 0 0 18px rgba(46, 230, 214, 0.35);
+        cursor: pointer; transition: bottom 0.22s ease, transform 0.15s ease, opacity 0.2s ease;
+      }
+      #hh-hima-fab:active { transform: scale(0.95); }
+      #hh-hima-fab.is-hidden { opacity: 0; pointer-events: none; transform: scale(0.85); }
+
+      .hh-hima-fab-av-wrap {
+        position: relative; width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+        background: linear-gradient(135deg, #2ee6d6, #ee5db7); padding: 1.5px;
+      }
+      .hh-hima-fab-av, .hh-hima-fab-av-fb {
+        width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block;
+        background: #140c28; align-items: center; justify-content: center; font-size: 17px;
+      }
+      .hh-hima-online {
+        position: absolute; right: 0; bottom: 0; width: 9px; height: 9px; border-radius: 50%;
+        background: #2ee6d6; border: 1.5px solid #140c28; box-shadow: 0 0 8px #2ee6d6;
+      }
+
+      #hh-hima-backdrop {
+        position: fixed; inset: 0; z-index: 9980; display: none;
+        align-items: flex-end; justify-content: center; padding: 10px;
+        background: rgba(5, 3, 12, 0.84);
+        backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      }
+      #hh-hima-backdrop.is-open { display: flex; }
+
+      .hh-hima-shell {
+        width: 100%; max-width: 480px; height: min(83dvh, 640px);
+        display: flex; flex-direction: column; border-radius: 22px; overflow: hidden;
+        background: linear-gradient(180deg, #160e2a 0%, #0a0616 100%);
+        border: 1.5px solid rgba(46, 230, 214, 0.6);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.94), 0 0 30px rgba(238, 93, 183, 0.24);
+      }
+
+      .hh-hima-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        padding: 11px 12px;
+        background: linear-gradient(135deg, rgba(46, 230, 214, 0.18), rgba(238, 93, 183, 0.2));
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12); flex-shrink: 0;
+      }
+      .hh-hima-head-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+      .hh-hima-hdr-av-wrap {
+        position: relative; width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
+        background: linear-gradient(135deg, #2ee6d6, #ee5db7); padding: 2px;
+      }
+      .hh-hima-hdr-av, .hh-hima-hdr-av-fb {
+        width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block;
+        background: #140c28; align-items: center; justify-content: center; font-size: 20px;
+      }
+      .hh-hima-name { font-size: 13.5px; font-weight: 800; color: #ffffff; line-height: 1.2; }
+      .hh-hima-sub { font-size: 10.5px; font-weight: 700; color: #8ff7ee; }
+
+      .hh-hima-head-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+      .hh-hima-lang-pill {
+        display: inline-flex; background: rgba(0, 0, 0, 0.35);
+        border: 1px solid rgba(46, 230, 214, 0.45); border-radius: 999px; padding: 2px;
+      }
+      .hh-hima-lbtn {
+        border: none; background: transparent; color: #cfc7e6;
+        font-size: 10.5px; font-weight: 800; padding: 4px 8px; border-radius: 999px; cursor: pointer;
+      }
+      .hh-hima-lbtn.is-active {
+        background: linear-gradient(135deg, #ee5db7, #ff6d00); color: #ffffff;
+      }
+      .hh-hima-voice-btn {
+        width: 32px; height: 32px; border-radius: 50%;
+        border: 1px solid rgba(46, 230, 214, 0.55); background: rgba(46, 230, 214, 0.16);
+        color: #8ff7ee; font-size: 14px; display: inline-flex; align-items: center; justify-content: center;
+        cursor: pointer; transition: all 0.18s ease;
+      }
+      .hh-hima-voice-btn.is-muted {
+        border-color: rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.06);
+        color: rgba(255, 255, 255, 0.55);
+      }
+      .hh-hima-close {
+        width: 32px; height: 32px; border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.08);
+        color: #ffffff; font-size: 14px; font-weight: 800; cursor: pointer;
+      }
+      .hh-hima-bub-tools {
+        display: flex; justify-content: flex-end; margin-top: 6px;
+      }
+      .hh-hima-speak-btn {
+        padding: 2px 8px; border-radius: 999px;
+        border: 1px solid rgba(46, 230, 214, 0.35); background: rgba(46, 230, 214, 0.1);
+        color: #8ff7ee; font-size: 10px; font-weight: 800; cursor: pointer;
+      }
+      .hh-hima-speak-btn.is-speaking {
+        border-color: #ee5db7; background: rgba(238, 93, 183, 0.28); color: #ffffff;
+      }
+
+      /* Live Status Strip */
+      .hh-hima-status-strip {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        padding: 6px 12px; font-size: 10.5px; font-weight: 700;
+        color: #e4dcf5; background: rgba(46, 230, 214, 0.08);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08); flex-shrink: 0;
+      }
+      .hh-hima-status-left {
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+      }
+      .hh-hima-status-btn {
+        flex-shrink: 0; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(255, 209, 102, 0.5);
+        background: rgba(255, 209, 102, 0.14); color: #ffe29a; font-size: 10px; font-weight: 800; cursor: pointer;
+      }
+
+      .hh-hima-chips {
+        display: flex; gap: 7px; overflow-x: auto; padding: 8px 12px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08); background: rgba(9, 6, 20, 0.72);
+        scrollbar-width: none; flex-shrink: 0;
+      }
+      .hh-hima-chips::-webkit-scrollbar { display: none; }
+      .hh-hima-chip {
+        flex: 0 0 auto; padding: 6px 11px; border-radius: 999px;
+        border: 1px solid rgba(46, 230, 214, 0.42); background: rgba(46, 230, 214, 0.1);
+        color: #d8faf7; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;
+      }
+
+      .hh-hima-msgs {
+        flex: 1; overflow-y: auto; padding: 12px;
+        display: flex; flex-direction: column; gap: 10px;
+      }
+      .hh-hima-row { display: flex; align-items: flex-end; gap: 7px; max-width: 92%; }
+      .hh-hima-row.is-user { align-self: flex-end; justify-content: flex-end; }
+      .hh-hima-row.is-bot { align-self: flex-start; }
+
+      .hh-hima-mini-av, .hh-hima-mini-av-fb {
+        width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+        border: 1px solid rgba(46, 230, 214, 0.55); background: #140c28;
+        display: block; align-items: center; justify-content: center; font-size: 12px;
+      }
+      .hh-hima-bubble {
+        padding: 10px 12px; border-radius: 16px; font-size: 12.2px; line-height: 1.55; word-break: break-word;
+      }
+      .hh-hima-row.is-bot .hh-hima-bubble {
+        color: #efeaf9; background: linear-gradient(155deg, rgba(30, 20, 56, 0.96), rgba(16, 10, 32, 0.98));
+        border: 1px solid rgba(255, 255, 255, 0.14); border-bottom-left-radius: 5px;
+      }
+      .hh-hima-row.is-user .hh-hima-bubble {
+        color: #ffffff; background: linear-gradient(135deg, #ee5db7 0%, #ff6d00 100%);
+        border-bottom-right-radius: 5px; font-weight: 600;
+      }
+      .hh-hima-bubble code {
+        padding: 1px 5px; border-radius: 5px; background: rgba(46, 230, 214, 0.16);
+        color: #8ff7ee; font-family: monospace; font-size: 11.5px;
+      }
+      .hh-hima-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+      .hh-hima-act-btn {
+        padding: 6px 10px; border-radius: 10px;
+        border: 1px solid rgba(255, 209, 102, 0.48);
+        background: linear-gradient(135deg, rgba(238, 93, 183, 0.26), rgba(46, 230, 214, 0.2));
+        color: #ffffff; font-size: 11px; font-weight: 800; cursor: pointer;
+      }
+
+      .hh-hima-input-row {
+        display: flex; align-items: center; gap: 8px;
+        padding: 10px 12px calc(10px + env(safe-area-inset-bottom)) 12px;
+        background: rgba(9, 6, 20, 0.96); border-top: 1px solid rgba(255, 255, 255, 0.12); flex-shrink: 0;
+      }
+      .hh-hima-input {
+        flex: 1; min-width: 0; padding: 10px 13px; border-radius: 14px;
+        border: 1px solid rgba(238, 93, 183, 0.4); background: rgba(255, 255, 255, 0.06);
+        color: #ffffff; font-size: 12.5px; outline: none;
+        user-select: text !important; -webkit-user-select: text !important;
+      }
+      .hh-hima-input::placeholder { color: rgba(210, 200, 232, 0.65); }
+      .hh-hima-input:focus { border-color: #2ee6d6; }
+      .hh-hima-send {
+        padding: 10px 14px; border-radius: 13px; border: none;
+        background: linear-gradient(135deg, #2ee6d6 0%, #8b5cf6 100%);
+        color: #ffffff; font-size: 12.5px; font-weight: 900; cursor: pointer; flex-shrink: 0;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  function renderStatusStrip() {
+    const leftEl = document.getElementById("hh-hima-status-left");
+    const btnEl = document.getElementById("hh-hima-status-btn");
+    if (!leftEl || !btnEl) return;
+
+    const lang = getAppLang();
+    const ctx = getLiveUserContext();
+
+    const vipBadge = ctx.isVip
+      ? (lang === "en" ? `👑 VIP${ctx.expiryLabel ? " • " + ctx.expiryLabel : ""}` : `👑 VIP සක්‍රියයි`)
+      : (lang === "en" ? "👤 Guest Mode" : "👤 Guest");
+
+    const where =
+      ctx.screen === "novel_reader"
+        ? `📖 ${ctx.currentTitle || (lang === "en" ? "Novel Reader" : "නවකතා")}`
+        : ctx.screen === "drama_detail"
+        ? `🎬 ${ctx.currentTitle || (lang === "en" ? "Drama" : "නාට්‍යය")}`
+        : ctx.isPlayingAudio
+        ? `🎧 ${ctx.currentSongTitle || (lang === "en" ? "Playing Song" : "ගීතය")}`
+        : (lang === "en" ? "🏠 Home" : "🏠 මුල් පිටුව");
+
+    const nameTag = himaProfile.name ? `👋 ${himaProfile.name}  |  ` : "";
+    leftEl.textContent = `${nameTag}${vipBadge}  |  ${where}`;
+    btnEl.textContent = lang === "en" ? "My Status" : "මගේ තත්ත්වය";
+  }
+
+  function renderChips() {
+    const wrap = document.getElementById("hh-hima-chips");
+    if (!wrap) return;
+    if (onboardingStep) {
+      wrap.style.display = "none";
+      return;
+    }
+    wrap.style.display = "flex";
+    const lang = getAppLang();
+    const ctx = getLiveUserContext();
+
+    let chips;
+    if (ctx.screen === "novel_reader") {
+      chips = lang === "en"
+        ? [
+            { label: "🔧 Fix a Problem", q: "Fix a problem" },
+            { label: "📖 How to Read Novels", q: "How to read novels?" },
+            { label: "✍️ Post My Novel", q: "How to submit a novel?" },
+            { label: "🪪 My Status", q: "My status" },
+            { label: "🎧 Listen Songs", q: "How to listen to songs?" },
+            { label: "💎 VIP Rates", q: "VIP rates" }
+          ]
+        : [
+            { label: "🔧 ගැටළු විසඳන්න", q: "ගැටළු විසඳන්න" },
+            { label: "📖 නවකතා කියවීම", q: "නවකතා කියවන්නේ කොහොමද?" },
+            { label: "✍️ නවකතාවක් එවන්න", q: "නවකතාවක් එවන්නේ කොහොමද?" },
+            { label: "🪪 මගේ තත්ත්වය", q: "මගේ විස්තර" },
+            { label: "🎧 ගීත ඇසීම", q: "ගීත අසන්නේ කොහොමද?" },
+            { label: "💎 VIP ගාස්තු", q: "VIP ගාස්තු කීයද?" }
+          ];
+    } else {
+      chips = lang === "en"
+        ? [
+            { label: "🔧 Fix a Problem", q: "Fix a problem" },
+            { label: "🪪 My Status", q: "My status" },
+            { label: "📖 Read Novels", q: "How to read novels?" },
+            { label: "🎧 Listen Songs", q: "How to listen to songs?" },
+            { label: "✍️ Post Novel", q: "How to submit a novel?" },
+            { label: "📅 Sunday Schedule", q: "Sunday schedule" },
+            { label: "💎 VIP Rates", q: "VIP rates" },
+            { label: "🏛️ Archive Rules", q: "Archive rules" }
+          ]
+        : [
+            { label: "🔧 ගැටළු විසඳන්න", q: "ගැටළු විසඳන්න" },
+            { label: "🪪 මගේ තත්ත්වය", q: "මගේ විස්තර" },
+            { label: "📖 නවකතා කියවීම", q: "නවකතා කියවන්නේ කොහොමද?" },
+            { label: "🎧 ගීත ඇසීම", q: "ගීත අසන්නේ කොහොමද?" },
+            { label: "✍️ නවකතා එවීම", q: "නවකතාවක් එවන්නේ කොහොමද?" },
+            { label: "📅 ඉරිදා කාලසටහන", q: "ඉරිදා කාලසටහන" },
+            { label: "💎 VIP ගාස්තු", q: "VIP ගාස්තු කීයද?" },
+            { label: "🏛️ Archive විස්තර", q: "Archive විස්තර" }
+          ];
+    }
+
+    wrap.innerHTML = "";
+    chips.forEach((c) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "hh-hima-chip";
+      btn.textContent = c.label;
+      btn.addEventListener("click", () => sendMessage(c.q));
+      wrap.appendChild(btn);
+    });
+  }
+
+  function syncLangUI() {
+    const lang = getAppLang();
+    const fabTxt = document.getElementById("hh-hima-fab-txt");
+    const hdrName = document.getElementById("hh-hima-name");
+    const hdrSub = document.getElementById("hh-hima-sub");
+    const inp = document.getElementById("hh-hima-input");
+    const btn = document.getElementById("hh-hima-send");
+    const btnSi = document.getElementById("hh-hima-l-si");
+    const btnEn = document.getElementById("hh-hima-l-en");
+
+    if (fabTxt) fabTxt.textContent = lang === "en" ? `Ask ${HIMA_CFG.nameEn}` : `${HIMA_CFG.nameSi} • උදව්`;
+    if (hdrName) hdrName.textContent = lang === "en" ? `${HIMA_CFG.nameEn} • All-Around Guide` : `${HIMA_CFG.nameSi} (${HIMA_CFG.nameEn}) • සහායක`;
+    if (hdrSub) hdrSub.textContent = lang === "en" ? "Online • English & සිංහල" : "සක්‍රියයි • සිංහල & English";
+    if (inp) inp.placeholder = lang === "en" ? "Ask Hima: novels, songs, status, VIP..." : "නවකතා, ගීත, VIP ගැන හිමාගෙන් අහන්න...";
+    if (btn) btn.textContent = lang === "en" ? "Send" : "යවන්න";
+    if (btnSi) btnSi.classList.toggle("is-active", lang === "si");
+    if (btnEn) btnEn.classList.toggle("is-active", lang === "en");
+
+    const vBtn = document.getElementById("hh-hima-voice-btn");
+    if (vBtn) {
+      vBtn.classList.toggle("is-muted", !himaProfile.voiceOn);
+      vBtn.textContent = himaProfile.voiceOn ? "🔊" : "🔇";
+      vBtn.title = himaProfile.voiceOn
+        ? (lang === "en" ? "Voice ON (Tap to mute)" : "හඬ සක්‍රියයි (නිහඬ කිරීමට ඔබන්න)")
+        : (lang === "en" ? "Voice OFF (Tap to unmute)" : "හඬ නිහඬයි (සක්‍රිය කිරීමට ඔබන්න)");
+    }
+
+    if (inp && onboardingStep === "name") {
+      inp.placeholder = lang === "en" ? "Type your name here..." : "ඔබේ නම මෙහි ටයිප් කරන්න...";
+    } else if (inp && onboardingStep === "lang") {
+      inp.placeholder = "Tap Sinhala or English above...";
+    }
+
+    renderStatusStrip();
+    renderChips();
+  }
+
+  function appendMsg(role, htmlBody, actions, speakLang, autoSpeak) {
+    const box = document.getElementById("hh-hima-msgs");
+    if (!box) return;
+
+    const row = document.createElement("div");
+    row.className = `hh-hima-row ${role === "user" ? "is-user" : "is-bot"}`;
+    if (role === "bot") {
+      row.appendChild(makeAvatarElement("hh-hima-mini-av", "hh-hima-mini-av-fb"));
+    }
+
+    const bub = document.createElement("div");
+    bub.className = "hh-hima-bubble";
+    bub.innerHTML = htmlBody;
+
+    if (role === "bot" && Array.isArray(actions) && actions.length > 0) {
+      const aw = document.createElement("div");
+      aw.className = "hh-hima-acts";
+      actions.forEach((a) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "hh-hima-act-btn";
+        b.textContent = a.label;
+        b.addEventListener("click", () => runAction(a));
+        aw.appendChild(b);
+      });
+      bub.appendChild(aw);
+    }
+
+    let speakBtn = null;
+    if (role === "bot") {
+      const effLang = speakLang || getAppLang();
+      const tools = document.createElement("div");
+      tools.className = "hh-hima-bub-tools";
+      speakBtn = document.createElement("button");
+      speakBtn.type = "button";
+      speakBtn.className = "hh-hima-speak-btn";
+      speakBtn.textContent = effLang === "en" ? "🔊 Listen" : "🔊 අසන්න";
+      speakBtn.addEventListener("click", () => {
+        if (speakBtn.classList.contains("is-speaking")) {
+          stopHimaSpeech();
+        } else {
+          speakHimaText(htmlBody, effLang, true, speakBtn);
+        }
+      });
+      tools.appendChild(speakBtn);
+      bub.appendChild(tools);
+    }
+
+    row.appendChild(bub);
+    box.appendChild(row);
+    box.scrollTop = box.scrollHeight;
+
+    if (role === "bot" && autoSpeak !== false && himaProfile.voiceOn) {
+      speakHimaText(htmlBody, speakLang || getAppLang(), false, speakBtn);
+    }
+  }
+
+  async function sendMessage(raw) {
+    const txt = (raw || "").trim();
+    if (!txt) return;
+    playTap();
+    appendMsg("user", escHtml(txt), [], getAppLang(), false);
+
+    if (onboardingStep === "lang") {
+      if (/(sinhala|සිංහල|\bsi\b)/i.test(txt)) {
+        saveHimaProfile({ lang: "si" });
+        if (!himaProfile.name) {
+          promptNameStep(false);
+        } else {
+          onboardingStep = null;
+          syncLangUI();
+          const w = getWelcomeReply("si");
+          appendMsg("bot", w.html, w.actions, "si", true);
+        }
+      } else if (/(english|\ben\b)/i.test(txt)) {
+        saveHimaProfile({ lang: "en" });
+        if (!himaProfile.name) {
+          promptNameStep(false);
+        } else {
+          onboardingStep = null;
+          syncLangUI();
+          const w = getWelcomeReply("en");
+          appendMsg("bot", w.html, w.actions, "en", true);
+        }
+      } else {
+        promptLanguageStep();
+      }
+      return;
+    }
+
+    if (onboardingStep === "name") {
+      completeNameStep(txt);
+      return;
+    }
+
+    const rLang = detectReplyLang(txt);
+    const reply = await resolveReply(txt);
+    appendMsg("bot", reply.html, reply.actions || [], rLang, true);
+  }
+
+  function openDrawer() {
+    playTap();
+    const bd = document.getElementById("hh-hima-backdrop");
+    if (!bd) return;
+    isOpen = true;
+    syncLangUI();
+    bd.classList.add("is-open");
+
+    const box = document.getElementById("hh-hima-msgs");
+    if (box && box.children.length === 0) {
+      if (!himaProfile.lang) {
+        promptLanguageStep();
+      } else if (!himaProfile.name) {
+        promptNameStep(false);
+      } else {
+        const lang = getAppLang();
+        const w = getWelcomeReply(lang);
+        appendMsg("bot", w.html, w.actions, lang, true);
+      }
+    }
+    updateFabState();
+  }
+
+  function closeDrawer() {
+    stopHimaSpeech();
+    const bd = document.getElementById("hh-hima-backdrop");
+    if (bd) bd.classList.remove("is-open");
+    isOpen = false;
+    updateFabState();
+  }
+
+  function updateFabState() {
+    const fab = document.getElementById("hh-hima-fab");
+    if (!fab) return;
+
+    // Only hide during 18+ entry gate, privacy curtain, or while Hima itself is open
+    // (Remains accessible inside the Novel Reader AND Drama Modal!)
+    const blockingModal =
+      isOpen ||
+      isElementVisible(document.getElementById("hh-agegate-overlay")) ||
+      isElementVisible(document.getElementById("age-gate-modal")) ||
+      (document.getElementById("hh-nr-privacy-curtain") &&
+        document.getElementById("hh-nr-privacy-curtain").classList.contains("is-active"));
+
+    if (fab.classList.contains("is-hidden") !== blockingModal) {
+      fab.classList.toggle("is-hidden", blockingModal);
+    }
+
+    // Position cleanly above bottom nav, Novel Reader footer, or floating music mini-player
+    const inNovelReader = isElementVisible(document.getElementById("hh-novel-reader-modal"));
+    const mp = document.getElementById("hh-spotify-miniplayer");
+    const mpVisible = !inNovelReader && isElementVisible(mp) && !mp.classList.contains("hh-pro-mp-closed") && mp.offsetHeight > 0;
+    const nextBottom = mpVisible ? `${76 + mp.offsetHeight + 10}px` : (inNovelReader ? "66px" : "76px");
+    if (fab.style.bottom !== nextBottom) {
+      fab.style.bottom = nextBottom;
+    }
+
+    if (isOpen) renderStatusStrip();
+  }
+
+  function mountHima() {
+    injectStyles();
+    if (document.getElementById("hh-hima-fab")) return;
+
+    const fab = document.createElement("button");
+    fab.type = "button";
+    fab.id = "hh-hima-fab";
+    const fabAvWrap = document.createElement("span");
+    fabAvWrap.className = "hh-hima-fab-av-wrap";
+    fabAvWrap.appendChild(makeAvatarElement("hh-hima-fab-av", "hh-hima-fab-av-fb"));
+    const fabDot = document.createElement("span");
+    fabDot.className = "hh-hima-online";
+    fabAvWrap.appendChild(fabDot);
+    const fabTxt = document.createElement("span");
+    fabTxt.id = "hh-hima-fab-txt";
+    fabTxt.textContent = "හිමා • උදව්";
+    fab.appendChild(fabAvWrap);
+    fab.appendChild(fabTxt);
+    fab.addEventListener("click", openDrawer);
+    document.body.appendChild(fab);
+
+    const bd = document.createElement("div");
+    bd.id = "hh-hima-backdrop";
+    bd.innerHTML = `
+      <div class="hh-hima-shell" role="dialog" aria-label="Hima Assistant">
+        <div class="hh-hima-head">
+          <div class="hh-hima-head-left">
+            <div class="hh-hima-hdr-av-wrap" id="hh-hima-hdr-av-host"><span class="hh-hima-online"></span></div>
+            <div style="min-width:0;">
+              <div class="hh-hima-name" id="hh-hima-name">Hima</div>
+              <div class="hh-hima-sub" id="hh-hima-sub">Online</div>
+            </div>
+          </div>
+          <div class="hh-hima-head-right">
+            <button type="button" class="hh-hima-voice-btn" id="hh-hima-voice-btn" title="Voice On/Off">🔊</button>
+            <div class="hh-hima-lang-pill">
+              <button type="button" class="hh-hima-lbtn" id="hh-hima-l-si">සිං</button>
+              <button type="button" class="hh-hima-lbtn" id="hh-hima-l-en">EN</button>
+            </div>
+            <button type="button" class="hh-hima-close" id="hh-hima-close">✕</button>
+          </div>
+        </div>
+        <div class="hh-hima-status-strip">
+          <span class="hh-hima-status-left" id="hh-hima-status-left"></span>
+          <div style="display:flex;gap:5px;flex-shrink:0;">
+            <button type="button" class="hh-hima-status-btn" id="hh-hima-rename-btn" title="Change Name">✏️</button>
+            <button type="button" class="hh-hima-status-btn" id="hh-hima-status-btn">My Status</button>
+          </div>
+        </div>
+        <div class="hh-hima-chips" id="hh-hima-chips"></div>
+        <div class="hh-hima-msgs" id="hh-hima-msgs"></div>
+        <form class="hh-hima-input-row" id="hh-hima-form">
+          <input type="text" class="hh-hima-input" id="hh-hima-input" autocomplete="off" />
+          <button type="submit" class="hh-hima-send" id="hh-hima-send">Send</button>
+        </form>
+      </div>
+    `;
+    document.body.appendChild(bd);
+
+    const hdrHost = bd.querySelector("#hh-hima-hdr-av-host");
+    if (hdrHost) hdrHost.insertBefore(makeAvatarElement("hh-hima-hdr-av", "hh-hima-hdr-av-fb"), hdrHost.firstChild);
+
+    bd.addEventListener("click", (e) => { if (e.target === bd) closeDrawer(); });
+    bd.querySelector("#hh-hima-close").addEventListener("click", closeDrawer);
+    bd.querySelector("#hh-hima-status-btn").addEventListener("click", () => {
+      sendMessage(getAppLang() === "en" ? "My status" : "මගේ විස්තර");
+    });
+
+    bd.querySelector("#hh-hima-voice-btn").addEventListener("click", () => {
+      playTap();
+      const nextOn = !himaProfile.voiceOn;
+      saveHimaProfile({ voiceOn: nextOn });
+      if (!nextOn) stopHimaSpeech();
+      syncLangUI();
+    });
+    bd.querySelector("#hh-hima-rename-btn").addEventListener("click", () => {
+      playTap();
+      promptNameStep(true);
+    });
+    bd.querySelector("#hh-hima-l-si").addEventListener("click", () => {
+      playTap();
+      saveHimaProfile({ lang: "si" });
+      if (onboardingStep === "lang") {
+        if (!himaProfile.name) promptNameStep(false);
+        else { onboardingStep = null; syncLangUI(); }
+      } else {
+        syncLangUI();
+      }
+    });
+    bd.querySelector("#hh-hima-l-en").addEventListener("click", () => {
+      playTap();
+      saveHimaProfile({ lang: "en" });
+      if (onboardingStep === "lang") {
+        if (!himaProfile.name) promptNameStep(false);
+        else { onboardingStep = null; syncLangUI(); }
+      } else {
+        syncLangUI();
+      }
+    });
+    hydrateHimaProfileFromCloud();
+    if (window.speechSynthesis && typeof window.speechSynthesis.getVoices === "function") {
+      try { window.speechSynthesis.getVoices(); } catch (e) {}
+    }
+
+    // Ensure typing in Hima works even while the Novel Reader copy shield is active
+    const inp = bd.querySelector("#hh-hima-input");
+    ["selectstart", "paste", "contextmenu", "keydown"].forEach((evt) => {
+      inp.addEventListener(evt, (e) => e.stopPropagation());
+    });
+
+    bd.querySelector("#hh-hima-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = inp.value;
+      inp.value = "";
+      sendMessage(val);
+    });
+
+    ["lang-si", "lang-en", "gate-lang-si", "gate-lang-en"].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn) {
+        btn.addEventListener("click", () => {
+          chatLang = null;
+          setTimeout(syncLangUI, 40);
+        });
+      }
+    });
+
+    syncLangUI();
+    updateFabState();
+
+    if (uiSyncTimer) clearInterval(uiSyncTimer);
+    uiSyncTimer = setInterval(updateFabState, 400);
+  }
+
+  window.refreshHimaLang = function (lang) {
+    if (lang === "si" || lang === "en") chatLang = lang;
+    syncLangUI();
+  };
+  window.openHimaAssistant = openDrawer;
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mountHima);
+  } else {
+    mountHima();
+  }
+})();
