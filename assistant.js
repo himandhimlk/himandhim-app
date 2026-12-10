@@ -43,7 +43,7 @@
 
     // Optional future Neural Male TTS Server URL (Option B: si-LK-SameeraNeural / en-US-AndrewNeural)
     // Leave "" to use the built-in device male-tuned voice automatically
-    ttsEndpoint: "",
+    ttsEndpoint: "https://pixilondesign-hima-voice.hf.space/tts",
     defaultVoiceOn: true
   };
 
@@ -243,7 +243,7 @@
           body: JSON.stringify({
             text: cleanText,
             lang: effectiveLang,
-            voice: effectiveLang === "si" ? "si-LK-SameeraNeural" : "en-US-AndrewNeural"
+            voice: "Charon"
           })
         });
         if (myToken !== currentSpeakToken) return;
