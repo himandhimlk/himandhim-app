@@ -648,6 +648,129 @@
     } catch {}
   }
 
+  // === HH_BLW_SMART_SAVE_V2 ===
+  async function smartSaveImage(imgSrc, titleText, btnEl) {
+    const si = isSi();
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+    const safeBase =
+      String(titleText || "himandhim_wallpaper")
+        .replace(/[^a-zA-Z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 40) || "himandhim_wallpaper";
+
+    const isDataUrl = /^data:image\//i.test(imgSrc);
+    let absUrl = imgSrc;
+    if (!isDataUrl) {
+      try {
+        absUrl = new URL(imgSrc, window.location.href).href;
+      } catch {}
+    }
+
+    const extMatch = !isDataUrl && absUrl.match(/\.(png|jpe?g|webp)(?:[?#]|$)/i);
+    const ext = isDataUrl ? "png" : extMatch ? extMatch[1].toLowerCase().replace("jpeg", "jpg") : "jpg";
+    const fileName = `${safeBase}.${ext}`;
+
+    const setStatus = (txt) => {
+      if (btnEl) btnEl.textContent = txt;
+    };
+    const defaultLabel = `⬇️ ${si ? "පින්තූරය Save කරන්න" : "Download Image"}`;
+
+    setStatus(si ? "⏳ Save වෙමින් පවතී..." : "⏳ Saving...");
+
+    // 1. Native Telegram Mini App file download (v8.0+, HTTPS URLs)
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (
+      tg &&
+      !isDataUrl &&
+      /^https:\/\//i.test(absUrl) &&
+      typeof tg.downloadFile === "function" &&
+      (!tg.isVersionAtLeast || tg.isVersionAtLeast("8.0"))
+    ) {
+      try {
+        tg.downloadFile({ url: absUrl, file_name: fileName }, (accepted) => {
+          setStatus(accepted ? (si ? "✅ Save වුණා!" : "✅ Download Started!") : defaultLabel);
+        });
+        return;
+      } catch {}
+    }
+
+    // 2. Convert data URL or fetch HTTPS image into a Blob
+    let blob = null;
+    if (isDataUrl) {
+      try {
+        const parts = imgSrc.split(",");
+        const mimeMatch = parts[0].match(/:(.*?);/);
+        const mime = mimeMatch ? mimeMatch[1] : "image/png";
+        const bin = atob(parts[1]);
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        blob = new Blob([arr], { type: mime });
+      } catch {}
+    } else {
+      try {
+        const resp = await fetch(absUrl, { mode: "cors" });
+        if (resp.ok) blob = await resp.blob();
+      } catch {}
+    }
+
+    // 3. Mobile Native Share Sheet (Save to Photos / Gallery)
+    if (blob && isMobile && navigator.share && navigator.canShare) {
+      try {
+        const mime = blob.type || (ext === "png" ? "image/png" : "image/jpeg");
+        const file = new File([blob], fileName, { type: mime });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: titleText || "Him & Him" });
+          setStatus(si ? "✅ සූදානම්!" : "✅ Saved / Shared!");
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") {
+          setStatus(defaultLabel);
+          return;
+        }
+      }
+    }
+
+    // 4. Direct Blob Download (Desktop Chrome/Edge/Firefox & Android browsers)
+    if (blob) {
+      try {
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = fileName;
+        a.style.display = "none";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 8000);
+        setStatus(si ? "✅ Download වුණා!" : "✅ Downloaded!");
+        return;
+      } catch {}
+    }
+
+    // 5. Telegram external browser fallback for cross-origin image URLs
+    if (tg && !isDataUrl && /^https?:\/\//i.test(absUrl) && typeof tg.openLink === "function") {
+      tg.openLink(absUrl);
+      setStatus(si ? "↗️ Browser එකේ විවෘත වුණා" : "↗️ Opened in Browser");
+      return;
+    }
+
+    // 6. Final fallback (e.g. local file:// testing in Chrome)
+    try {
+      const a = document.createElement("a");
+      a.href = absUrl;
+      a.download = fileName;
+      a.target = "_blank";
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setStatus(si ? "↗️ විවෘත වුණා — Save කරගන්න" : "↗️ Opened — Right-click / Long-press to Save");
+    } catch {
+      setStatus(si ? "💡 පින්තූරය Long-Press කර Save කරන්න" : "💡 Long-press image to Save");
+    }
+  }
+
   function showImagePreviewModal(imgSrc, titleText) {
     const old = document.getElementById("hh-blw-img-preview");
     if (old) old.remove();
@@ -663,16 +786,20 @@
         </div>
         <img src="${imgSrc}" class="hh-blw-preview-img" alt="Preview" />
         <div class="hh-blw-preview-tip">
-          ${si ? "💡 දුරකථනයේ Save කරගැනීමට පින්තූරය මත තත්පර 2ක් ඔබාගෙන (Long-Press) Save කරන්න හෝ පහත බොත්තම ඔබන්න." : "💡 Tap Save below, or long-press the image to save directly to your phone gallery."}
+          ${si ? "💡 පහත බොත්තම ඔබා Save කරන්න, නැතිනම් පින්තූරය මත තත්පර 2ක් ඔබාගෙන (Long-Press) Save කරගන්න." : "💡 Tap Save below, or long-press the image to save directly to your gallery."}
         </div>
-        <a href="${imgSrc}" download="himandhim_bl_card.png" class="hh-blw-cta-btn" style="text-decoration:none;display:block;text-align:center;">
+        <button type="button" id="hh-blw-save-btn" class="hh-blw-cta-btn">
           ⬇️ ${si ? "පින්තූරය Save කරන්න" : "Download Image"}
-        </a>
+        </button>
       </div>
     `;
     document.body.appendChild(wrap);
     wrap.querySelector("#hh-blw-prev-close").addEventListener("click", () => wrap.remove());
     wrap.addEventListener("click", (e) => { if (e.target === wrap) wrap.remove(); });
+    const saveBtn = wrap.querySelector("#hh-blw-save-btn");
+    if (saveBtn) {
+      saveBtn.addEventListener("click", () => smartSaveImage(imgSrc, titleText, saveBtn));
+    }
   }
 
   // ---------------- Styles ----------------
