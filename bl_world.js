@@ -1082,7 +1082,12 @@
       { id: "quotes", en: "🌙 Quotes", si: "🌙 වදන්" },
       { id: "vault", en: "🖼️ Vault", si: "🖼️ Wallpapers" },
       { id: "radio", en: "🌧️ Radio & BTS", si: "🌧️ රේඩියෝ & BTS" },
-      { id: "passport", en: "🪪 Passport", si: "🪪 Passport" }
+      { id: "passport", en: "🪪 Passport", si: "🪪 Passport" },
+      { id: "stories", en: "💬 Stories", si: "💬 කතා & Chat" },
+      { id: "community", en: "🕯️ Lounge", si: "🕯️ Lounge & හදවත" },
+      { id: "arcade", en: "🔮 Destiny & Trivia", si: "🔮 දෛවය & Trivia" },
+      { id: "voicenotes", en: "🎙️ Voice Notes", si: "🎙️ හඬ සටහන්" },
+      { id: "gallery", en: "🎨 Fan Gallery", si: "🎨 රසික කලා" }
     ];
     tabsEl.innerHTML = items
       .map((t) => `<button type="button" class="hh-blw-tab ${activeTab === t.id ? "is-active" : ""}" data-tab="${t.id}">${si ? t.si : t.en}</button>`)
@@ -1781,6 +1786,9 @@
     else if (activeTab === "vault") renderVaultTab(bodyEl);
     else if (activeTab === "radio") renderRadioBtsTab(bodyEl);
     else if (activeTab === "passport") renderPassportTab(bodyEl);
+    else if (window.HHBLExtras && typeof window.HHBLExtras.render === "function") {
+      window.HHBLExtras.render(activeTab, bodyEl, isSi());
+    }
   }
 
   // ---------------- Boot DOM ----------------
