@@ -849,6 +849,30 @@
     if (!isProtectedEpisodeUrl(url)) return false;
     rebuildEpisodeUrlIndex();
     const meta = explicitMeta || episodeUrlMap.get(normUrl(url)) || null;
+    const hasTgSession = Boolean(window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData);
+
+    // Launch In-App VIP Video Player inside Telegram (server verifies VIP live)
+    if (
+      window.HHVideoPlayer &&
+      typeof window.HHVideoPlayer.open === "function" &&
+      window.HHVideoPlayer.canStream(url) &&
+      (hasTgSession || checkIsVip())
+    ) {
+      if (meta && meta.dramaId && meta.ep && checkIsVip()) {
+        toggleEpisodeWatched(meta.dramaId, meta.ep.key, true);
+        recordEpisodeWatchEvent(meta.dramaId, meta.ep.key);
+      }
+      const fallbackRaw = () => {
+        if (meta && meta.dramaId && meta.ep) {
+          toggleEpisodeWatched(meta.dramaId, meta.ep.key, true);
+          recordEpisodeWatchEvent(meta.dramaId, meta.ep.key);
+        }
+        if (typeof proceedFn === "function") proceedFn();
+        else openTelegramUrlRaw(url);
+      };
+      window.HHVideoPlayer.open(url, meta, fallbackRaw, () => openVipGateModal(meta, url, proceedFn));
+      return true;
+    }
 
     if (checkIsVip()) {
       if (meta && meta.dramaId && meta.ep) {
@@ -2026,7 +2050,7 @@
     document.addEventListener(
       "click",
       (ev) => {
-        if (ev.target && ev.target.closest(".hh-dux-overlay, .hh-blw-overlay, .hh-dux-ep-bar")) return;
+        if (ev.target && ev.target.closest(".hh-dux-overlay, .hh-blw-overlay, .hh-dux-ep-bar, .hh-vp-overlay")) return;
         const link = ev.target && ev.target.closest ? ev.target.closest("a[href]") : null;
         if (!link) return;
         const href = link.getAttribute("href") || "";
