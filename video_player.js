@@ -777,13 +777,7 @@
       : (si ? "ආරක්ෂිත HD ප්‍රවාහය" : "Protected HD Stream");
     const resumeId = (meta && meta.dramaId && ep && `${meta.dramaId}_${ep.key}`) || rawUrl;
 
-    if (!initData) {
-      const isLocalAdmin = tgUser && Number(tgUser.id) === ADMIN_ID;
-      if (!isLocalAdmin && typeof openVipGateFn === "function") {
-        openVipGateFn();
-        return;
-      }
-    }
+
 
     document.body.style.overflow = "hidden";
 
@@ -1280,14 +1274,7 @@
       if (clsBtn) clsBtn.addEventListener("click", closePlayer);
     }
 
-    if (!initData) {
-      showErrorState(
-        "මෙම VIP සිනමා Player එක ක්‍රියාත්මක වන්නේ Telegram Mini App එක ඇතුළත පමණි.",
-        "In-app VIP streaming requires opening this Mini App inside Telegram.",
-        false
-      );
-      return;
-    }
+
 
     try {
       const resp = await fetch(`${BRIDGE_BASE}/api/stream/token`, {
