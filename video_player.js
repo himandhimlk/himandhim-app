@@ -672,6 +672,28 @@
         border-top-color: #ec4899;
         animation: hhVpSpin 0.8s linear infinite;
       }
+      .hh-vp-slow-hint {
+        display: none;
+        max-width: 290px;
+        padding: 7px 12px;
+        border-radius: 12px;
+        background: rgba(236, 72, 153, 0.16);
+        border: 1px solid rgba(244, 114, 182, 0.45);
+        color: #fbcfe8;
+        font-size: 11.5px;
+        font-weight: 700;
+        line-height: 1.45;
+      }
+      .hh-vp-slow-hint.is-visible { display: block; }
+      .hh-vp-pill.is-slow-pulse {
+        animation: hhVpSlowPulse 1.3s ease-in-out infinite;
+        box-shadow: 0 0 22px rgba(236, 72, 153, 0.85);
+      }
+      @keyframes hhVpSlowPulse {
+        0%, 100% { transform: scale(1); box-shadow: 0 0 14px rgba(236, 72, 153, 0.65); }
+        50% { transform: scale(1.06); box-shadow: 0 0 26px rgba(244, 114, 182, 0.95); }
+      }
+
       @keyframes hhVpSpin {
         to { transform: rotate(360deg); }
       }
@@ -900,6 +922,11 @@
           </div>
           <div style="font-size:11.5px;color:#c4b5fd;">
             ${si ? "මොහොතක් රැඳී සිටින්න — ප්‍රමාද නම් Telegram හි නරඹන්න" : "Connecting... If slow, watch directly in Telegram"}
+          </div>
+          <div class="hh-vp-slow-hint" id="hh-vp-slow-hint">
+            ${si
+              ? "⚡ අන්තර්ජාල වේගය මදක් අඩුයි වගේ. කිසිම බාධාවකින් තොරව නරඹන්න පහත <b>Telegram</b> බොත්තම ඔබන්න."
+              : "⚡ Taking a bit longer than usual. Tap <b>Watch in Telegram</b> below for instant buffer-free playback."}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px;">
             <button type="button" class="hh-vp-pill is-primary" id="hh-vp-buf-tg">↗️ ${si ? "Telegram හි නරඹන්න" : "Watch in Telegram"}</button>
@@ -1273,11 +1300,38 @@
     });
     vid.addEventListener("timeupdate", syncProgress);
     vid.addEventListener("progress", syncProgress);
+    const slowHintEl = ov.querySelector("#hh-vp-slow-hint");
+    let slowBufTimer = null;
+
+    function startSlowBufferTimer() {
+      if (slowBufTimer) clearTimeout(slowBufTimer);
+      slowBufTimer = setTimeout(() => {
+        if (!document.getElementById("hh-vp-overlay")) return;
+        if (statusBox.style.display !== "none") {
+          if (slowHintEl) slowHintEl.classList.add("is-visible");
+          if (bufTgBtn) bufTgBtn.classList.add("is-slow-pulse");
+        }
+      }, 10000);
+    }
+
+    function clearSlowBufferTimer() {
+      if (slowBufTimer) {
+        clearTimeout(slowBufTimer);
+        slowBufTimer = null;
+      }
+      if (slowHintEl) slowHintEl.classList.remove("is-visible");
+      if (bufTgBtn) bufTgBtn.classList.remove("is-slow-pulse");
+    }
+
+    startSlowBufferTimer();
+
     vid.addEventListener("waiting", () => {
       statusBox.style.display = "flex";
+      startSlowBufferTimer();
     });
     vid.addEventListener("playing", () => {
       statusBox.style.display = "none";
+      clearSlowBufferTimer();
     });
 
     function showErrorState(msgSi, msgEn, showVipBtn, errCode = "") {
@@ -1413,6 +1467,7 @@
 
       vid.addEventListener("canplay", () => {
         statusBox.style.display = "none";
+        clearSlowBufferTimer();
       });
 
       vid.addEventListener("error", () => {
