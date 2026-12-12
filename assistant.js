@@ -3644,10 +3644,18 @@
       ? icon + " අද රාත්‍රී 8:00ට: " + tonight.titleSi
       : icon + " Tonight 8:00 PM: " + (tonight.displayEn || tonight.titleEn);
     const pill = isSi ? "විස්තර" : "Details";
-    bar.innerHTML = `<span>${text}</span><span class="hh-sunday-hype-pill">${pill}</span>`;
+    const nextHtml = `<span>${text}</span><span class="hh-sunday-hype-pill">${pill}</span>`;
+    if (bar.dataset.hhHtml !== nextHtml) {
+      bar.dataset.hhHtml = nextHtml;
+      bar.innerHTML = nextHtml;
+    }
   }
 
-  const obs = new MutationObserver(() => ensureSundayHypeBar());
+  let sunTimer = null;
+  const obs = new MutationObserver(() => {
+    if (sunTimer) return;
+    sunTimer = setTimeout(() => { sunTimer = null; ensureSundayHypeBar(); }, 250);
+  });
   if (document.body) {
     obs.observe(document.body, { childList: true, subtree: true });
     ensureSundayHypeBar();
