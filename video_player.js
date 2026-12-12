@@ -1,15 +1,17 @@
-// === HH_INAPP_VIDEO_PLAYER_V1 ===
+// === HH_INAPP_VIDEO_PLAYER_V2_CINEMA ===
 (function initHHInAppVideoPlayer() {
-  if (window.__HH_VIDEO_PLAYER_V1__) return;
-  window.__HH_VIDEO_PLAYER_V1__ = true;
+  if (window.__HH_VIDEO_PLAYER_V2__) return;
+  window.__HH_VIDEO_PLAYER_V2__ = true;
 
   const BRIDGE_BASE = "https://pixilondesign-hima-voice.hf.space".replace(/\/+$/, "");
   const VIP_BOT_URL = "https://t.me/himandhim_vip_bot";
   const ADMIN_ID = 8653502479;
+  const CUSTOM_WATERMARK = "✦ Him & Him • VIP Cinema";
   const RESUME_KEY = "hh_video_resume_v1";
 
   let watermarkTimer = null;
   let resumeSaveTimer = null;
+  let hudHideTimer = null;
 
   function esc(str) {
     return String(str || "")
@@ -65,8 +67,10 @@
 
   function formatTime(sec) {
     const s = Math.max(0, Math.floor(sec || 0));
-    const m = Math.floor(s / 60);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
     const r = s % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
     return `${m}:${String(r).padStart(2, "0")}`;
   }
 
@@ -77,171 +81,442 @@
   }
 
   function injectStyles() {
-    if (document.getElementById("hh-vp-css")) return;
+    const old = document.getElementById("hh-vp-css");
+    if (old) old.remove();
     const st = document.createElement("style");
     st.id = "hh-vp-css";
     st.textContent = `
       .hh-vp-overlay {
         position: fixed;
         inset: 0;
-        z-index: 10120;
-        background: radial-gradient(circle at 18% 12%, rgba(236, 72, 153, 0.22), transparent 46%),
-                    radial-gradient(circle at 82% 88%, rgba(168, 85, 247, 0.22), transparent 46%),
-                    rgba(7, 3, 15, 0.96);
-        backdrop-filter: blur(14px);
+        width: 100vw;
+        height: 100dvh;
+        z-index: 10200;
+        background: #05020b;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        padding: 12px;
-        box-sizing: border-box;
+        overflow: hidden;
         color: #fdf2f8;
         font-family: inherit;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: manipulation;
       }
-      .hh-vp-shell {
-        width: 100%;
-        max-width: 640px;
-        border-radius: 22px;
-        background: linear-gradient(165deg, #140826 0%, #1d0c33 55%, #0c0518 100%);
-        border: 1.5px solid rgba(244, 114, 182, 0.45);
-        box-shadow: 0 18px 55px rgba(0, 0, 0, 0.80);
-        overflow: hidden;
+
+      /* Ambient Cinema Glow */
+      .hh-vp-ambient {
+        position: absolute;
+        inset: -20%;
+        background:
+          radial-gradient(circle at 22% 18%, rgba(236, 72, 153, 0.24), transparent 44%),
+          radial-gradient(circle at 78% 82%, rgba(168, 85, 247, 0.24), transparent 46%);
+        filter: blur(42px);
+        pointer-events: none;
+        transition: opacity 0.6s ease;
+        z-index: 0;
       }
-      .hh-vp-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 12px 14px;
-        border-bottom: 1px solid rgba(192, 132, 252, 0.20);
-      }
-      .hh-vp-title {
-        font-size: 14.5px;
-        font-weight: 800;
-        color: #fdf2f8;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .hh-vp-sub {
-        font-size: 11px;
-        color: #f9a8d4;
-        margin-top: 2px;
-      }
-      .hh-vp-close {
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
-        border: 1px solid rgba(192, 132, 252, 0.35);
-        background: rgba(255, 255, 255, 0.08);
-        color: #fff;
-        font-size: 15px;
-        cursor: pointer;
-        flex-shrink: 0;
+      .hh-vp-overlay.is-playing.hud-hidden .hh-vp-ambient {
+        opacity: 0.28;
       }
 
       .hh-vp-stage {
         position: relative;
         width: 100%;
-        background: #04020a;
-        aspect-ratio: 16 / 9;
+        height: 100%;
         display: flex;
         align-items: center;
         justify-content: center;
+        z-index: 1;
         overflow: hidden;
       }
+
       .hh-vp-video {
         width: 100%;
         height: 100%;
+        object-fit: contain;
         background: #000;
         display: block;
+        transition: object-fit 0.25s ease;
+      }
+      .hh-vp-stage.is-cover .hh-vp-video {
+        object-fit: cover;
       }
 
-      /* Floating Anti-Leak Watermark */
+      /* Safe-Zone Branded Cinema Watermark */
       .hh-vp-watermark {
         position: absolute;
         z-index: 6;
         pointer-events: none;
-        user-select: none;
-        padding: 3px 9px;
+        padding: 4px 11px;
         border-radius: 999px;
-        background: rgba(10, 4, 20, 0.34);
-        border: 1px solid rgba(244, 114, 182, 0.24);
-        color: rgba(253, 242, 248, 0.42);
+        background: linear-gradient(135deg, rgba(20, 8, 36, 0.42), rgba(236, 72, 153, 0.16));
+        border: 1px solid rgba(249, 168, 212, 0.28);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        color: rgba(253, 242, 248, 0.56);
         font-size: 10.5px;
         font-weight: 800;
-        letter-spacing: 0.4px;
-        transition: top 1.4s ease, left 1.4s ease;
+        letter-spacing: 0.6px;
+        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+        transition: top 1.8s ease, left 1.8s ease, opacity 0.5s ease;
         white-space: nowrap;
       }
 
+      /* Top Glass Bar */
+      .hh-vp-topbar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 12;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: max(14px, env(safe-area-inset-top)) 16px 26px;
+        background: linear-gradient(180deg, rgba(6, 2, 14, 0.88) 0%, rgba(6, 2, 14, 0.42) 60%, transparent 100%);
+        transition: opacity 0.3s ease, transform 0.3s ease;
+      }
+      .hh-vp-overlay.hud-hidden .hh-vp-topbar {
+        opacity: 0;
+        transform: translateY(-14px);
+        pointer-events: none;
+      }
+
+      .hh-vp-title-wrap {
+        min-width: 0;
+        flex: 1;
+      }
+      .hh-vp-title {
+        font-size: 15.5px;
+        font-weight: 800;
+        color: #fff;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+      }
+      .hh-vp-sub {
+        font-size: 11.5px;
+        color: #f9a8d4;
+        margin-top: 2px;
+        font-weight: 600;
+      }
+
+      .hh-vp-top-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      .hh-vp-icon-btn {
+        height: 36px;
+        min-width: 36px;
+        padding: 0 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(244, 114, 182, 0.34);
+        background: rgba(18, 7, 34, 0.62);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        color: #fdf2f8;
+        font-size: 13px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        cursor: pointer;
+        transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+      }
+      .hh-vp-icon-btn:active {
+        transform: scale(0.92);
+      }
+      .hh-vp-icon-btn.is-active {
+        background: linear-gradient(135deg, rgba(236, 72, 153, 0.85), rgba(168, 85, 247, 0.85));
+        border-color: rgba(255, 255, 255, 0.45);
+        color: #fff;
+      }
+
+      /* Center Play / Seek Overlay */
+      .hh-vp-center-controls {
+        position: absolute;
+        inset: 0;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 34px;
+        pointer-events: none;
+        transition: opacity 0.28s ease;
+      }
+      .hh-vp-overlay.hud-hidden .hh-vp-center-controls {
+        opacity: 0;
+      }
+      .hh-vp-center-btn {
+        pointer-events: auto;
+        width: 68px;
+        height: 68px;
+        border-radius: 50%;
+        border: 1.5px solid rgba(249, 168, 212, 0.55);
+        background: radial-gradient(circle at 30% 30%, rgba(236, 72, 153, 0.88), rgba(126, 34, 206, 0.82));
+        box-shadow: 0 0 32px rgba(236, 72, 153, 0.48), inset 0 1px 8px rgba(255, 255, 255, 0.35);
+        color: #fff;
+        font-size: 26px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: transform 0.16s ease;
+      }
+      .hh-vp-center-btn:active {
+        transform: scale(0.90);
+      }
+      .hh-vp-center-seek {
+        pointer-events: auto;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        border: 1px solid rgba(244, 114, 182, 0.36);
+        background: rgba(14, 6, 26, 0.62);
+        backdrop-filter: blur(8px);
+        color: #fdf2f8;
+        font-size: 12px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: transform 0.15s ease;
+      }
+      .hh-vp-center-seek:active {
+        transform: scale(0.88);
+      }
+      .hh-vp-overlay.hud-hidden .hh-vp-center-btn,
+      .hh-vp-overlay.hud-hidden .hh-vp-center-seek {
+        pointer-events: none;
+      }
+
+      /* Double-tap Ripple Feedback */
+      .hh-vp-ripple {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 11;
+        padding: 12px 18px;
+        border-radius: 999px;
+        background: rgba(236, 72, 153, 0.32);
+        border: 1px solid rgba(249, 168, 212, 0.55);
+        backdrop-filter: blur(8px);
+        color: #fff;
+        font-size: 14px;
+        font-weight: 800;
+        pointer-events: none;
+        animation: hhVpRipplePop 0.65s ease forwards;
+      }
+      .hh-vp-ripple.left { left: 10%; }
+      .hh-vp-ripple.right { right: 10%; }
+      @keyframes hhVpRipplePop {
+        0% { opacity: 0; transform: translateY(-50%) scale(0.75); }
+        25% { opacity: 1; transform: translateY(-50%) scale(1.06); }
+        100% { opacity: 0; transform: translateY(-50%) scale(1.18); }
+      }
+
+      /* Bottom Glass Controls Dock */
+      .hh-vp-bottombar {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 12;
+        padding: 28px 16px max(16px, env(safe-area-inset-bottom));
+        background: linear-gradient(0deg, rgba(6, 2, 14, 0.92) 0%, rgba(6, 2, 14, 0.55) 62%, transparent 100%);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        transition: opacity 0.3s ease, transform 0.3s ease;
+      }
+      .hh-vp-overlay.hud-hidden .hh-vp-bottombar {
+        opacity: 0;
+        transform: translateY(16px);
+        pointer-events: none;
+      }
+
+      /* Glowing Custom Scrubber */
+      .hh-vp-progress-wrap {
+        position: relative;
+        width: 100%;
+        height: 24px;
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+        touch-action: none;
+      }
+      .hh-vp-track {
+        position: relative;
+        width: 100%;
+        height: 5px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.18);
+        overflow: visible;
+      }
+      .hh-vp-buffered {
+        position: absolute;
+        left: 0;
+        top: 0;
+        height: 100%;
+        width: 0%;
+        border-radius: 999px;
+        background: rgba(244, 114, 182, 0.34);
+        pointer-events: none;
+      }
+      .hh-vp-played {
+        position: absolute;
+        left: 0;
+        top: 0;
+        height: 100%;
+        width: 0%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #f472b6, #ec4899, #a855f7);
+        box-shadow: 0 0 12px rgba(236, 72, 153, 0.75);
+        pointer-events: none;
+      }
+      .hh-vp-thumb {
+        position: absolute;
+        top: 50%;
+        left: 0%;
+        width: 15px;
+        height: 15px;
+        border-radius: 50%;
+        background: #fff;
+        border: 2.5px solid #ec4899;
+        box-shadow: 0 0 12px rgba(236, 72, 153, 0.9);
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+      }
+
+      .hh-vp-controls-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .hh-vp-time {
+        font-size: 12px;
+        font-weight: 700;
+        color: #f5d0fe;
+        font-variant-numeric: tabular-nums;
+      }
+      .hh-vp-ctrl-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      /* Screen Lock Floating Unlock Pill */
+      .hh-vp-unlock-pill {
+        position: absolute;
+        bottom: max(22px, env(safe-area-inset-bottom));
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 15;
+        padding: 8px 16px;
+        border-radius: 999px;
+        border: 1px solid rgba(249, 168, 212, 0.5);
+        background: rgba(16, 6, 30, 0.78);
+        backdrop-filter: blur(10px);
+        color: #fdf2f8;
+        font-size: 12.5px;
+        font-weight: 800;
+        cursor: pointer;
+        display: none;
+      }
+      .hh-vp-overlay.is-locked .hh-vp-topbar,
+      .hh-vp-overlay.is-locked .hh-vp-center-controls,
+      .hh-vp-overlay.is-locked .hh-vp-bottombar {
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
+      .hh-vp-overlay.is-locked .hh-vp-unlock-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      /* Floating Heart Burst */
+      .hh-vp-heart {
+        position: absolute;
+        bottom: 84px;
+        right: 24px;
+        z-index: 9;
+        font-size: 22px;
+        pointer-events: none;
+        animation: hhVpHeartFloat 1.5s ease-out forwards;
+      }
+      @keyframes hhVpHeartFloat {
+        0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
+        20% { opacity: 1; transform: translate(-8px, -24px) scale(1.15); }
+        100% { opacity: 0; transform: translate(var(--dx, -22px), -170px) scale(1.35); }
+      }
+
+      /* Loading & Error Overlay */
       .hh-vp-status {
         position: absolute;
         inset: 0;
-        z-index: 8;
-        background: rgba(9, 4, 18, 0.88);
+        z-index: 14;
+        background: rgba(7, 3, 15, 0.88);
+        backdrop-filter: blur(8px);
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         text-align: center;
-        padding: 18px;
-        gap: 10px;
+        padding: 24px;
+        gap: 12px;
       }
       .hh-vp-spinner {
-        width: 36px;
-        height: 36px;
+        width: 42px;
+        height: 42px;
         border-radius: 50%;
         border: 3px solid rgba(244, 114, 182, 0.22);
         border-top-color: #ec4899;
-        animation: hhVpSpin 0.85s linear infinite;
+        animation: hhVpSpin 0.8s linear infinite;
       }
       @keyframes hhVpSpin {
         to { transform: rotate(360deg); }
       }
 
-      .hh-vp-toolbar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 8px;
-        padding: 11px 14px;
-        border-top: 1px solid rgba(192, 132, 252, 0.18);
-      }
-      .hh-vp-btn-group {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        flex-wrap: wrap;
-      }
       .hh-vp-pill {
-        padding: 6px 10px;
+        padding: 8px 14px;
         border-radius: 999px;
-        border: 1px solid rgba(192, 132, 252, 0.34);
-        background: rgba(28, 14, 48, 0.90);
+        border: 1px solid rgba(192, 132, 252, 0.36);
+        background: rgba(28, 14, 48, 0.92);
         color: #f5d0fe;
-        font-size: 11.5px;
+        font-size: 12px;
         font-weight: 700;
         cursor: pointer;
       }
-      .hh-vp-pill:active { transform: scale(0.95); }
       .hh-vp-pill.is-primary {
         background: linear-gradient(135deg, #ec4899, #a855f7);
         border-color: rgba(255, 255, 255, 0.32);
         color: #fff;
       }
+
       .hh-vp-resume-toast {
         position: absolute;
-        left: 12px;
-        bottom: 52px;
-        z-index: 9;
-        padding: 5px 10px;
+        left: 16px;
+        bottom: 92px;
+        z-index: 13;
+        padding: 6px 12px;
         border-radius: 999px;
-        background: rgba(236, 72, 153, 0.90);
+        background: linear-gradient(135deg, rgba(236, 72, 153, 0.92), rgba(168, 85, 247, 0.92));
         color: #fff;
-        font-size: 11px;
+        font-size: 11.5px;
         font-weight: 800;
+        box-shadow: 0 4px 16px rgba(236, 72, 153, 0.45);
         pointer-events: none;
       }
     `;
@@ -257,10 +532,17 @@
       clearInterval(resumeSaveTimer);
       resumeSaveTimer = null;
     }
+    if (hudHideTimer) {
+      clearTimeout(hudHideTimer);
+      hudHideTimer = null;
+    }
   }
 
   function closePlayer() {
     stopTimers();
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
     const old = document.getElementById("hh-vp-overlay");
     if (old) {
       const vid = old.querySelector("video");
@@ -273,16 +555,17 @@
       }
       old.remove();
     }
+    document.body.style.overflow = "";
   }
 
-  function moveWatermarkRandomly(wmEl) {
+  function moveWatermarkSafely(wmEl) {
     if (!wmEl) return;
+    // Safe top-margin spots only: never overlaps center faces or bottom scrubber
     const spots = [
-      { top: "10%", left: "8%" },
-      { top: "12%", left: "58%" },
-      { top: "46%", left: "34%" },
-      { top: "74%", left: "10%" },
-      { top: "72%", left: "56%" }
+      { top: "13%", left: "4%" },
+      { top: "13%", left: "54%" },
+      { top: "20%", left: "6%" },
+      { top: "20%", left: "52%" }
     ];
     const pick = spots[Math.floor(Math.random() * spots.length)];
     wmEl.style.top = pick.top;
@@ -307,7 +590,6 @@
       : (si ? "ආරක්ෂිත HD ප්‍රවාහය" : "Protected HD Stream");
     const resumeId = (meta && meta.dramaId && ep && `${meta.dramaId}_${ep.key}`) || rawUrl;
 
-    // Outside Telegram (e.g., local desktop Chrome preview): show clean hint + fallback
     if (!initData) {
       const isLocalAdmin = tgUser && Number(tgUser.id) === ADMIN_ID;
       if (!isLocalAdmin && typeof openVipGateFn === "function") {
@@ -316,79 +598,274 @@
       }
     }
 
+    document.body.style.overflow = "hidden";
+
     const ov = document.createElement("div");
     ov.id = "hh-vp-overlay";
     ov.className = "hh-vp-overlay";
     ov.innerHTML = `
-      <div class="hh-vp-shell" role="dialog" aria-modal="true">
-        <div class="hh-vp-head">
-          <div style="min-width:0;">
+      <div class="hh-vp-ambient"></div>
+      <div class="hh-vp-stage" id="hh-vp-stage">
+        <video
+          id="hh-vp-video"
+          class="hh-vp-video"
+          playsinline
+          webkit-playsinline
+          preload="metadata"
+          controlsList="nodownload noremoteplayback"
+          disablePictureInPicture
+          oncontextmenu="return false;"
+        ></video>
+
+        <div class="hh-vp-watermark" id="hh-vp-wm" style="top:13%;left:4%;">${esc(CUSTOM_WATERMARK)}</div>
+
+        <!-- Top Glass Bar -->
+        <div class="hh-vp-topbar">
+          <div class="hh-vp-title-wrap">
             <div class="hh-vp-title">🎬 ${esc(title)}</div>
             <div class="hh-vp-sub">${esc(sub)}</div>
           </div>
-          <button type="button" class="hh-vp-close" id="hh-vp-close">✕</button>
+          <div class="hh-vp-top-actions">
+            <button type="button" class="hh-vp-icon-btn" id="hh-vp-lock" title="Lock screen">🔓</button>
+            <button type="button" class="hh-vp-icon-btn" id="hh-vp-tg-fallback" title="Open in Telegram">↗️ TG</button>
+            <button type="button" class="hh-vp-icon-btn" id="hh-vp-close" title="Close">✕</button>
+          </div>
         </div>
 
-        <div class="hh-vp-stage" id="hh-vp-stage">
-          <video
-            id="hh-vp-video"
-            class="hh-vp-video"
-            controls
-            playsinline
-            webkit-playsinline
-            preload="metadata"
-            controlsList="nodownload noremoteplayback"
-            disablePictureInPicture
-            oncontextmenu="return false;"
-          ></video>
-          <div class="hh-vp-watermark" id="hh-vp-wm" style="top:12%;left:10%;">Him &amp; Him VIP</div>
-          <div class="hh-vp-status" id="hh-vp-status">
-            <div class="hh-vp-spinner"></div>
-            <div style="font-size:13px;font-weight:700;">
-              ${si ? "✨ VIP සාමාජිකත්වය පරීක්ෂා කරමින් වීඩියෝව සූදානම් වේ..." : "✨ Verifying VIP & connecting secure stream..."}
+        <!-- Center Play & Seek Controls -->
+        <div class="hh-vp-center-controls">
+          <button type="button" class="hh-vp-center-seek" id="hh-vp-back10">⏪ 10</button>
+          <button type="button" class="hh-vp-center-btn" id="hh-vp-playpause">▶</button>
+          <button type="button" class="hh-vp-center-seek" id="hh-vp-fwd10">10 ⏩</button>
+        </div>
+
+        <!-- Bottom Glass Controls Dock -->
+        <div class="hh-vp-bottombar">
+          <div class="hh-vp-progress-wrap" id="hh-vp-progress">
+            <div class="hh-vp-track">
+              <div class="hh-vp-buffered" id="hh-vp-buffered"></div>
+              <div class="hh-vp-played" id="hh-vp-played"></div>
+              <div class="hh-vp-thumb" id="hh-vp-thumb"></div>
             </div>
-            <div style="font-size:11px;color:#c4b5fd;">
-              ${si ? "පළමු වරට Space එක අවදි වීමට තත්පර කිහිපයක් ගත විය හැක." : "First play may take a few seconds while the stream server wakes up."}
+          </div>
+
+          <div class="hh-vp-controls-row">
+            <div class="hh-vp-time" id="hh-vp-time">0:00 / 0:00</div>
+            <div class="hh-vp-ctrl-group">
+              <button type="button" class="hh-vp-icon-btn" id="hh-vp-heart" title="Send Love">💖</button>
+              <button type="button" class="hh-vp-icon-btn" id="hh-vp-mute" title="Mute">🔊</button>
+              <button type="button" class="hh-vp-icon-btn" id="hh-vp-speed" title="Playback Speed">1.0x</button>
+              <button type="button" class="hh-vp-icon-btn" id="hh-vp-fit" title="Zoom Fit/Fill">📐</button>
+              <button type="button" class="hh-vp-icon-btn" id="hh-vp-fs" title="Fullscreen">⛶</button>
             </div>
           </div>
         </div>
 
-        <div class="hh-vp-toolbar">
-          <div class="hh-vp-btn-group">
-            <button type="button" class="hh-vp-pill" id="hh-vp-back10">⏪ 10s</button>
-            <button type="button" class="hh-vp-pill" id="hh-vp-fwd10">10s ⏩</button>
-            <button type="button" class="hh-vp-pill" id="hh-vp-speed">⚡ 1.0x</button>
+        <button type="button" class="hh-vp-unlock-pill" id="hh-vp-unlock">🔒 ${si ? "තිරය අගුළු හරින්න" : "Tap to Unlock"}</button>
+
+        <div class="hh-vp-status" id="hh-vp-status">
+          <div class="hh-vp-spinner"></div>
+          <div style="font-size:14px;font-weight:800;">
+            ${si ? "✨ VIP සිනමා ප්‍රවාහය සූදානම් වේ..." : "✨ Preparing VIP Cinema Stream..."}
           </div>
-          <button type="button" class="hh-vp-pill is-primary" id="hh-vp-tg-fallback">
-            ↗️ ${si ? "Telegram හි බලන්න" : "Open in Telegram"}
-          </button>
+          <div style="font-size:11.5px;color:#c4b5fd;">
+            ${si ? "මොහොතක් රැඳී සිටින්න" : "Connecting securely to Him & Him Vault"}
+          </div>
         </div>
       </div>
     `;
     document.body.appendChild(ov);
 
     const vid = ov.querySelector("#hh-vp-video");
+    const stageEl = ov.querySelector("#hh-vp-stage");
     const statusBox = ov.querySelector("#hh-vp-status");
     const wmEl = ov.querySelector("#hh-vp-wm");
-    const stageEl = ov.querySelector("#hh-vp-stage");
-    const speeds = [0.75, 1.0, 1.25, 1.5];
+    const playBtn = ov.querySelector("#hh-vp-playpause");
+    const progressWrap = ov.querySelector("#hh-vp-progress");
+    const bufferedEl = ov.querySelector("#hh-vp-buffered");
+    const playedEl = ov.querySelector("#hh-vp-played");
+    const thumbEl = ov.querySelector("#hh-vp-thumb");
+    const timeEl = ov.querySelector("#hh-vp-time");
+    const muteBtn = ov.querySelector("#hh-vp-mute");
+    const speedBtn = ov.querySelector("#hh-vp-speed");
+    const fitBtn = ov.querySelector("#hh-vp-fit");
+    const fsBtn = ov.querySelector("#hh-vp-fs");
+    const lockBtn = ov.querySelector("#hh-vp-lock");
+    const unlockBtn = ov.querySelector("#hh-vp-unlock");
+    const heartBtn = ov.querySelector("#hh-vp-heart");
+
+    const speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
     let speedIdx = 1;
+    let isScrubbing = false;
+    let lastTapTime = 0;
+    let singleTapTimer = null;
 
+    function showHud(autoHide = true) {
+      ov.classList.remove("hud-hidden");
+      if (hudHideTimer) clearTimeout(hudHideTimer);
+      if (autoHide && !vid.paused && !isScrubbing) {
+        hudHideTimer = setTimeout(() => {
+          ov.classList.add("hud-hidden");
+        }, 3500);
+      }
+    }
+
+    function toggleHud() {
+      if (ov.classList.contains("hud-hidden")) showHud(true);
+      else ov.classList.add("hud-hidden");
+    }
+
+    function spawnRipple(side, label) {
+      const r = document.createElement("div");
+      r.className = `hh-vp-ripple ${side}`;
+      r.textContent = label;
+      stageEl.appendChild(r);
+      setTimeout(() => r.remove(), 680);
+    }
+
+    function seekBy(delta) {
+      if (!Number.isFinite(vid.duration)) return;
+      vid.currentTime = Math.max(0, Math.min(vid.duration, (vid.currentTime || 0) + delta));
+      spawnRipple(delta < 0 ? "left" : "right", delta < 0 ? "⏪ 10s" : "10s ⏩");
+      showHud(true);
+    }
+
+    function togglePlay() {
+      if (vid.paused) {
+        vid.play().catch(() => {});
+      } else {
+        vid.pause();
+      }
+      showHud(true);
+    }
+
+    function syncProgress() {
+      if (isScrubbing) return;
+      const dur = vid.duration || 0;
+      const cur = vid.currentTime || 0;
+      const pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0;
+      playedEl.style.width = `${pct}%`;
+      thumbEl.style.left = `${pct}%`;
+      timeEl.textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
+      if (vid.buffered && vid.buffered.length > 0 && dur > 0) {
+        const bufEnd = vid.buffered.end(vid.buffered.length - 1);
+        bufferedEl.style.width = `${Math.min(100, (bufEnd / dur) * 100)}%`;
+      }
+    }
+
+    // Double-tap left/right to seek, single tap to toggle HUD
+    vid.addEventListener("click", (e) => {
+      if (ov.classList.contains("is-locked")) return;
+      const now = Date.now();
+      const rect = stageEl.getBoundingClientRect();
+      const relX = (e.clientX - rect.left) / rect.width;
+
+      if (now - lastTapTime < 280) {
+        clearTimeout(singleTapTimer);
+        lastTapTime = 0;
+        if (relX < 0.35) seekBy(-10);
+        else if (relX > 0.65) seekBy(10);
+        else togglePlay();
+      } else {
+        lastTapTime = now;
+        singleTapTimer = setTimeout(() => {
+          toggleHud();
+          lastTapTime = 0;
+        }, 250);
+      }
+    });
+
+    // Scrubber pointer drag
+    function scrubToClientX(clientX) {
+      const rect = progressWrap.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const dur = vid.duration || 0;
+      playedEl.style.width = `${ratio * 100}%`;
+      thumbEl.style.left = `${ratio * 100}%`;
+      if (dur > 0) {
+        vid.currentTime = ratio * dur;
+        timeEl.textContent = `${formatTime(vid.currentTime)} / ${formatTime(dur)}`;
+      }
+    }
+
+    progressWrap.addEventListener("pointerdown", (e) => {
+      isScrubbing = true;
+      progressWrap.setPointerCapture(e.pointerId);
+      scrubToClientX(e.clientX);
+      showHud(false);
+    });
+    progressWrap.addEventListener("pointermove", (e) => {
+      if (!isScrubbing) return;
+      scrubToClientX(e.clientX);
+    });
+    progressWrap.addEventListener("pointerup", () => {
+      isScrubbing = false;
+      showHud(true);
+    });
+
+    // Button listeners
     ov.querySelector("#hh-vp-close").addEventListener("click", closePlayer);
-    ov.addEventListener("click", (e) => {
-      if (e.target === ov) closePlayer();
+    playBtn.addEventListener("click", togglePlay);
+    ov.querySelector("#hh-vp-back10").addEventListener("click", () => seekBy(-10));
+    ov.querySelector("#hh-vp-fwd10").addEventListener("click", () => seekBy(10));
+
+    muteBtn.addEventListener("click", () => {
+      vid.muted = !vid.muted;
+      muteBtn.textContent = vid.muted ? "🔇" : "🔊";
+      showHud(true);
     });
 
-    ov.querySelector("#hh-vp-back10").addEventListener("click", () => {
-      vid.currentTime = Math.max(0, (vid.currentTime || 0) - 10);
-    });
-    ov.querySelector("#hh-vp-fwd10").addEventListener("click", () => {
-      vid.currentTime = Math.min(vid.duration || 999999, (vid.currentTime || 0) + 10);
-    });
-    ov.querySelector("#hh-vp-speed").addEventListener("click", (e) => {
+    speedBtn.addEventListener("click", () => {
       speedIdx = (speedIdx + 1) % speeds.length;
       vid.playbackRate = speeds[speedIdx];
-      e.currentTarget.textContent = `⚡ ${speeds[speedIdx].toFixed(2).replace(/0$/, "")}x`;
+      speedBtn.textContent = `${speeds[speedIdx]}x`;
+      showHud(true);
+    });
+
+    fitBtn.addEventListener("click", () => {
+      const covered = stageEl.classList.toggle("is-cover");
+      fitBtn.classList.toggle("is-active", covered);
+      showHud(true);
+    });
+
+    fsBtn.addEventListener("click", async () => {
+      try {
+        if (!document.fullscreenElement) {
+          if (ov.requestFullscreen) {
+            await ov.requestFullscreen();
+            if (screen.orientation && screen.orientation.lock) {
+              screen.orientation.lock("landscape").catch(() => {});
+            }
+          } else if (vid.webkitEnterFullscreen) {
+            vid.webkitEnterFullscreen();
+          }
+        } else if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        }
+      } catch {}
+      showHud(true);
+    });
+
+    lockBtn.addEventListener("click", () => {
+      ov.classList.add("is-locked");
+    });
+    unlockBtn.addEventListener("click", () => {
+      ov.classList.remove("is-locked");
+      showHud(true);
+    });
+
+    heartBtn.addEventListener("click", () => {
+      const icons = ["💖", "✨", "💜", "🩷"];
+      for (let i = 0; i < 3; i++) {
+        const h = document.createElement("div");
+        h.className = "hh-vp-heart";
+        h.textContent = icons[Math.floor(Math.random() * icons.length)];
+        h.style.setProperty("--dx", `${(Math.random() * 54 - 38).toFixed(0)}px`);
+        h.style.right = `${18 + Math.random() * 26}px`;
+        stageEl.appendChild(h);
+        setTimeout(() => h.remove(), 1550);
+      }
+      showHud(true);
     });
 
     ov.querySelector("#hh-vp-tg-fallback").addEventListener("click", () => {
@@ -396,12 +873,32 @@
       if (typeof fallbackTelegramFn === "function") fallbackTelegramFn();
     });
 
-    function showErrorState(msgSi, msgEn, showVipBtn) {
+    vid.addEventListener("play", () => {
+      ov.classList.add("is-playing");
+      playBtn.textContent = "⏸";
+      showHud(true);
+    });
+    vid.addEventListener("pause", () => {
+      ov.classList.remove("is-playing");
+      playBtn.textContent = "▶";
+      showHud(false);
+    });
+    vid.addEventListener("timeupdate", syncProgress);
+    vid.addEventListener("progress", syncProgress);
+    vid.addEventListener("waiting", () => {
+      statusBox.style.display = "flex";
+    });
+    vid.addEventListener("playing", () => {
+      statusBox.style.display = "none";
+    });
+
+    function showErrorState(msgSi, msgEn, showVipBtn, errCode = "") {
       statusBox.style.display = "flex";
       statusBox.innerHTML = `
-        <div style="font-size:28px;">${showVipBtn ? "👑" : "🎬"}</div>
-        <div style="font-size:13px;font-weight:700;max-width:320px;line-height:1.45;">${esc(si ? msgSi : msgEn)}</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
+        <div style="font-size:32px;">${showVipBtn ? "👑" : "🎬"}</div>
+        <div style="font-size:13.5px;font-weight:700;max-width:320px;line-height:1.5;">${esc(si ? msgSi : msgEn)}</div>
+        ${errCode ? `<div style="font-size:10.5px;color:#a78bfa;opacity:0.8;">${esc(errCode)}</div>` : ""}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px;">
           ${showVipBtn
             ? `<a href="${VIP_BOT_URL}" target="_blank" rel="noopener" class="hh-vp-pill is-primary" style="text-decoration:none;">👑 ${si ? "VIP ලබාගන්න" : "Unlock VIP"}</a>`
             : `<button type="button" class="hh-vp-pill is-primary" id="hh-vp-err-tg">↗️ ${si ? "Telegram හි නරඹන්න" : "Watch in Telegram"}</button>`}
@@ -421,8 +918,8 @@
 
     if (!initData) {
       showErrorState(
-        "මෙම VIP වීඩියෝ Player එක ක්‍රියාත්මක වන්නේ Telegram Mini App එක ඇතුළත පමණි.",
-        "In-app VIP streaming requires opening this Mini App inside Telegram for security verification.",
+        "මෙම VIP සිනමා Player එක ක්‍රියාත්මක වන්නේ Telegram Mini App එක ඇතුළත පමණි.",
+        "In-app VIP streaming requires opening this Mini App inside Telegram.",
         false
       );
       return;
@@ -443,12 +940,11 @@
 
       if (!resp.ok) {
         const detail = await resp.text().catch(() => "");
-        const shortErr = `[${resp.status}] ${detail.slice(0, 120)}`;
-        console.warn("[HHVideoPlayer] Bridge error:", shortErr);
         showErrorState(
-          `In-app ප්‍රවාහය අසාර්ථකයි ${shortErr}`,
-          `In-app stream failed ${shortErr}`,
-          false
+          "In-app ප්‍රවාහය තාවකාලිකව කාර්යබහුලයි. ඔබට පහත බොත්තමෙන් කෙලින්ම Telegram හි නැරඹිය හැක.",
+          "The stream server is temporarily busy. Tap below to watch directly in Telegram.",
+          false,
+          `[${resp.status}] ${detail.slice(0, 80)}`
         );
         return;
       }
@@ -463,14 +959,15 @@
         return;
       }
 
-      wmEl.textContent = data.watermark || (tgUser ? `Him & Him • ID ${tgUser.id}` : "Him & Him VIP");
-      moveWatermarkRandomly(wmEl);
-      watermarkTimer = setInterval(() => moveWatermarkRandomly(wmEl), 9000);
+      wmEl.textContent = CUSTOM_WATERMARK;
+      moveWatermarkSafely(wmEl);
+      watermarkTimer = setInterval(() => moveWatermarkSafely(wmEl), 11000);
 
       vid.src = data.streamUrl;
 
       vid.addEventListener("loadedmetadata", () => {
         statusBox.style.display = "none";
+        syncProgress();
         const savedPos = getResumeTime(resumeId);
         if (savedPos > 10 && vid.duration && savedPos < vid.duration - 15) {
           vid.currentTime = savedPos;
@@ -478,9 +975,11 @@
           toast.className = "hh-vp-resume-toast";
           toast.textContent = si ? `▶ ${formatTime(savedPos)} සිට ඉදිරියට` : `▶ Resumed at ${formatTime(savedPos)}`;
           stageEl.appendChild(toast);
-          setTimeout(() => toast.remove(), 3000);
+          setTimeout(() => toast.remove(), 3200);
         }
-        vid.play().catch(() => {});
+        vid.play().catch(() => {
+          showHud(false);
+        });
       });
 
       vid.addEventListener("canplay", () => {
@@ -489,8 +988,8 @@
 
       vid.addEventListener("error", () => {
         showErrorState(
-          "මෙම වීඩියෝ ආකෘතිය Browser එකට සහය නොදක්වයි (හෝ ජාලය මන්දගාමීයි). Telegram හි සුමටව නරඹන්න.",
-          "This video format couldn't play inside the WebView. Tap below to play smoothly in Telegram.",
+          "මෙම වීඩියෝ ආකෘතිය Browser එකට සහය නොදක්වයි. Telegram හි සුමටව නරඹන්න.",
+          "This video format couldn't play in the WebView. Tap below to play smoothly in Telegram.",
           false
         );
       });
@@ -501,7 +1000,6 @@
         }
       }, 5000);
     } catch (err) {
-      console.warn("[HHVideoPlayer] Network error:", err);
       showErrorState(
         "Stream server එකට සම්බන්ධ වීමට නොහැකි විය. පහතින් Telegram හි නරඹන්න.",
         "Could not reach the stream server right now. Watch directly in Telegram below.",
