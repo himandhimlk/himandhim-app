@@ -27,15 +27,32 @@
     const st = document.createElement("style");
     st.id = "hh-novel-social-css";
     st.textContent = `
+      .hh-ns-flex-card {
+        flex-wrap: wrap !important;
+        align-content: flex-start !important;
+      }
+      .hh-ns-flex-card > .hh-ns-flex-main {
+        flex: 1 1 0% !important;
+        min-width: 0 !important;
+        width: auto !important;
+      }
       .hh-novel-card-stats {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 6px;
-        margin-top: 8px;
-        font-size: 11.5px;
-        font-weight: 600;
-        color: #f5d0fe;
+        flex: 0 0 100% !important;
+        width: 100% !important;
+        grid-column: 1 / -1 !important;
+        box-sizing: border-box !important;
+        height: auto !important;
+        align-self: flex-start !important;
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 6px !important;
+        margin-top: 10px !important;
+        padding-top: 10px !important;
+        border-top: 1px solid rgba(192, 132, 252, 0.18) !important;
+        font-size: 11.5px !important;
+        font-weight: 600 !important;
+        color: #f5d0fe !important;
       }
       .hh-ns-pill {
         display: inline-flex;
@@ -553,12 +570,20 @@
     const prog = getProgress(meta.novelId);
     const isSi = isSiLang();
 
-    let bar = card.querySelector(".hh-novel-card-stats");
+    let bar = card.querySelector(":scope > .hh-novel-card-stats") || card.querySelector(".hh-novel-card-stats");
     if (!bar) {
       bar = document.createElement("div");
       bar.className = "hh-novel-card-stats";
-      const targetBody = card.querySelector(".novel-info, .novel-meta, .card-body, .info") || card;
-      targetBody.appendChild(bar);
+      const cs = window.getComputedStyle(card);
+      if (cs.display.includes("flex") && cs.flexDirection.startsWith("row")) {
+        card.classList.add("hh-ns-flex-card");
+        Array.from(card.children).forEach((ch) => {
+          if (!ch.querySelector("img") && ch.tagName !== "IMG") {
+            ch.classList.add("hh-ns-flex-main");
+          }
+        });
+      }
+      card.appendChild(bar);
     }
 
     const pills = [];
