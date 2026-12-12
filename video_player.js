@@ -443,10 +443,11 @@
 
       if (!resp.ok) {
         const detail = await resp.text().catch(() => "");
-        console.warn("[HHVideoPlayer] Bridge error:", resp.status, detail);
+        const shortErr = `[${resp.status}] ${detail.slice(0, 120)}`;
+        console.warn("[HHVideoPlayer] Bridge error:", shortErr);
         showErrorState(
-          "In-app ප්‍රවාහය තාවකාලිකව කාර්යබහුලයි. ඔබට පහත බොත්තමෙන් කෙලින්ම Telegram හි නැරඹිය හැක.",
-          "The in-app stream server is temporarily busy or waking up. Tap below to watch seamlessly in Telegram.",
+          `In-app ප්‍රවාහය අසාර්ථකයි ${shortErr}`,
+          `In-app stream failed ${shortErr}`,
           false
         );
         return;
