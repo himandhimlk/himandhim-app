@@ -446,6 +446,171 @@
         gap: 6px;
       }
 
+
+      /* Right-Side Floating Social Rail */
+      .hh-vp-social-rail {
+        position: absolute;
+        right: 12px;
+        bottom: 104px;
+        z-index: 12;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        transition: opacity 0.3s ease, transform 0.3s ease;
+      }
+      .hh-vp-overlay.hud-hidden .hh-vp-social-rail,
+      .hh-vp-overlay.is-locked .hh-vp-social-rail {
+        opacity: 0;
+        transform: translateX(18px);
+        pointer-events: none;
+      }
+      .hh-vp-social-btn {
+        width: 44px;
+        min-height: 44px;
+        padding: 5px 4px;
+        border-radius: 16px;
+        border: 1px solid rgba(244, 114, 182, 0.36);
+        background: rgba(16, 6, 30, 0.64);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        color: #fdf2f8;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        cursor: pointer;
+        transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+      }
+      .hh-vp-social-btn:active { transform: scale(0.88); }
+      .hh-vp-social-btn.is-liked {
+        background: linear-gradient(135deg, rgba(236, 72, 153, 0.88), rgba(168, 85, 247, 0.85));
+        border-color: rgba(255, 255, 255, 0.55);
+        box-shadow: 0 0 18px rgba(236, 72, 153, 0.55);
+      }
+      .hh-vp-social-ico { font-size: 18px; line-height: 1; }
+      .hh-vp-social-cnt { font-size: 10px; font-weight: 800; color: #f9a8d4; }
+      .hh-vp-social-btn.is-liked .hh-vp-social-cnt { color: #fff; }
+
+      /* Floating 4-Mood Reactions Tray */
+      .hh-vp-react-wrap { position: relative; }
+      .hh-vp-react-tray {
+        position: absolute;
+        right: 52px;
+        top: 50%;
+        transform: translateY(-50%) scale(0.92);
+        display: none;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        background: rgba(16, 6, 30, 0.86);
+        border: 1px solid rgba(244, 114, 182, 0.48);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+        white-space: nowrap;
+      }
+      .hh-vp-react-tray.is-open {
+        display: inline-flex;
+        transform: translateY(-50%) scale(1);
+      }
+      .hh-vp-mood-btn {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: none;
+        background: rgba(255, 255, 255, 0.08);
+        font-size: 18px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 0.14s ease, background 0.14s ease;
+      }
+      .hh-vp-mood-btn:active {
+        transform: scale(1.24);
+        background: rgba(236, 72, 153, 0.38);
+      }
+
+      /* Quick Comment Drawer */
+      .hh-vp-cmt-drawer {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        bottom: max(14px, env(safe-area-inset-bottom));
+        z-index: 16;
+        max-height: 46dvh;
+        border-radius: 20px;
+        background: rgba(14, 5, 26, 0.94);
+        border: 1px solid rgba(244, 114, 182, 0.45);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        box-shadow: 0 14px 40px rgba(0, 0, 0, 0.78);
+        display: none;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .hh-vp-cmt-drawer.is-open { display: flex; }
+      .hh-vp-cmt-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 14px;
+        border-bottom: 1px solid rgba(192, 132, 252, 0.22);
+        font-size: 12.5px;
+        font-weight: 800;
+        color: #f9a8d4;
+      }
+      .hh-vp-cmt-list {
+        flex: 1;
+        overflow-y: auto;
+        padding: 10px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        font-size: 12px;
+      }
+      .hh-vp-cmt-item {
+        padding: 7px 10px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(244, 114, 182, 0.16);
+      }
+      .hh-vp-cmt-author {
+        font-size: 10.5px;
+        font-weight: 800;
+        color: #f472b6;
+        margin-bottom: 2px;
+      }
+      .hh-vp-cmt-form {
+        display: flex;
+        gap: 6px;
+        padding: 8px 10px;
+        border-top: 1px solid rgba(192, 132, 252, 0.22);
+      }
+      .hh-vp-cmt-input {
+        flex: 1;
+        border-radius: 999px;
+        border: 1px solid rgba(244, 114, 182, 0.38);
+        background: rgba(255, 255, 255, 0.08);
+        color: #fff;
+        padding: 7px 12px;
+        font-size: 12px;
+        outline: none;
+      }
+      .hh-vp-cmt-send {
+        padding: 7px 13px;
+        border-radius: 999px;
+        border: none;
+        background: linear-gradient(135deg, #ec4899, #a855f7);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+
       /* Floating Heart Burst */
       .hh-vp-heart {
         position: absolute;
@@ -637,6 +802,46 @@
           <button type="button" class="hh-vp-center-seek" id="hh-vp-back10">⏪ 10</button>
           <button type="button" class="hh-vp-center-btn" id="hh-vp-playpause">▶</button>
           <button type="button" class="hh-vp-center-seek" id="hh-vp-fwd10">10 ⏩</button>
+        </div>
+
+
+        <!-- Right-Side Floating Social Rail -->
+        <div class="hh-vp-social-rail" id="hh-vp-social-rail">
+          <button type="button" class="hh-vp-social-btn" id="hh-vp-like-btn" title="Like Episode">
+            <span class="hh-vp-social-ico" id="hh-vp-like-ico">🤍</span>
+            <span class="hh-vp-social-cnt" id="hh-vp-like-cnt">Like</span>
+          </button>
+
+          <div class="hh-vp-react-wrap">
+            <button type="button" class="hh-vp-social-btn" id="hh-vp-react-toggle" title="BL Mood Reactions">
+              <span class="hh-vp-social-ico">✨</span>
+              <span class="hh-vp-social-cnt" id="hh-vp-react-cnt">Mood</span>
+            </button>
+            <div class="hh-vp-react-tray" id="hh-vp-react-tray">
+              <button type="button" class="hh-vp-mood-btn" data-mood="🥹" title="Soft">🥹</button>
+              <button type="button" class="hh-vp-mood-btn" data-mood="🔥" title="Chemistry">🔥</button>
+              <button type="button" class="hh-vp-mood-btn" data-mood="🦋" title="Butterflies">🦋</button>
+              <button type="button" class="hh-vp-mood-btn" data-mood="😭" title="Emotional">😭</button>
+            </div>
+          </div>
+
+          <button type="button" class="hh-vp-social-btn" id="hh-vp-cmt-btn" title="Comments">
+            <span class="hh-vp-social-ico">💬</span>
+            <span class="hh-vp-social-cnt" id="hh-vp-cmt-cnt">0</span>
+          </button>
+        </div>
+
+        <!-- Quick Comment Drawer -->
+        <div class="hh-vp-cmt-drawer" id="hh-vp-cmt-drawer">
+          <div class="hh-vp-cmt-head">
+            <span>💬 ${si ? "කොටස පිළිබඳ අදහස්" : "Episode Reactions & Comments"}</span>
+            <button type="button" class="hh-vp-icon-btn" id="hh-vp-cmt-close" style="height:26px;min-width:26px;padding:0;font-size:12px;">✕</button>
+          </div>
+          <div class="hh-vp-cmt-list" id="hh-vp-cmt-list"></div>
+          <form class="hh-vp-cmt-form" id="hh-vp-cmt-form">
+            <input type="text" class="hh-vp-cmt-input" id="hh-vp-cmt-input" maxlength="180" placeholder="${si ? "ඔබේ අදහස ලියන්න..." : "Write a quick reaction..."}" />
+            <button type="submit" class="hh-vp-cmt-send">${si ? "යවන්න" : "Send"}</button>
+          </form>
         </div>
 
         <!-- Bottom Glass Controls Dock -->
@@ -866,6 +1071,144 @@
         setTimeout(() => h.remove(), 1550);
       }
       showHud(true);
+    });
+
+
+    // === In-Player Social Rail (Like, 4 BL Moods, Quick Comments) ===
+    const SOCIAL_STORE_KEY = "hh_vp_social_v1";
+    const likeBtn = ov.querySelector("#hh-vp-like-btn");
+    const likeIco = ov.querySelector("#hh-vp-like-ico");
+    const likeCnt = ov.querySelector("#hh-vp-like-cnt");
+    const reactToggle = ov.querySelector("#hh-vp-react-toggle");
+    const reactTray = ov.querySelector("#hh-vp-react-tray");
+    const reactCnt = ov.querySelector("#hh-vp-react-cnt");
+    const cmtBtn = ov.querySelector("#hh-vp-cmt-btn");
+    const cmtCnt = ov.querySelector("#hh-vp-cmt-cnt");
+    const cmtDrawer = ov.querySelector("#hh-vp-cmt-drawer");
+    const cmtClose = ov.querySelector("#hh-vp-cmt-close");
+    const cmtList = ov.querySelector("#hh-vp-cmt-list");
+    const cmtForm = ov.querySelector("#hh-vp-cmt-form");
+    const cmtInput = ov.querySelector("#hh-vp-cmt-input");
+
+    function spawnFloatingEmoji(emoji, count = 3) {
+      for (let i = 0; i < count; i++) {
+        const el = document.createElement("div");
+        el.className = "hh-vp-heart";
+        el.textContent = emoji;
+        el.style.setProperty("--dx", `${(Math.random() * 64 - 46).toFixed(0)}px`);
+        el.style.right = `${20 + Math.random() * 28}px`;
+        stageEl.appendChild(el);
+        setTimeout(() => el.remove(), 1550);
+      }
+    }
+
+    function readSocialState() {
+      try {
+        const all = JSON.parse(localStorage.getItem(SOCIAL_STORE_KEY) || "{}");
+        return all[resumeId] || { liked: false, likes: 0, reacts: 0, comments: [] };
+      } catch {
+        return { liked: false, likes: 0, reacts: 0, comments: [] };
+      }
+    }
+
+    function writeSocialState(st) {
+      try {
+        const all = JSON.parse(localStorage.getItem(SOCIAL_STORE_KEY) || "{}");
+        all[resumeId] = st;
+        localStorage.setItem(SOCIAL_STORE_KEY, JSON.stringify(all));
+      } catch {}
+    }
+
+    function renderSocialUI() {
+      const st = readSocialState();
+      likeBtn.classList.toggle("is-liked", Boolean(st.liked));
+      likeIco.textContent = st.liked ? "❤️" : "🤍";
+      likeCnt.textContent = st.likes > 0 ? String(st.likes) : (si ? "කැමතියි" : "Like");
+      reactCnt.textContent = st.reacts > 0 ? String(st.reacts) : (si ? "හැඟීම්" : "Mood");
+      const cmts = Array.isArray(st.comments) ? st.comments : [];
+      cmtCnt.textContent = String(cmts.length);
+
+      if (cmts.length === 0) {
+        cmtList.innerHTML = `<div style="text-align:center;color:#c4b5fd;padding:16px 6px;">${
+          si ? "පළමු අදහස ඔබම ලියන්න ✨" : "Be the first to react to this episode ✨"
+        }</div>`;
+      } else {
+        cmtList.innerHTML = cmts
+          .slice(-25)
+          .reverse()
+          .map(
+            (c) => `
+            <div class="hh-vp-cmt-item">
+              <div class="hh-vp-cmt-author">${esc(c.author || "VIP Member")}</div>
+              <div>${esc(c.text)}</div>
+            </div>`
+          )
+          .join("");
+      }
+    }
+
+    renderSocialUI();
+
+    likeBtn.addEventListener("click", () => {
+      const st = readSocialState();
+      st.liked = !st.liked;
+      st.likes = Math.max(0, (st.likes || 0) + (st.liked ? 1 : -1));
+      writeSocialState(st);
+      renderSocialUI();
+      if (st.liked) spawnFloatingEmoji("❤️", 4);
+      // Notify drama_ux.js if a global like hook exists
+      if (typeof window.hhSyncEpisodeLike === "function" && meta && meta.dramaId && ep) {
+        try { window.hhSyncEpisodeLike(meta.dramaId, ep.key, st.liked); } catch {}
+      }
+      showHud(true);
+    });
+
+    reactToggle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      reactTray.classList.toggle("is-open");
+      showHud(true);
+    });
+
+    ov.querySelectorAll(".hh-vp-mood-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const mood = btn.getAttribute("data-mood") || "💖";
+        const st = readSocialState();
+        st.reacts = (st.reacts || 0) + 1;
+        writeSocialState(st);
+        renderSocialUI();
+        spawnFloatingEmoji(mood, 5);
+        reactTray.classList.remove("is-open");
+        if (typeof window.hhSyncEpisodeReaction === "function" && meta && meta.dramaId && ep) {
+          try { window.hhSyncEpisodeReaction(meta.dramaId, ep.key, mood); } catch {}
+        }
+        showHud(true);
+      });
+    });
+
+    cmtBtn.addEventListener("click", () => {
+      reactTray.classList.remove("is-open");
+      cmtDrawer.classList.toggle("is-open");
+      showHud(false);
+    });
+
+    cmtClose.addEventListener("click", () => {
+      cmtDrawer.classList.remove("is-open");
+      showHud(true);
+    });
+
+    cmtForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = (cmtInput.value || "").trim();
+      if (!text) return;
+      const st = readSocialState();
+      const author = (tgUser && (tgUser.first_name || tgUser.username)) || "VIP Member";
+      st.comments = Array.isArray(st.comments) ? st.comments : [];
+      st.comments.push({ author, text, ts: Date.now() });
+      writeSocialState(st);
+      cmtInput.value = "";
+      renderSocialUI();
+      spawnFloatingEmoji("💬", 2);
     });
 
     ov.querySelector("#hh-vp-tg-fallback").addEventListener("click", () => {
