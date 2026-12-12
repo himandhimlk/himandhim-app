@@ -792,13 +792,13 @@
           class="hh-vp-video"
           playsinline
           webkit-playsinline
-          preload="metadata"
+          preload="auto"
           controlsList="nodownload noremoteplayback"
           disablePictureInPicture
           oncontextmenu="return false;"
         ></video>
 
-        <button type="button" class="hh-vp-preview-pill" id="hh-vp-preview-pill"></button>
+        
         <div class="hh-vp-watermark" id="hh-vp-wm" style="top:13%;left:4%;">${esc(CUSTOM_WATERMARK)}</div>
 
         <!-- Top Glass Bar -->

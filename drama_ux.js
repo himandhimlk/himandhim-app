@@ -855,7 +855,8 @@
     if (
       window.HHVideoPlayer &&
       typeof window.HHVideoPlayer.open === "function" &&
-      window.HHVideoPlayer.canStream(url)
+      window.HHVideoPlayer.canStream(url) &&
+      (hasTgSession || checkIsVip())
     ) {
       if (meta && meta.dramaId && meta.ep && checkIsVip()) {
         toggleEpisodeWatched(meta.dramaId, meta.ep.key, true);
