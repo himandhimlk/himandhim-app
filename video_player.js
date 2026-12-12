@@ -192,7 +192,7 @@
         top: 0;
         left: 0;
         right: 0;
-        z-index: 12;
+        z-index: 18;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -743,6 +743,14 @@
       old.remove();
     }
     document.body.style.overflow = "";
+    try {
+      const bb = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.BackButton;
+      if (bb && window.__hhVpBackHandler) {
+        bb.offClick(window.__hhVpBackHandler);
+        window.__hhVpBackHandler = null;
+        bb.hide();
+      }
+    } catch {}
   }
 
   function moveWatermarkSafely(wmEl) {
@@ -891,7 +899,11 @@
             ${si ? "✨ VIP සිනමා ප්‍රවාහය සූදානම් වේ..." : "✨ Preparing VIP Cinema Stream..."}
           </div>
           <div style="font-size:11.5px;color:#c4b5fd;">
-            ${si ? "මොහොතක් රැඳී සිටින්න" : "Connecting securely to Him & Him Vault"}
+            ${si ? "මොහොතක් රැඳී සිටින්න — ප්‍රමාද නම් Telegram හි නරඹන්න" : "Connecting... If slow, watch directly in Telegram"}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px;">
+            <button type="button" class="hh-vp-pill is-primary" id="hh-vp-buf-tg">↗️ ${si ? "Telegram හි නරඹන්න" : "Watch in Telegram"}</button>
+            <button type="button" class="hh-vp-pill" id="hh-vp-buf-close">← ${si ? "ආපසු යන්න" : "Go Back"}</button>
           </div>
         </div>
       </div>
@@ -1027,6 +1039,24 @@
 
     // Button listeners
     ov.querySelector("#hh-vp-close").addEventListener("click", closePlayer);
+    const bufCloseBtn = ov.querySelector("#hh-vp-buf-close");
+    if (bufCloseBtn) bufCloseBtn.addEventListener("click", closePlayer);
+    const bufTgBtn = ov.querySelector("#hh-vp-buf-tg");
+    if (bufTgBtn) {
+      bufTgBtn.addEventListener("click", () => {
+        closePlayer();
+        if (typeof fallbackTelegramFn === "function") fallbackTelegramFn();
+      });
+    }
+    try {
+      const bb = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.BackButton;
+      if (bb) {
+        if (window.__hhVpBackHandler) bb.offClick(window.__hhVpBackHandler);
+        window.__hhVpBackHandler = () => { closePlayer(); };
+        bb.onClick(window.__hhVpBackHandler);
+        bb.show();
+      }
+    } catch {}
     playBtn.addEventListener("click", togglePlay);
     ov.querySelector("#hh-vp-back10").addEventListener("click", () => seekBy(-10));
     ov.querySelector("#hh-vp-fwd10").addEventListener("click", () => seekBy(10));
