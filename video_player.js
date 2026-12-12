@@ -144,6 +144,28 @@
         object-fit: cover;
       }
 
+
+      /* 30s Free Preview Countdown Pill */
+      .hh-vp-preview-pill {
+        position: absolute;
+        top: max(64px, calc(env(safe-area-inset-top) + 54px));
+        left: 16px;
+        z-index: 13;
+        display: none;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.92), rgba(236, 72, 153, 0.92));
+        border: 1px solid rgba(255, 255, 255, 0.45);
+        color: #fff;
+        font-size: 11.5px;
+        font-weight: 800;
+        box-shadow: 0 4px 16px rgba(236, 72, 153, 0.45);
+        cursor: pointer;
+      }
+      .hh-vp-preview-pill.is-visible { display: inline-flex; }
+
       /* Safe-Zone Branded Cinema Watermark */
       .hh-vp-watermark {
         position: absolute;
@@ -782,6 +804,7 @@
           oncontextmenu="return false;"
         ></video>
 
+        <button type="button" class="hh-vp-preview-pill" id="hh-vp-preview-pill"></button>
         <div class="hh-vp-watermark" id="hh-vp-wm" style="top:13%;left:4%;">${esc(CUSTOM_WATERMARK)}</div>
 
         <!-- Top Glass Bar -->
@@ -1303,6 +1326,54 @@
       wmEl.textContent = CUSTOM_WATERMARK;
       moveWatermarkSafely(wmEl);
       watermarkTimer = setInterval(() => moveWatermarkSafely(wmEl), 11000);
+
+
+      const isPreview = Boolean(data.isPreview);
+      const previewLimit = Number(data.previewSeconds || 30);
+      const previewPill = ov.querySelector("#hh-vp-preview-pill");
+      let previewEnded = false;
+
+      function triggerPreviewVipGate() {
+        if (previewEnded) return;
+        previewEnded = true;
+        try {
+          vid.pause();
+          vid.removeAttribute("src");
+          vid.load();
+        } catch {}
+        closePlayer();
+        if (typeof openVipGateFn === "function") {
+          openVipGateFn();
+        } else {
+          window.open(VIP_BOT_URL, "_blank", "noopener");
+        }
+      }
+
+      if (isPreview && previewPill) {
+        previewPill.classList.add("is-visible");
+        previewPill.textContent = si
+          ? `✨ නොමිලේ පෙරදසුන • ${previewLimit}s`
+          : `✨ Free Preview • ${previewLimit}s`;
+        previewPill.addEventListener("click", triggerPreviewVipGate);
+
+        vid.addEventListener("timeupdate", () => {
+          if (previewEnded) return;
+          const cur = vid.currentTime || 0;
+          const left = Math.max(0, Math.ceil(previewLimit - cur));
+          previewPill.textContent = si
+            ? `✨ නොමිලේ පෙරදසුන • ${left}s`
+            : `✨ Free Preview • ${left}s`;
+          if (cur >= previewLimit) {
+            triggerPreviewVipGate();
+          }
+        });
+
+        vid.addEventListener("seeking", () => {
+          if (!previewEnded && (vid.currentTime || 0) >= previewLimit) {
+            triggerPreviewVipGate();
+          }
+        });
+      }
 
       vid.src = data.streamUrl;
 
