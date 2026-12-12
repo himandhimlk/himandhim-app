@@ -818,10 +818,10 @@
               <span class="hh-vp-social-cnt" id="hh-vp-react-cnt">Mood</span>
             </button>
             <div class="hh-vp-react-tray" id="hh-vp-react-tray">
-              <button type="button" class="hh-vp-mood-btn" data-mood="🥹" title="Soft">🥹</button>
-              <button type="button" class="hh-vp-mood-btn" data-mood="🔥" title="Chemistry">🔥</button>
-              <button type="button" class="hh-vp-mood-btn" data-mood="🦋" title="Butterflies">🦋</button>
-              <button type="button" class="hh-vp-mood-btn" data-mood="😭" title="Emotional">😭</button>
+              <button type="button" class="hh-vp-mood-btn" data-mood-key="swooning" data-mood="💖" title="Swooning">💖</button>
+              <button type="button" class="hh-vp-mood-btn" data-mood-key="emotional" data-mood="😭" title="Emotional">😭</button>
+              <button type="button" class="hh-vp-mood-btn" data-mood-key="intense" data-mood="🔥" title="Intense">🔥</button>
+              <button type="button" class="hh-vp-mood-btn" data-mood-key="plottwist" data-mood="😮" title="Plot Twist">😮</button>
             </div>
           </div>
 
@@ -1074,8 +1074,11 @@
     });
 
 
-    // === In-Player Social Rail (Like, 4 BL Moods, Quick Comments) ===
-    const SOCIAL_STORE_KEY = "hh_vp_social_v1";
+    // === In-Player Social Rail (Live Firebase Sync via HHDramaUX) ===
+    const dramaId = meta && meta.dramaId ? meta.dramaId : null;
+    const epKey = ep && ep.key ? ep.key : null;
+    const ux = window.HHDramaUX && typeof window.HHDramaUX.getEpisodeSocial === "function" ? window.HHDramaUX : null;
+
     const likeBtn = ov.querySelector("#hh-vp-like-btn");
     const likeIco = ov.querySelector("#hh-vp-like-ico");
     const likeCnt = ov.querySelector("#hh-vp-like-cnt");
@@ -1089,6 +1092,9 @@
     const cmtList = ov.querySelector("#hh-vp-cmt-list");
     const cmtForm = ov.querySelector("#hh-vp-cmt-form");
     const cmtInput = ov.querySelector("#hh-vp-cmt-input");
+    const moodBtns = Array.from(ov.querySelectorAll(".hh-vp-mood-btn"));
+
+    let socialSyncTimer = null;
 
     function spawnFloatingEmoji(emoji, count = 3) {
       for (let i = 0; i < count; i++) {
@@ -1102,29 +1108,20 @@
       }
     }
 
-    function readSocialState() {
-      try {
-        const all = JSON.parse(localStorage.getItem(SOCIAL_STORE_KEY) || "{}");
-        return all[resumeId] || { liked: false, likes: 0, reacts: 0, comments: [] };
-      } catch {
-        return { liked: false, likes: 0, reacts: 0, comments: [] };
-      }
-    }
-
-    function writeSocialState(st) {
-      try {
-        const all = JSON.parse(localStorage.getItem(SOCIAL_STORE_KEY) || "{}");
-        all[resumeId] = st;
-        localStorage.setItem(SOCIAL_STORE_KEY, JSON.stringify(all));
-      } catch {}
-    }
-
-    function renderSocialUI() {
-      const st = readSocialState();
+    function renderSocialUI(st) {
+      if (!st) return;
       likeBtn.classList.toggle("is-liked", Boolean(st.liked));
       likeIco.textContent = st.liked ? "❤️" : "🤍";
       likeCnt.textContent = st.likes > 0 ? String(st.likes) : (si ? "කැමතියි" : "Like");
       reactCnt.textContent = st.reacts > 0 ? String(st.reacts) : (si ? "හැඟීම්" : "Mood");
+
+      moodBtns.forEach((btn) => {
+        const key = btn.getAttribute("data-mood-key");
+        const active = Boolean(st.myMoods && st.myMoods[key]);
+        btn.style.background = active ? "rgba(236, 72, 153, 0.55)" : "rgba(255, 255, 255, 0.08)";
+        btn.style.boxShadow = active ? "0 0 12px rgba(236, 72, 153, 0.65)" : "none";
+      });
+
       const cmts = Array.isArray(st.comments) ? st.comments : [];
       cmtCnt.textContent = String(cmts.length);
 
@@ -1134,8 +1131,6 @@
         }</div>`;
       } else {
         cmtList.innerHTML = cmts
-          .slice(-25)
-          .reverse()
           .map(
             (c) => `
             <div class="hh-vp-cmt-item">
@@ -1147,19 +1142,23 @@
       }
     }
 
-    renderSocialUI();
+    if (ux && dramaId && epKey) {
+      renderSocialUI(ux.getEpisodeSocial(dramaId, epKey));
+      ux.refreshEpisodeSocial(dramaId, epKey).then((fresh) => renderSocialUI(fresh)).catch(() => {});
+      socialSyncTimer = setInterval(() => {
+        if (!document.getElementById("hh-vp-overlay")) {
+          clearInterval(socialSyncTimer);
+          return;
+        }
+        ux.refreshEpisodeSocial(dramaId, epKey).then((fresh) => renderSocialUI(fresh)).catch(() => {});
+      }, 15000);
+    }
 
-    likeBtn.addEventListener("click", () => {
-      const st = readSocialState();
-      st.liked = !st.liked;
-      st.likes = Math.max(0, (st.likes || 0) + (st.liked ? 1 : -1));
-      writeSocialState(st);
-      renderSocialUI();
-      if (st.liked) spawnFloatingEmoji("❤️", 4);
-      // Notify drama_ux.js if a global like hook exists
-      if (typeof window.hhSyncEpisodeLike === "function" && meta && meta.dramaId && ep) {
-        try { window.hhSyncEpisodeLike(meta.dramaId, ep.key, st.liked); } catch {}
-      }
+    likeBtn.addEventListener("click", async () => {
+      if (!ux || !dramaId || !epKey) return;
+      const updated = await ux.toggleLike(dramaId, epKey);
+      renderSocialUI(updated);
+      if (updated && updated.liked) spawnFloatingEmoji("❤️", 4);
       showHud(true);
     });
 
@@ -1169,18 +1168,16 @@
       showHud(true);
     });
 
-    ov.querySelectorAll(".hh-vp-mood-btn").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
+    moodBtns.forEach((btn) => {
+      btn.addEventListener("click", async (e) => {
         e.stopPropagation();
-        const mood = btn.getAttribute("data-mood") || "💖";
-        const st = readSocialState();
-        st.reacts = (st.reacts || 0) + 1;
-        writeSocialState(st);
-        renderSocialUI();
-        spawnFloatingEmoji(mood, 5);
+        const moodKey = btn.getAttribute("data-mood-key");
+        const emoji = btn.getAttribute("data-mood") || "💖";
         reactTray.classList.remove("is-open");
-        if (typeof window.hhSyncEpisodeReaction === "function" && meta && meta.dramaId && ep) {
-          try { window.hhSyncEpisodeReaction(meta.dramaId, ep.key, mood); } catch {}
+        spawnFloatingEmoji(emoji, 5);
+        if (ux && dramaId && epKey && moodKey) {
+          const updated = await ux.toggleMood(dramaId, epKey, moodKey);
+          renderSocialUI(updated);
         }
         showHud(true);
       });
@@ -1189,6 +1186,9 @@
     cmtBtn.addEventListener("click", () => {
       reactTray.classList.remove("is-open");
       cmtDrawer.classList.toggle("is-open");
+      if (cmtDrawer.classList.contains("is-open") && ux && dramaId && epKey) {
+        ux.refreshEpisodeSocial(dramaId, epKey).then((fresh) => renderSocialUI(fresh)).catch(() => {});
+      }
       showHud(false);
     });
 
@@ -1197,17 +1197,15 @@
       showHud(true);
     });
 
-    cmtForm.addEventListener("submit", (e) => {
+    cmtForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const text = (cmtInput.value || "").trim();
-      if (!text) return;
-      const st = readSocialState();
-      const author = (tgUser && (tgUser.first_name || tgUser.username)) || "VIP Member";
-      st.comments = Array.isArray(st.comments) ? st.comments : [];
-      st.comments.push({ author, text, ts: Date.now() });
-      writeSocialState(st);
+      if (!text || !ux || !dramaId || !epKey) return;
+      cmtInput.disabled = true;
+      const updated = await ux.addComment(dramaId, epKey, text);
+      cmtInput.disabled = false;
       cmtInput.value = "";
-      renderSocialUI();
+      renderSocialUI(updated);
       spawnFloatingEmoji("💬", 2);
     });
 

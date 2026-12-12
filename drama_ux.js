@@ -2065,11 +2065,122 @@
     );
   }
 
+  // ---------------- Live Player Firebase Bridge ----------------
+  function buildEpisodeSocialState(dramaId, epKey) {
+    const viewer = getViewer();
+    const node = getEpNode(dramaId, epKey);
+    const stats = countEpStats(node);
+    const likesObj = node.likes && typeof node.likes === "object" ? node.likes : {};
+    const reactObj = node.reactions && typeof node.reactions === "object" ? node.reactions : {};
+    const commentsObj = node.comments && typeof node.comments === "object" ? node.comments : {};
+
+    const myMoods = {};
+    const moodCounts = {};
+    MOODS.forEach((m) => {
+      const mMap = reactObj[m.key] && typeof reactObj[m.key] === "object" ? reactObj[m.key] : {};
+      moodCounts[m.key] = Object.values(mMap).filter((v) => v === true).length;
+      myMoods[m.key] = mMap[viewer.uid] === true;
+    });
+
+    const comments = Object.entries(commentsObj)
+      .filter(([, c]) => c && typeof c === "object" && c.text)
+      .sort((a, b) => Number(b[1].ts || 0) - Number(a[1].ts || 0))
+      .slice(0, 40)
+      .map(([id, c]) => ({
+        id,
+        author: c.name || "VIP Member",
+        text: c.text,
+        ts: c.ts || Date.now()
+      }));
+
+    return {
+      liked: likesObj[viewer.uid] === true,
+      likes: stats.likes,
+      reacts: stats.moods,
+      moodCounts,
+      myMoods,
+      comments,
+      views: stats.views,
+      liveWatching: stats.liveWatching
+    };
+  }
+
   // ---------------- Boot ----------------
   window.HHDramaUX = {
     refresh: () => {
       refreshAllEpisodeSocial();
       scanAll();
+    },
+    getEpisodeSocial: (dramaId, epKey) => {
+      if (!dramaId || !epKey) return null;
+      return buildEpisodeSocialState(dramaId, epKey);
+    },
+    refreshEpisodeSocial: async (dramaId, epKey) => {
+      if (!dramaId || !epKey) return null;
+      const fresh = await fbGet(["blworld", "drama_episodes", dramaId, epKey]);
+      if (fresh && typeof fresh === "object") {
+        if (!epSocialCache[dramaId] || typeof epSocialCache[dramaId] !== "object") {
+          epSocialCache[dramaId] = {};
+        }
+        epSocialCache[dramaId][epKey] = fresh;
+        try { decorateNativeEpisodeCards(); } catch {}
+        try { decorateCatalogueCards(); } catch {}
+        try { updateTop5LiveRanking(); } catch {}
+      }
+      return buildEpisodeSocialState(dramaId, epKey);
+    },
+    toggleLike: async (dramaId, epKey) => {
+      if (!dramaId || !epKey) return null;
+      const viewer = getViewer();
+      const n = ensureEpNode(dramaId, epKey);
+      n.likes = n.likes && typeof n.likes === "object" ? n.likes : {};
+      const next = !(n.likes[viewer.uid] === true);
+      if (next) {
+        n.likes[viewer.uid] = true;
+        try { decorateNativeEpisodeCards(); } catch {}
+        try { decorateCatalogueCards(); } catch {}
+        try { updateTop5LiveRanking(); } catch {}
+        await fbPut(["blworld", "drama_episodes", dramaId, epKey, "likes", viewer.uid], true);
+      } else {
+        delete n.likes[viewer.uid];
+        try { decorateNativeEpisodeCards(); } catch {}
+        try { decorateCatalogueCards(); } catch {}
+        try { updateTop5LiveRanking(); } catch {}
+        await fbDelete(["blworld", "drama_episodes", dramaId, epKey, "likes", viewer.uid]);
+      }
+      return buildEpisodeSocialState(dramaId, epKey);
+    },
+    toggleMood: async (dramaId, epKey, moodKey) => {
+      if (!dramaId || !epKey || !moodKey) return null;
+      const viewer = getViewer();
+      const n = ensureEpNode(dramaId, epKey);
+      n.reactions = n.reactions && typeof n.reactions === "object" ? n.reactions : {};
+      n.reactions[moodKey] = n.reactions[moodKey] && typeof n.reactions[moodKey] === "object" ? n.reactions[moodKey] : {};
+      const next = !(n.reactions[moodKey][viewer.uid] === true);
+      if (next) {
+        n.reactions[moodKey][viewer.uid] = true;
+        try { decorateNativeEpisodeCards(); } catch {}
+        await fbPut(["blworld", "drama_episodes", dramaId, epKey, "reactions", moodKey, viewer.uid], true);
+      } else {
+        delete n.reactions[moodKey][viewer.uid];
+        try { decorateNativeEpisodeCards(); } catch {}
+        await fbDelete(["blworld", "drama_episodes", dramaId, epKey, "reactions", moodKey, viewer.uid]);
+      }
+      return buildEpisodeSocialState(dramaId, epKey);
+    },
+    addComment: async (dramaId, epKey, text) => {
+      const clean = String(text || "").trim().slice(0, 500);
+      if (!dramaId || !epKey || !clean) return null;
+      const viewer = getViewer();
+      const payload = { uid: viewer.uid, name: viewer.name, text: clean, ts: Date.now() };
+      const res = await fbPost(["blworld", "drama_episodes", dramaId, epKey, "comments"], payload);
+      if (res && res.name) {
+        const n = ensureEpNode(dramaId, epKey);
+        n.comments = n.comments && typeof n.comments === "object" ? n.comments : {};
+        n.comments[res.name] = payload;
+        try { decorateNativeEpisodeCards(); } catch {}
+      }
+      return buildEpisodeSocialState(dramaId, epKey);
     }
   };
 
