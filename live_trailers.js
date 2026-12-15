@@ -1,7 +1,7 @@
-// === HH_LIVE_TRAILER_WALL_V2 ===
-(function initHHLiveTrailerWallV2() {
-  if (window.__HH_LIVE_TRAILER_WALL_V2__) return;
-  window.__HH_LIVE_TRAILER_WALL_V2__ = true;
+// === HH_LIVE_TRAILER_WALL_V3 ===
+(function initHHLiveTrailerWallV3() {
+  if (window.__HH_LIVE_TRAILER_WALL_V3__) return;
+  window.__HH_LIVE_TRAILER_WALL_V3__ = true;
 
   const FB_TRAILERS_URL = "https://himandhim-novels-default-rtdb.asia-southeast1.firebasedatabase.app/blworld/live_trailers.json";
   const HF_STREAM_BASE = "https://pixilondesign-hima-voice.hf.space/api/trailers/stream";
@@ -13,9 +13,9 @@
       heading: "\u0db4\u0dd6\u0dbb\u0dca\u0dc0 \u0db4\u0dca\u200d\u0dbb\u0da0\u0dcf\u0dbb\u0d9a \u0dc3\u0dc4 \u0dc5\u0d9f\u0daf\u0dd3\u0db8",
       swipe: "\u0dc0\u0db8\u0da7 \u0d85\u0daf\u0dd2\u0db1\u0dca\u0db1 \u2192",
       livePreview: "\u0dc3\u0da2\u0dd3\u0dc0\u0dd3 \u0daf\u0dc3\u0dd4\u0db1",
-      soundOff: "\u0dc1\u0db6\u0dca\u0daf\u0dba",
-      soundOn: "ON",
-      watch: "\u0db1\u0dbb\u0db9\u0db1\u0dca\u0db1",
+      soundOnTip: "\u0dc1\u0db6\u0dca\u0daf\u0dba \u0dc3\u0d9a\u0dca\u200d\u0dbb\u0dd2\u0dba \u0d9a\u0dbb\u0db1\u0dca\u0db1",
+      soundOffTip: "\u0dc1\u0db6\u0dca\u0daf\u0dba \u0db1\u0dd2\u0dc4\u0dac \u0d9a\u0dbb\u0db1\u0dca\u0db1",
+      fullTip: "\u0dc3\u0db8\u0dca\u0db4\u0dd6\u0dbb\u0dca\u0dab \u0dad\u0dd2\u0dbb\u0dba\u0dd9\u0db1\u0dca \u0db1\u0dbb\u0db9\u0db1\u0dca\u0db1",
       joinVip: "VIP \u0dc3\u0db8\u0dca\u0db6\u0db1\u0dca\u0db0 \u0dc0\u0dd3 \u0dc3\u0db8\u0dca\u0db4\u0dd6\u0dbb\u0dca\u0dab \u0d9a\u0ddc\u0da7\u0dc3\u0dca \u0db1\u0dbb\u0db9\u0db1\u0dca\u0db1",
       close: "\u0dc0\u0dc3\u0db1\u0dca\u0db1",
       defaultBadge: "🔥 \u0dc5\u0d9f\u0daf\u0dd3\u0db8",
@@ -25,9 +25,9 @@
       heading: "Trailers & Coming Soon",
       swipe: "Swipe \u2192",
       livePreview: "AUTO-PLAY",
-      soundOff: "Sound",
-      soundOn: "ON",
-      watch: "Watch",
+      soundOnTip: "Unmute Sound",
+      soundOffTip: "Mute Sound",
+      fullTip: "Watch Fullscreen",
       joinVip: "Join VIP to Watch Full Episodes",
       close: "Close",
       defaultBadge: "🔥 COMING SOON",
@@ -55,20 +55,20 @@
     st.textContent = `
       .hh-tw-section {
         margin: 14px 12px 20px;
-        padding: 14px 12px 13px;
+        padding: 13px 12px 12px;
         border-radius: 22px;
         position: relative;
         overflow: hidden;
         box-sizing: border-box;
         background:
-          radial-gradient(circle at 12% 0%, rgba(236, 72, 153, 0.24), transparent 52%),
-          radial-gradient(circle at 92% 100%, rgba(139, 92, 246, 0.24), transparent 55%),
-          linear-gradient(160deg, rgba(22, 11, 40, 0.95), rgba(10, 6, 20, 0.97));
-        border: 1.5px solid rgba(244, 114, 182, 0.48);
+          radial-gradient(circle at 12% 0%, rgba(236, 72, 153, 0.22), transparent 52%),
+          radial-gradient(circle at 92% 100%, rgba(139, 92, 246, 0.22), transparent 55%),
+          linear-gradient(160deg, rgba(22, 11, 40, 0.96), rgba(10, 6, 20, 0.98));
+        border: 1.5px solid rgba(244, 114, 182, 0.45);
         box-shadow:
           0 14px 36px rgba(0, 0, 0, 0.55),
-          0 0 28px rgba(236, 72, 153, 0.18),
-          inset 0 1px 0 rgba(255, 255, 255, 0.16);
+          0 0 26px rgba(236, 72, 153, 0.16),
+          inset 0 1px 0 rgba(255, 255, 255, 0.15);
       }
       .hh-tw-section::before {
         content: "";
@@ -84,7 +84,7 @@
         align-items: center;
         justify-content: space-between;
         gap: 10px;
-        margin-bottom: 12px;
+        margin-bottom: 11px;
       }
       .hh-tw-head-left {
         display: flex;
@@ -105,7 +105,7 @@
         text-transform: uppercase;
         color: #fff;
         background: linear-gradient(135deg, rgba(244, 63, 94, 0.92), rgba(168, 85, 247, 0.92));
-        box-shadow: 0 4px 14px rgba(236, 72, 153, 0.42);
+        box-shadow: 0 4px 14px rgba(236, 72, 153, 0.4);
       }
       .hh-tw-live-dot {
         width: 7px;
@@ -120,11 +120,10 @@
         50% { transform: scale(1.4); opacity: 0.55; }
       }
       .hh-tw-heading {
-        font-size: 16px;
+        font-size: 15.5px;
         font-weight: 900;
         color: #ffffff;
         line-height: 1.25;
-        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
       }
       .hh-tw-counter-pill {
         flex-shrink: 0;
@@ -148,181 +147,197 @@
       }
       .hh-tw-track::-webkit-scrollbar { display: none; }
       .hh-tw-card {
-        position: relative;
+        display: flex;
+        flex-direction: column;
         flex: 0 0 88%;
-        aspect-ratio: 16 / 9;
         border-radius: 16px;
         overflow: hidden;
-        background: #07040e;
-        border: 1.5px solid rgba(255, 255, 255, 0.18);
-        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+        background: #0c0718;
+        border: 1.5px solid rgba(255, 255, 255, 0.16);
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
         scroll-snap-align: center;
-        cursor: pointer;
         transition: border-color 0.25s ease, box-shadow 0.25s ease;
       }
       .hh-tw-track.is-single .hh-tw-card {
         flex: 0 0 100%;
       }
       .hh-tw-card.is-portrait {
-        flex: 0 0 min(62vw, 235px);
-        aspect-ratio: 9 / 15;
+        flex: 0 0 min(64vw, 240px);
       }
       .hh-tw-card.is-playing {
-        border-color: rgba(244, 114, 182, 0.85);
-        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6), 0 0 22px rgba(236, 72, 153, 0.34);
+        border-color: rgba(244, 114, 182, 0.8);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58), 0 0 20px rgba(236, 72, 153, 0.28);
+      }
+      /* 100% CLEAR VIDEO FRAME ? ZERO OVERLAYS */
+      .hh-tw-media {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        background: #05030a;
+        overflow: hidden;
+        cursor: pointer;
+      }
+      .hh-tw-card.is-portrait .hh-tw-media {
+        aspect-ratio: 9 / 15;
       }
       .hh-tw-video {
         width: 100%;
         height: 100%;
         object-fit: cover;
         display: block;
-        background: #06030c;
-      }
-      .hh-tw-grad {
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(180deg, rgba(6, 3, 14, 0.55) 0%, rgba(6, 3, 14, 0.04) 36%, rgba(6, 3, 14, 0.14) 64%, rgba(6, 3, 14, 0.92) 100%);
-        pointer-events: none;
-      }
-      .hh-tw-top-bar {
-        position: absolute;
-        top: 10px;
-        left: 10px;
-        right: 10px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        z-index: 3;
-        pointer-events: none;
-      }
-      .hh-tw-badges {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        flex-wrap: wrap;
-        min-width: 0;
-      }
-      .hh-tw-badge {
-        padding: 4px 10px;
-        border-radius: 999px;
-        font-size: 10.5px;
-        font-weight: 800;
-        color: #fff;
-        background: rgba(12, 7, 24, 0.78);
-        border: 1px solid rgba(244, 114, 182, 0.58);
-        backdrop-filter: blur(8px);
-        white-space: nowrap;
-      }
-      .hh-tw-eq-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 4px 8px;
-        border-radius: 999px;
-        font-size: 9.5px;
-        font-weight: 900;
-        letter-spacing: 0.4px;
-        color: #fff;
-        background: rgba(244, 63, 94, 0.88);
-        box-shadow: 0 2px 10px rgba(244, 63, 94, 0.5);
-        opacity: 0;
-        transform: scale(0.92);
-        transition: opacity 0.25s ease, transform 0.25s ease;
-      }
-      .hh-tw-card.is-playing .hh-tw-eq-pill {
-        opacity: 1;
-        transform: scale(1);
-      }
-      .hh-tw-eq-bars {
-        display: inline-flex;
-        align-items: flex-end;
-        gap: 2px;
-        height: 10px;
-      }
-      .hh-tw-eq-bars i {
-        width: 2.5px;
-        background: #fff;
-        border-radius: 2px;
-        display: block;
-        animation: hhTwEq 0.9s infinite ease-in-out;
-      }
-      .hh-tw-eq-bars i:nth-child(1) { height: 5px; animation-delay: 0s; }
-      .hh-tw-eq-bars i:nth-child(2) { height: 10px; animation-delay: 0.2s; }
-      .hh-tw-eq-bars i:nth-child(3) { height: 7px; animation-delay: 0.4s; }
-      @keyframes hhTwEq {
-        0%, 100% { transform: scaleY(0.45); }
-        50% { transform: scaleY(1); }
-      }
-      .hh-tw-mute {
-        pointer-events: auto;
-        flex-shrink: 0;
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        padding: 5px 10px;
-        border-radius: 999px;
-        border: 1px solid rgba(255, 255, 255, 0.34);
-        background: rgba(10, 6, 22, 0.78);
-        color: #fff;
-        font-size: 11px;
-        font-weight: 800;
-        backdrop-filter: blur(8px);
-        cursor: pointer;
-        white-space: nowrap;
-      }
-      .hh-tw-mute.is-unmuted {
-        background: linear-gradient(135deg, #ec4899, #8b5cf6);
-        border-color: rgba(255, 255, 255, 0.55);
-        box-shadow: 0 4px 14px rgba(236, 72, 153, 0.45);
-      }
-      .hh-tw-footer {
-        position: absolute;
-        left: 12px;
-        right: 12px;
-        bottom: 13px;
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: 10px;
-        z-index: 3;
-      }
-      .hh-tw-title {
-        font-size: 14.5px;
-        font-weight: 900;
-        color: #fff;
-        line-height: 1.25;
-        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
-      }
-      .hh-tw-expand {
-        flex-shrink: 0;
-        padding: 6px 12px;
-        border-radius: 999px;
-        background: linear-gradient(135deg, #ec4899, #8b5cf6);
-        color: #fff;
-        font-size: 11.5px;
-        font-weight: 900;
-        border: 1px solid rgba(255, 255, 255, 0.25);
-        box-shadow: 0 4px 16px rgba(236, 72, 153, 0.45);
-        cursor: pointer;
-        white-space: nowrap;
+        background: #05030a;
       }
       .hh-tw-progress {
         position: absolute;
         left: 0;
         right: 0;
         bottom: 0;
-        height: 4px;
-        background: rgba(255, 255, 255, 0.16);
-        z-index: 4;
+        height: 3px;
+        background: rgba(255, 255, 255, 0.14);
         pointer-events: none;
       }
       .hh-tw-progress-fill {
         height: 100%;
         width: 0%;
         background: linear-gradient(90deg, #f43f5e, #ec4899, #a855f7, #38bdf8);
-        box-shadow: 0 0 10px rgba(236, 72, 153, 0.85);
         transition: width 0.2s linear;
+      }
+      /* OUTSIDE CINEMA CONTROL BAR BELOW VIDEO */
+      .hh-tw-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 12px;
+        background: linear-gradient(180deg, rgba(18, 10, 34, 0.98), rgba(11, 6, 22, 0.98));
+        border-top: 1px solid rgba(255, 255, 255, 0.09);
+      }
+      .hh-tw-info {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
+        flex: 1;
+        cursor: pointer;
+      }
+      .hh-tw-meta-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+      .hh-tw-badge-inline {
+        font-size: 10.5px;
+        font-weight: 800;
+        color: #f472b6;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .hh-tw-eq-inline {
+        display: none;
+        align-items: center;
+        gap: 3px;
+        padding: 1.5px 6px;
+        border-radius: 999px;
+        font-size: 9px;
+        font-weight: 900;
+        letter-spacing: 0.4px;
+        color: #fff;
+        background: rgba(244, 63, 94, 0.9);
+        flex-shrink: 0;
+      }
+      .hh-tw-card.is-playing .hh-tw-eq-inline {
+        display: inline-flex;
+      }
+      .hh-tw-eq-bars {
+        display: inline-flex;
+        align-items: flex-end;
+        gap: 1.5px;
+        height: 8px;
+      }
+      .hh-tw-eq-bars i {
+        width: 2px;
+        background: #fff;
+        border-radius: 1px;
+        display: block;
+        animation: hhTwEq 0.9s infinite ease-in-out;
+      }
+      .hh-tw-eq-bars i:nth-child(1) { height: 4px; animation-delay: 0s; }
+      .hh-tw-eq-bars i:nth-child(2) { height: 8px; animation-delay: 0.2s; }
+      .hh-tw-eq-bars i:nth-child(3) { height: 6px; animation-delay: 0.4s; }
+      @keyframes hhTwEq {
+        0%, 100% { transform: scaleY(0.45); }
+        50% { transform: scaleY(1); }
+      }
+      .hh-tw-title {
+        font-size: 14px;
+        font-weight: 800;
+        color: #fff;
+        line-height: 1.25;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .hh-tw-controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+      .hh-tw-icon-btn {
+        position: relative;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.08);
+        color: #fff;
+        font-size: 16px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+      }
+      .hh-tw-icon-btn:active {
+        transform: scale(0.92);
+      }
+      .hh-tw-icon-btn.is-unmuted {
+        background: linear-gradient(135deg, #ec4899, #8b5cf6);
+        border-color: rgba(255, 255, 255, 0.45);
+        box-shadow: 0 3px 12px rgba(236, 72, 153, 0.45);
+      }
+      .hh-tw-icon-btn.is-primary {
+        background: linear-gradient(135deg, #ec4899, #8b5cf6);
+        border-color: rgba(255, 255, 255, 0.3);
+        box-shadow: 0 3px 12px rgba(236, 72, 153, 0.35);
+      }
+      /* Desktop hover text tooltip */
+      @media (hover: hover) {
+        .hh-tw-icon-btn::after {
+          content: attr(data-tip);
+          position: absolute;
+          bottom: calc(100% + 7px);
+          right: 0;
+          padding: 4px 8px;
+          border-radius: 7px;
+          background: rgba(8, 5, 16, 0.94);
+          border: 1px solid rgba(244, 114, 182, 0.45);
+          color: #fff;
+          font-size: 11px;
+          font-weight: 700;
+          white-space: nowrap;
+          opacity: 0;
+          pointer-events: none;
+          transform: translateY(4px);
+          transition: opacity 0.18s ease, transform 0.18s ease;
+          z-index: 10;
+        }
+        .hh-tw-icon-btn:hover::after {
+          opacity: 1;
+          transform: translateY(0);
+        }
       }
       .hh-tw-dots {
         display: flex;
@@ -553,22 +568,27 @@
       const streamUrl = `${HF_STREAM_BASE}/${encodeURIComponent(item.msgId)}`;
 
       card.innerHTML = `
-        <video class="hh-tw-video" data-src="${streamUrl}" ${item.thumbUrl ? `poster="${escHtml(item.thumbUrl)}"` : ""} muted loop playsinline webkit-playsinline preload="metadata"></video>
-        <div class="hh-tw-grad"></div>
-        <div class="hh-tw-top-bar">
-          <div class="hh-tw-badges">
-            <span class="hh-tw-badge">${escHtml(badge)}</span>
-            <span class="hh-tw-eq-pill"><span class="hh-tw-eq-bars"><i></i><i></i><i></i></span>LIVE</span>
+        <div class="hh-tw-media">
+          <video class="hh-tw-video" data-src="${streamUrl}" ${item.thumbUrl ? `poster="${escHtml(item.thumbUrl)}"` : ""} muted loop playsinline webkit-playsinline preload="metadata"></video>
+          <div class="hh-tw-progress"><div class="hh-tw-progress-fill"></div></div>
+        </div>
+        <div class="hh-tw-bar">
+          <div class="hh-tw-info">
+            <div class="hh-tw-meta-row">
+              <span class="hh-tw-badge-inline">${escHtml(badge)}</span>
+              <span class="hh-tw-eq-inline"><span class="hh-tw-eq-bars"><i></i><i></i><i></i></span>LIVE</span>
+            </div>
+            <div class="hh-tw-title">${escHtml(title)}</div>
           </div>
-          <button type="button" class="hh-tw-mute" aria-label="Toggle Sound">🔇 ${escHtml(t.soundOff)}</button>
+          <div class="hh-tw-controls">
+            <button type="button" class="hh-tw-icon-btn hh-tw-mute" title="${escHtml(t.soundOnTip)}" data-tip="${escHtml(t.soundOnTip)}" aria-label="${escHtml(t.soundOnTip)}">🔇</button>
+            <button type="button" class="hh-tw-icon-btn is-primary hh-tw-expand" title="${escHtml(t.fullTip)}" data-tip="${escHtml(t.fullTip)}" aria-label="${escHtml(t.fullTip)}">\u26f6</button>
+          </div>
         </div>
-        <div class="hh-tw-footer">
-          <div class="hh-tw-title">${escHtml(title)}</div>
-          <button type="button" class="hh-tw-expand">\u25b6 ${escHtml(t.watch)}</button>
-        </div>
-        <div class="hh-tw-progress"><div class="hh-tw-progress-fill"></div></div>
       `;
 
+      const mediaBox = card.querySelector(".hh-tw-media");
+      const infoBox = card.querySelector(".hh-tw-info");
       const vid = card.querySelector("video");
       const muteBtn = card.querySelector(".hh-tw-mute");
       const expandBtn = card.querySelector(".hh-tw-expand");
@@ -589,29 +609,37 @@
           document.querySelectorAll(".hh-tw-video").forEach((other) => {
             if (other !== vid) {
               other.muted = true;
-              const ob = other.parentElement && other.parentElement.querySelector(".hh-tw-mute");
+              const ob = other.closest(".hh-tw-card") && other.closest(".hh-tw-card").querySelector(".hh-tw-mute");
               if (ob) {
                 ob.classList.remove("is-unmuted");
-                ob.textContent = `🔇 ${t.soundOff}`;
+                ob.textContent = "🔇";
+                ob.title = t.soundOnTip;
+                ob.setAttribute("data-tip", t.soundOnTip);
               }
             }
           });
           vid.muted = false;
           muteBtn.classList.add("is-unmuted");
-          muteBtn.textContent = `🔊 ${t.soundOn}`;
+          muteBtn.textContent = "🔊";
+          muteBtn.title = t.soundOffTip;
+          muteBtn.setAttribute("data-tip", t.soundOffTip);
           vid.play().catch(() => {});
         } else {
           vid.muted = true;
           muteBtn.classList.remove("is-unmuted");
-          muteBtn.textContent = `🔇 ${t.soundOff}`;
+          muteBtn.textContent = "🔇";
+          muteBtn.title = t.soundOnTip;
+          muteBtn.setAttribute("data-tip", t.soundOnTip);
         }
       });
 
-      expandBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
+      const openFull = (e) => {
+        if (e) e.stopPropagation();
         openFullscreenTrailer(item);
-      });
-      card.addEventListener("click", () => openFullscreenTrailer(item));
+      };
+      mediaBox.addEventListener("click", openFull);
+      infoBox.addEventListener("click", openFull);
+      expandBtn.addEventListener("click", openFull);
 
       track.appendChild(card);
       cards.push(card);
