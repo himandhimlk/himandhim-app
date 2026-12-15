@@ -1,5 +1,5 @@
 // === HH_STANDALONE_SW_V1 ===
-const CACHE_NAME = "hh-app-shell-v16";
+const CACHE_NAME = "hh-app-shell-v17";
 const SHELL_ASSETS = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
