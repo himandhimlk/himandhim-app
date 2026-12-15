@@ -1,0 +1,13 @@
+_novel_drafts/
+publish_novels.py
+_song_drafts/
+init_song_folders.py
+publish_songs.py
+patch_songs_loader.py
+_organize_backup/
+
+_songs_migration_progress.json
+
+_songs_migration_progress.json
+
+*.bak*

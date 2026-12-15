@@ -1,0 +1,101 @@
+# ============================================================================
+# Him & Him VIP Songs — Language-Synced Titles, Lyrics Credits & Cover Art
+# ============================================================================
+# IMPORTANT FOR LANGUAGE SWITCHING:
+#   • Put the SINHALA name on the LEFT of '|' and the ENGLISH name on the RIGHT of '|'.
+#   • Album line: @album <Key> = සිංහල නාට්‍ය නම | English Drama Name || cover: covers/album.webp
+#   • Song line : audio/song.mp3 = 01. සිංහල නම | 01. English Name || පද රචනය: RoH | Lyrics by RoH || cover: covers/song.webp
+#
+# After editing this file, run: python update_song_titles.py
+# ============================================================================
+
+# ==================== ALBUM: album_virala ====================
+@album album_virala = විරල හුස්ම — OST Album | Virala Husma Soundtracks || cover: viralahusma_cover.webp
+audio/01_virala_husma/01_virala_husma_theme.mp3 = 01. විරල හුස්ම තේමා ගීතය | Virala Husma Theme ||  || cover: 
+audio/01_virala_husma/02_virala_husma_henda_ahase.mp3 = 02. හැන්දෑ අහසේ | Henda Ahase ||  || cover: 
+audio/01_virala_husma/03_virala_husma_storm_silence.mp3 = 03. කුණාටුව සහ නිහඬතාවය | Storm & Silence ||  || cover: 
+audio/01_virala_husma/04_virala_husma_law_poem.mp3 = 04. නීතිය සහ කවිය | Law & Poem ||  || cover: 
+
+# ==================== ALBUM: mayawiya_s01 ====================
+@album mayawiya_s01 = මායාවියා කතා මාලාව  01 — OST Album | Mayawiya Season 01 Soundtracks || cover: mayawiya_cover.webp
+audio/02_mayawiya/01_mayawiya_s01_theme.mp3 = 01. මායාවියා පළමු කතා මාලාවේ තේමා ගීතය | Mayawiya S01 Theme ||  || cover: 
+audio/02_mayawiya/02_mayawiya_s01_mata_awasarai.mp3 = 02. මට අවසරයි | Mata Awasarai || පද රචනය: ගයනි (කවිකාරි) | Lyrics by Gayani || cover: 
+audio/02_mayawiya/03_mayawiya_s01_ithin_redenna.mp3 = 03. ඉතින් රැඳෙන්න | Ithin Redenna || පද රචනය: ගයනි (කවිකාරි) | Lyrics by Gayani || cover: 
+audio/02_mayawiya/04_mayawiya_s01_oben_sengawemi.mp3 = 04. ඔබෙන් සැඟවෙමි | Oben Sengawemi ||  || cover: 
+audio/02_mayawiya/05_mayawiya_s01_kalaya_haraha.mp3 = 05. කාලය හරහා | Kalaya Haraha ||  || cover: 
+audio/02_mayawiya/06_mayawiya_s01_gini_dalwa.mp3 = 06. ගිනි දල්වා | Gini Dalwa ||  || cover: 
+audio/02_mayawiya/07_mayawiya_s01_bawayen_bawe.mp3 = 07. භවයෙන් භවේ | Bawayen Bawe || පද රචනය: ගයනි (කවිකාරි) | Lyrics by Gayani || cover: 
+audio/02_mayawiya/08_mayawiya_s01_newathunu_mohothak.mp3 = 08. නැවතුණු මොහොතක් | Newathunu Mohothak ||  || cover: 
+audio/02_mayawiya/09_mayawiya_s01_nil_ahas_thalawata.mp3 = 09. නිල් අහස් තලාවට | Nil Ahas Thalawata ||  || cover: 
+audio/02_mayawiya/10_mayawiya_s01_neela,ginidal.mp3 = 10. නීල ගිනි දැල් | Neela,Ginidal ||  || cover: 
+audio/02_mayawiya/11_mayawiya_s01_nuhuru_husma.mp3 = 11. නුහුරු හුස්ම | Nuhuru Husma ||  || cover: 
+audio/02_mayawiya/12_mayawiya_s01_nokiyu_katha.mp3 = 12. නොකියූ කතා | Nokiyu Katha || පද රචනය: සනූ | Lyrics by Sanu || cover: 
+audio/02_mayawiya/13_mayawiya_s01_parana_pitu.mp3 = 13. පරණ පිටු | Parana Pitu ||  || cover: 
+audio/02_mayawiya/14_mayawiya_s01_man_atharaman.mp3 = 14. මං අතරමං | Man Atharaman || පද රචනය: සනූ | Lyrics by Sanu || cover: 
+audio/02_mayawiya/15_mayawiya_s01_mathaka_gini.mp3 = 15. මතක ගිනි | Mathaka Gini ||  || cover: 
+audio/02_mayawiya/16_mayawiya_s01_mathaka_semarum.mp3 = 16. මතක සැමරුම් | Mathaka Semarum ||  || cover: 
+audio/02_mayawiya/17_mayawiya_s01_yana_thenaka.mp3 = 17. යන තැනක | Yana Thenaka ||  || cover: 
+audio/02_mayawiya/18_mayawiya_s01_para_kiyana_tharuka.mp3 = 18. පාර කියන තාරුකා | Para Kiyana Tharuka || පද රචනය: ගයනි (කවිකාරි) | Lyrics by Gayani || cover: 
+audio/02_mayawiya/19_mayawiya_s01_rahas_potha.mp3 = 19. රහස් පොත | Rahas Potha ||  || cover: 
+audio/02_mayawiya/20_mayawiya_s01_ruduru_premaya.mp3 = 20. රුදුරු ප්‍රේමය | Ruduru Premaya ||  || cover: 
+audio/02_mayawiya/21_mayawiya_s01_le_bindak.mp3 = 21. ලේ බිඳක් | Le Bindak ||  || cover: 
+audio/02_mayawiya/22_mayawiya_s01_wehi_bindu.mp3 = 22. වැහි බිංදු | Wehi Bindu ||  || cover: 
+audio/02_mayawiya/23_mayawiya_s01_sansara_ginna.mp3 = 23. සංසාර ගින්න | Sansara Ginna ||  || cover: 
+audio/02_mayawiya/24_mayawiya_s01_sansara_gane.mp3 = 24. සංසාර ගානෙ | Sansara Gane || පද රචනය: ගයනි (කවිකාරි) | Lyrics by Gayani || cover: 
+audio/02_mayawiya/25_mayawiya_s01_sathura.mp3 = 25. සතුරා | Sathura ||  || cover: 
+audio/02_mayawiya/26_mayawiya_s01_sasara_nimnaya.mp3 = 26. සංසාර නිම්නය | Sasara Nimnaya ||  || cover: 
+audio/02_mayawiya/27_mayawiya_s01_sithuwama.mp3 = 27. සිතුවම | Sithuwama ||  || cover: 
+audio/02_mayawiya/28_mayawiya_s01_seethala_gini.mp3 = 28. සීතල ගිනි | Seethala Gini ||  || cover: 
+audio/02_mayawiya/29_mayawiya_s01_sudanam_yuddhaya.mp3 = 29. සූදානම් යුද්ධය | Sudanam Yuddhaya ||  || cover: 
+audio/02_mayawiya/30_mayawiya_s01_suwanda_denuna.mp3 = 30. සුවඳ දැනුනා | Suwanda Denuna ||  || cover: 
+
+# ==================== ALBUM: kalu_pata_tattoo ====================
+@album kalu_pata_tattoo = කළු පාට ටැටූ — OST Album | The Black Tattoo Soundtracks || cover: kalupatatatoo_cover.webp
+audio/03_kalu_pata_tattoo/1. kpt_theme.mp3 = 01. කළු පාට ටැටූ - තේමා ගීතය | The Black Tattoo Theme ||  || cover: 
+audio/03_kalu_pata_tattoo/10_kpt_bhawanawak.mp3 = 02. භාවනාවක් | Bhawanawak ||  || cover: 
+audio/03_kalu_pata_tattoo/11_kpt_man_awa.mp3 = 03. මං ආවා | Man Awa ||  || cover: 
+audio/03_kalu_pata_tattoo/12_kpt_man_enawa.mp3 = 04. මං එනවා | Man Enawa ||  || cover: 
+audio/03_kalu_pata_tattoo/13_kpt_re_ahase.mp3 = 05. රෑ අහසේ | Re Ahase ||  || cover: 
+audio/03_kalu_pata_tattoo/14_kpt_lokaya_bala_indi.mp3 = 06. ලෝකය බලා ඉඳී | Lokaya Bala Indi ||  || cover: 
+audio/03_kalu_pata_tattoo/15_kpt_saman_dewi_mal_asna.mp3 = 07. සමන් දෙවි මල් අස්න | Saman Dewi Mal Asna ||  || cover: 
+audio/03_kalu_pata_tattoo/16_kpt_samu_nodutuma.mp3 = 08. සමු නොදුටුම | Samu Nodutuma ||  || cover: 
+audio/03_kalu_pata_tattoo/17_kpt_sinharaja_wannama.mp3 = 09. සිංහරාජ වන්නම | Sinharaja Wannama ||  || cover: 
+audio/03_kalu_pata_tattoo/18_kpt_sima_maim.mp3 = 10. සීමා මායිම් | Sima Maaim ||  || cover: 
+audio/03_kalu_pata_tattoo/19_kpt_hita_laginma.mp3 = 11. හිත ළඟින්ම | Hita Laginma ||  || cover: 
+audio/03_kalu_pata_tattoo/20_kpt_kath_kauruwath.mp3 = 12. කාත් කවුරුවත් | Kath Kauruwath ||  || cover: 
+audio/03_kalu_pata_tattoo/21_kpt_dawa_alukara.mp3 = 13. දවා අළුකර | Dawa Alukara ||  || cover: 
+audio/03_kalu_pata_tattoo/22_kpt_nil_dinapotha.mp3 = 14. නිල් දිනපොත | Nil Dinapotha ||  || cover: 
+audio/03_kalu_pata_tattoo/2_kpt_good_bye.mp3 = 15. සමු දීම | Good Bye Song ||  || cover: 
+audio/03_kalu_pata_tattoo/3_kpt_kalabala_hita.mp3 = 16. කලබල හිත | Kalabala Hita ||  || cover: 
+audio/03_kalu_pata_tattoo/4_kpt_kiwata_epa.mp3 = 17. කීවට එපා යැයි | Kiwata Epa ||  || cover: 
+audio/03_kalu_pata_tattoo/5_kpt_lokya_dinuwa.mp3 = 18. ලෝකය දිනුවා | Lokya Dinuwa ||  || cover: 
+audio/03_kalu_pata_tattoo/6_kpt_namak_nokiyana.mp3 = 19. නමක් නොකියන | Namak Nokiyana ||  || cover: 
+audio/03_kalu_pata_tattoo/7_kpt_nube_neth.mp3 = 20. නුඹේ නෙත් | Nube Neth ||  || cover: 
+audio/03_kalu_pata_tattoo/8_kpt_neth_mane.mp3 = 21. නෙත් මානේ | Neth Mane ||  || cover: 
+audio/03_kalu_pata_tattoo/9_kpt_bakers_song.mp3 = 22. බේකර්ස් සිංදුව | Bakers Song ||  || cover: 
+
+# ==================== ALBUM: garala ====================
+@album garala = ගරළ — OST Album | Garala Soundtracks || cover: garala_cover.webp
+audio/04_garala/01_garala_theme.MP3 = 01. ගරළ - තේමා ගීතය | Garala Theme ||  || cover: 
+audio/04_garala/02_seethala_gathe.MP3 = 02. සීතල ගතේ | Seethala Gathe ||  || cover: 
+audio/04_garala/03_ridee_sewanella.MP3 = 03. රිදී සෙවණැල්ල | Ridee Sewanella ||  || cover: 
+audio/04_garala/04_durin_hitiyath_janani.MP3 = 04. දුරින් හිටියත | Durin Hitiyath || පද රචනය: ජනනි | Lyrics by Janani || cover: 
+audio/04_garala/05_modayo_hithuwa.MP3 = 05. මෝඩයෝ | Modayo ||  || cover: 
+audio/04_garala/06_naga_thandav.MP3 = 06. නාග තාණ්ඩව | Naga Thandav ||  || cover: 
+audio/04_garala/07_aluthin_ipadima.MP3 = 07. අළුතින් ඉපදීම | Aluthin Ipadima ||  || cover: 
+audio/04_garala/08_rudra_leela.MP3 = 08. රුද්‍ර ලීලා | Rudra Leela ||  || cover: 
+audio/04_garala/09_snake_charm.MP3 = 09. නාග මෝහනය | Snake Charm ||  || cover: 
+audio/04_garala/10_adhipathi_aadaraya.MP3 = 10. අධිපති ආදරය | Adhipathi Aadaraya ||  || cover: 
+audio/04_garala/11_kirula_dara.MP3 = 11. කිරුළ දරා | Kirula Dara ||  || cover: 
+audio/04_garala/12_ranwan_dehe.MP3 = 12. රන්වන් දේහේ | Ranwan Dehe ||  || cover: 
+audio/04_garala/13_naga_janma.MP3 = 13. නාග ජන්ම | Naga Janma ||  || cover: 
+audio/04_garala/14_divya_pema.MP3 = 14. දිව්‍ය පෙම | Divya Pema ||  || cover: 
+audio/04_garala/15_nilwan_denethe.MP3 = 15. නිල්වන් දෙනෙතේ | Nilwan Denethe ||  || cover: 
+audio/04_garala/16_neela_sanda.MP3 = 16. නීල සඳ | Neela Sanda ||  || cover: 
+audio/04_garala/17_maa_enawa.MP3 = 17. මා එනවා | Maa Enawa ||  || cover: 
+audio/04_garala/18_raththaran_aadare.MP3 = 18. රත්තරන් ආදරේ | Raththaran Aadare ||  || cover: 
+audio/04_garala/19_ridee_swapna.MP3 = 19. රිදී ස්වප්න | Ridee Swapna ||  || cover: 
+audio/04_garala/20_sadakalika_rajya.MP3 = 20. සදාකාලික රාජ්‍යය | Sadakalika Rajya ||  || cover: 
+audio/04_garala/21_swarna_kandulu.MP3 = 21. ස්වර්ණ කඳුළු | Swarna Kandulu ||  || cover: 
+audio/04_garala/22_swrna_neela.MP3 = 22. ස්වර්ණ නීල | Swrna Neela ||  || cover: 
+audio/04_garala/23_yugayen_yuge.MP3 = 23. යුගයෙන් යුගේ | Yugayen Yuge ||  || cover: 
