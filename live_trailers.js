@@ -1,15 +1,41 @@
-// === HH_LIVE_TRAILER_WALL_V1 ===
-(function initHHLiveTrailerWall() {
-  if (window.__HH_LIVE_TRAILER_WALL_V1__) return;
-  window.__HH_LIVE_TRAILER_WALL_V1__ = true;
+// === HH_LIVE_TRAILER_WALL_V2 ===
+(function initHHLiveTrailerWallV2() {
+  if (window.__HH_LIVE_TRAILER_WALL_V2__) return;
+  window.__HH_LIVE_TRAILER_WALL_V2__ = true;
 
   const FB_TRAILERS_URL = "https://himandhim-novels-default-rtdb.asia-southeast1.firebasedatabase.app/blworld/live_trailers.json";
   const HF_STREAM_BASE = "https://pixilondesign-hima-voice.hf.space/api/trailers/stream";
   const JOIN_VIP_URL = "https://t.me/himandhim_vip_bot?start=plans";
 
+  const TXT = {
+    si: {
+      eyebrow: "\u0dc0\u0dd3\u0da9\u0dd2\u0dba\u0ddd \u0dc0\u0ddd\u0dbd\u0dca",
+      heading: "\u0db4\u0dd6\u0dbb\u0dca\u0dc0 \u0db4\u0dca\u200d\u0dbb\u0da0\u0dcf\u0dbb\u0d9a \u0dc3\u0dc4 \u0dc5\u0d9f\u0daf\u0dd3\u0db8",
+      swipe: "\u0dc0\u0db8\u0da7 \u0d85\u0daf\u0dd2\u0db1\u0dca\u0db1 \u2192",
+      livePreview: "\u0dc3\u0da2\u0dd3\u0dc0\u0dd3 \u0daf\u0dc3\u0dd4\u0db1",
+      soundOff: "\u0dc1\u0db6\u0dca\u0daf\u0dba",
+      soundOn: "ON",
+      watch: "\u0db1\u0dbb\u0db9\u0db1\u0dca\u0db1",
+      joinVip: "VIP \u0dc3\u0db8\u0dca\u0db6\u0db1\u0dca\u0db0 \u0dc0\u0dd3 \u0dc3\u0db8\u0dca\u0db4\u0dd6\u0dbb\u0dca\u0dab \u0d9a\u0ddc\u0da7\u0dc3\u0dca \u0db1\u0dbb\u0db9\u0db1\u0dca\u0db1",
+      close: "\u0dc0\u0dc3\u0db1\u0dca\u0db1",
+      defaultBadge: "🔥 \u0dc5\u0d9f\u0daf\u0dd3\u0db8",
+    },
+    en: {
+      eyebrow: "VIDEO WALL",
+      heading: "Trailers & Coming Soon",
+      swipe: "Swipe \u2192",
+      livePreview: "AUTO-PLAY",
+      soundOff: "Sound",
+      soundOn: "ON",
+      watch: "Watch",
+      joinVip: "Join VIP to Watch Full Episodes",
+      close: "Close",
+      defaultBadge: "🔥 COMING SOON",
+    },
+  };
+
   let trailersData = [];
   let wallObserver = null;
-  let activeSoundVideo = null;
   let lastLang = "";
 
   function isSi() {
@@ -22,48 +48,94 @@
   }
 
   function injectStyles() {
-    if (document.getElementById("hh-tw-styles")) return;
+    const old = document.getElementById("hh-tw-styles");
+    if (old) old.remove();
     const st = document.createElement("style");
     st.id = "hh-tw-styles";
     st.textContent = `
       .hh-tw-section {
-        margin: 14px 0 18px;
-        padding: 0 14px;
+        margin: 14px 12px 20px;
+        padding: 14px 12px 13px;
+        border-radius: 22px;
+        position: relative;
+        overflow: hidden;
         box-sizing: border-box;
-        width: 100%;
+        background:
+          radial-gradient(circle at 12% 0%, rgba(236, 72, 153, 0.24), transparent 52%),
+          radial-gradient(circle at 92% 100%, rgba(139, 92, 246, 0.24), transparent 55%),
+          linear-gradient(160deg, rgba(22, 11, 40, 0.95), rgba(10, 6, 20, 0.97));
+        border: 1.5px solid rgba(244, 114, 182, 0.48);
+        box-shadow:
+          0 14px 36px rgba(0, 0, 0, 0.55),
+          0 0 28px rgba(236, 72, 153, 0.18),
+          inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      }
+      .hh-tw-section::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: linear-gradient(90deg, #f43f5e, #ec4899, #a855f7, #38bdf8);
       }
       .hh-tw-header {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        margin-bottom: 10px;
-        gap: 8px;
+        gap: 10px;
+        margin-bottom: 12px;
       }
-      .hh-tw-heading {
+      .hh-tw-head-left {
         display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+      }
+      .hh-tw-eyebrow {
+        display: inline-flex;
         align-items: center;
-        gap: 8px;
-        font-size: 15.5px;
-        font-weight: 800;
+        gap: 6px;
+        align-self: flex-start;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 10px;
+        font-weight: 900;
+        letter-spacing: 0.7px;
+        text-transform: uppercase;
         color: #fff;
-        letter-spacing: 0.2px;
+        background: linear-gradient(135deg, rgba(244, 63, 94, 0.92), rgba(168, 85, 247, 0.92));
+        box-shadow: 0 4px 14px rgba(236, 72, 153, 0.42);
       }
       .hh-tw-live-dot {
-        width: 8px;
-        height: 8px;
+        width: 7px;
+        height: 7px;
         border-radius: 50%;
-        background: #f43f5e;
-        box-shadow: 0 0 10px #f43f5e;
-        animation: hhTwPulse 1.6s infinite;
+        background: #fff;
+        box-shadow: 0 0 8px #fff;
+        animation: hhTwPulse 1.4s infinite;
       }
       @keyframes hhTwPulse {
         0%, 100% { transform: scale(1); opacity: 1; }
-        50% { transform: scale(1.35); opacity: 0.6; }
+        50% { transform: scale(1.4); opacity: 0.55; }
       }
-      .hh-tw-hint {
+      .hh-tw-heading {
+        font-size: 16px;
+        font-weight: 900;
+        color: #ffffff;
+        line-height: 1.25;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+      }
+      .hh-tw-counter-pill {
+        flex-shrink: 0;
+        white-space: nowrap;
+        padding: 5px 10px;
+        border-radius: 999px;
         font-size: 11px;
-        color: rgba(226, 232, 240, 0.7);
-        font-weight: 600;
+        font-weight: 800;
+        color: #f9a8d4;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(244, 114, 182, 0.36);
       }
       .hh-tw-track {
         display: flex;
@@ -72,104 +144,213 @@
         scroll-snap-type: x mandatory;
         -webkit-overflow-scrolling: touch;
         scrollbar-width: none;
-        padding-bottom: 4px;
+        padding-bottom: 2px;
       }
       .hh-tw-track::-webkit-scrollbar { display: none; }
       .hh-tw-card {
         position: relative;
-        flex: 0 0 min(84vw, 340px);
+        flex: 0 0 88%;
         aspect-ratio: 16 / 9;
         border-radius: 16px;
         overflow: hidden;
-        background: #0d0818;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+        background: #07040e;
+        border: 1.5px solid rgba(255, 255, 255, 0.18);
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
         scroll-snap-align: center;
         cursor: pointer;
+        transition: border-color 0.25s ease, box-shadow 0.25s ease;
+      }
+      .hh-tw-track.is-single .hh-tw-card {
+        flex: 0 0 100%;
       }
       .hh-tw-card.is-portrait {
-        flex: 0 0 min(56vw, 220px);
+        flex: 0 0 min(62vw, 235px);
         aspect-ratio: 9 / 15;
+      }
+      .hh-tw-card.is-playing {
+        border-color: rgba(244, 114, 182, 0.85);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6), 0 0 22px rgba(236, 72, 153, 0.34);
       }
       .hh-tw-video {
         width: 100%;
         height: 100%;
         object-fit: cover;
         display: block;
-        background: #090612;
+        background: #06030c;
       }
       .hh-tw-grad {
         position: absolute;
         inset: 0;
-        background: linear-gradient(180deg, rgba(7,5,14,0.48) 0%, rgba(7,5,14,0.02) 40%, rgba(7,5,14,0.88) 100%);
+        background: linear-gradient(180deg, rgba(6, 3, 14, 0.55) 0%, rgba(6, 3, 14, 0.04) 36%, rgba(6, 3, 14, 0.14) 64%, rgba(6, 3, 14, 0.92) 100%);
         pointer-events: none;
       }
-      .hh-tw-badge {
+      .hh-tw-top-bar {
         position: absolute;
         top: 10px;
         left: 10px;
+        right: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        z-index: 3;
+        pointer-events: none;
+      }
+      .hh-tw-badges {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        min-width: 0;
+      }
+      .hh-tw-badge {
         padding: 4px 10px;
         border-radius: 999px;
         font-size: 10.5px;
         font-weight: 800;
         color: #fff;
-        background: rgba(15, 10, 28, 0.72);
-        border: 1px solid rgba(244, 114, 182, 0.5);
+        background: rgba(12, 7, 24, 0.78);
+        border: 1px solid rgba(244, 114, 182, 0.58);
         backdrop-filter: blur(8px);
-        pointer-events: none;
+        white-space: nowrap;
+      }
+      .hh-tw-eq-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 8px;
+        border-radius: 999px;
+        font-size: 9.5px;
+        font-weight: 900;
+        letter-spacing: 0.4px;
+        color: #fff;
+        background: rgba(244, 63, 94, 0.88);
+        box-shadow: 0 2px 10px rgba(244, 63, 94, 0.5);
+        opacity: 0;
+        transform: scale(0.92);
+        transition: opacity 0.25s ease, transform 0.25s ease;
+      }
+      .hh-tw-card.is-playing .hh-tw-eq-pill {
+        opacity: 1;
+        transform: scale(1);
+      }
+      .hh-tw-eq-bars {
+        display: inline-flex;
+        align-items: flex-end;
+        gap: 2px;
+        height: 10px;
+      }
+      .hh-tw-eq-bars i {
+        width: 2.5px;
+        background: #fff;
+        border-radius: 2px;
+        display: block;
+        animation: hhTwEq 0.9s infinite ease-in-out;
+      }
+      .hh-tw-eq-bars i:nth-child(1) { height: 5px; animation-delay: 0s; }
+      .hh-tw-eq-bars i:nth-child(2) { height: 10px; animation-delay: 0.2s; }
+      .hh-tw-eq-bars i:nth-child(3) { height: 7px; animation-delay: 0.4s; }
+      @keyframes hhTwEq {
+        0%, 100% { transform: scaleY(0.45); }
+        50% { transform: scaleY(1); }
       }
       .hh-tw-mute {
-        position: absolute;
-        top: 10px;
-        right: 10px;
-        width: 34px;
-        height: 34px;
-        border-radius: 50%;
-        border: 1px solid rgba(255, 255, 255, 0.25);
-        background: rgba(12, 8, 22, 0.68);
-        color: #fff;
-        font-size: 15px;
-        display: flex;
+        pointer-events: auto;
+        flex-shrink: 0;
+        display: inline-flex;
         align-items: center;
-        justify-content: center;
+        gap: 5px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.34);
+        background: rgba(10, 6, 22, 0.78);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 800;
         backdrop-filter: blur(8px);
         cursor: pointer;
-        z-index: 3;
+        white-space: nowrap;
+      }
+      .hh-tw-mute.is-unmuted {
+        background: linear-gradient(135deg, #ec4899, #8b5cf6);
+        border-color: rgba(255, 255, 255, 0.55);
+        box-shadow: 0 4px 14px rgba(236, 72, 153, 0.45);
       }
       .hh-tw-footer {
         position: absolute;
         left: 12px;
         right: 12px;
-        bottom: 10px;
+        bottom: 13px;
         display: flex;
         align-items: flex-end;
         justify-content: space-between;
-        gap: 8px;
-        z-index: 2;
+        gap: 10px;
+        z-index: 3;
       }
       .hh-tw-title {
-        font-size: 13.5px;
-        font-weight: 800;
+        font-size: 14.5px;
+        font-weight: 900;
         color: #fff;
         line-height: 1.25;
-        text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
       }
       .hh-tw-expand {
         flex-shrink: 0;
-        padding: 5px 10px;
+        padding: 6px 12px;
         border-radius: 999px;
         background: linear-gradient(135deg, #ec4899, #8b5cf6);
         color: #fff;
-        font-size: 11px;
-        font-weight: 800;
-        border: none;
+        font-size: 11.5px;
+        font-weight: 900;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        box-shadow: 0 4px 16px rgba(236, 72, 153, 0.45);
         cursor: pointer;
+        white-space: nowrap;
+      }
+      .hh-tw-progress {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 4px;
+        background: rgba(255, 255, 255, 0.16);
+        z-index: 4;
+        pointer-events: none;
+      }
+      .hh-tw-progress-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #f43f5e, #ec4899, #a855f7, #38bdf8);
+        box-shadow: 0 0 10px rgba(236, 72, 153, 0.85);
+        transition: width 0.2s linear;
+      }
+      .hh-tw-dots {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        margin-top: 10px;
+      }
+      .hh-tw-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.25);
+        border: none;
+        padding: 0;
+        cursor: pointer;
+        transition: width 0.25s ease, background 0.25s ease;
+      }
+      .hh-tw-dot.is-active {
+        width: 24px;
+        background: linear-gradient(90deg, #ec4899, #a855f7);
+        box-shadow: 0 0 10px rgba(236, 72, 153, 0.65);
       }
       .hh-tw-modal {
         position: fixed;
         inset: 0;
         z-index: 2147483550;
-        background: rgba(5, 3, 10, 0.94);
+        background: rgba(5, 3, 10, 0.95);
         backdrop-filter: blur(12px);
         display: flex;
         flex-direction: column;
@@ -190,7 +371,8 @@
         max-height: 70vh;
         border-radius: 16px;
         background: #000;
-        border: 1px solid rgba(255,255,255,0.16);
+        border: 1.5px solid rgba(244, 114, 182, 0.45);
+        box-shadow: 0 0 30px rgba(236, 72, 153, 0.22);
       }
       .hh-tw-modal-actions {
         display: flex;
@@ -210,8 +392,8 @@
       .hh-tw-modal-close {
         padding: 12px 18px;
         border-radius: 12px;
-        background: rgba(255,255,255,0.1);
-        border: 1px solid rgba(255,255,255,0.2);
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.22);
         color: #e2e8f0;
         font-weight: 700;
         font-size: 13.5px;
@@ -227,14 +409,22 @@
     });
   }
 
+  function resumeVisibleWallVideo() {
+    const first = document.querySelector(".hh-tw-card.is-current video") || document.querySelector(".hh-tw-video");
+    if (first && !document.hidden && !document.getElementById("hh-tw-lightbox")) {
+      if (!first.src && first.dataset.src) first.src = first.dataset.src;
+      first.play().catch(() => {});
+    }
+  }
+
   function openFullscreenTrailer(item) {
     pauseAllWallVideos();
     const prev = document.getElementById("hh-tw-lightbox");
     if (prev) prev.remove();
 
-    const si = isSi();
-    const title = si ? (item.titleSi || item.titleEn) : (item.titleEn || item.titleSi);
-    const badge = si ? (item.badgeSi || item.badgeEn || "") : (item.badgeEn || item.badgeSi || "");
+    const t = isSi() ? TXT.si : TXT.en;
+    const title = isSi() ? (item.titleSi || item.titleEn) : (item.titleEn || item.titleSi);
+    const badge = isSi() ? (item.badgeSi || item.badgeEn || "") : (item.badgeEn || item.badgeSi || "");
     const streamUrl = `${HF_STREAM_BASE}/${encodeURIComponent(item.msgId)}`;
 
     const modal = document.createElement("div");
@@ -245,17 +435,17 @@
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
           <div>
             <div style="font-size:11px;color:#f472b6;font-weight:800;">${escHtml(badge)}</div>
-            <div style="font-size:16px;font-weight:800;color:#fff;">${escHtml(title)}</div>
+            <div style="font-size:16px;font-weight:900;color:#fff;">${escHtml(title)}</div>
           </div>
-          <button type="button" class="hh-tw-modal-close" id="hh-tw-lb-x" style="padding:7px 12px;">✕</button>
+          <button type="button" class="hh-tw-modal-close" id="hh-tw-lb-x" style="padding:7px 12px;">\u2715</button>
         </div>
         <video class="hh-tw-modal-video" src="${streamUrl}" ${item.thumbUrl ? `poster="${escHtml(item.thumbUrl)}"` : ""} controls autoplay playsinline loop></video>
         <div class="hh-tw-modal-actions">
           <a class="hh-tw-modal-vip" href="${JOIN_VIP_URL}" target="_blank" rel="noopener">
-            👑 ${si ? "VIP සම්බන්ධ වී සම්පූර්ණ කොටස් නරඹන්න" : "Join VIP to Watch Full Episodes"}
+            👑 ${escHtml(t.joinVip)}
           </a>
           <button type="button" class="hh-tw-modal-close" id="hh-tw-lb-close">
-            ${si ? "වසන්න" : "Close"}
+            ${escHtml(t.close)}
           </button>
         </div>
       </div>
@@ -266,6 +456,7 @@
       const mv = modal.querySelector("video");
       if (mv) { try { mv.pause(); } catch {} }
       modal.remove();
+      setTimeout(resumeVisibleWallVideo, 150);
     };
     const xBtn = document.getElementById("hh-tw-lb-x");
     const cBtn = document.getElementById("hh-tw-lb-close");
@@ -317,44 +508,79 @@
     if (existing) existing.remove();
 
     const si = isSi();
+    const t = si ? TXT.si : TXT.en;
     lastLang = si ? "si" : "en";
 
     const section = document.createElement("section");
     section.id = "hh-trailer-wall-section";
     section.className = "hh-tw-section";
+    const counterText = visible.length > 1
+      ? `\u25b6 1/${visible.length} \u2022 ${t.swipe}`
+      : `\u25b6 ${t.livePreview}`;
+
     section.innerHTML = `
       <div class="hh-tw-header">
-        <div class="hh-tw-heading">
-          <span class="hh-tw-live-dot"></span>
-          <span>${si ? "පූර්ව ප්‍රචාරක සහ ළඟදීම" : "Trailers & Coming Soon"}</span>
+        <div class="hh-tw-head-left">
+          <span class="hh-tw-eyebrow"><span class="hh-tw-live-dot"></span>🎬 ${escHtml(t.eyebrow)}</span>
+          <div class="hh-tw-heading">${escHtml(t.heading)}</div>
         </div>
-        <div class="hh-tw-hint">${visible.length > 1 ? (si ? "වමට අදින්න →" : "Swipe →") : (si ? "තට්ටු කර නරඹන්න" : "Tap for Sound")}</div>
+        <div class="hh-tw-counter-pill" id="hh-tw-counter">${escHtml(counterText)}</div>
       </div>
-      <div class="hh-tw-track" id="hh-tw-track"></div>
+      <div class="hh-tw-track ${visible.length === 1 ? "is-single" : ""}" id="hh-tw-track"></div>
+      ${visible.length > 1 ? '<div class="hh-tw-dots" id="hh-tw-dots"></div>' : ""}
     `;
 
     const track = section.querySelector("#hh-tw-track");
-    visible.forEach((item) => {
+    const dotsWrap = section.querySelector("#hh-tw-dots");
+    const counterEl = section.querySelector("#hh-tw-counter");
+    const cards = [];
+    const dots = [];
+
+    const setActiveIndex = (activeIdx) => {
+      cards.forEach((c, idx) => c.classList.toggle("is-current", idx === activeIdx));
+      dots.forEach((d, idx) => d.classList.toggle("is-active", idx === activeIdx));
+      if (counterEl && visible.length > 1) {
+        counterEl.textContent = `\u25b6 ${activeIdx + 1}/${visible.length} \u2022 ${t.swipe}`;
+      }
+    };
+
+    visible.forEach((item, idx) => {
       const card = document.createElement("div");
-      card.className = "hh-tw-card" + (item.aspect === "portrait" ? " is-portrait" : "");
+      card.className = "hh-tw-card" + (item.aspect === "portrait" ? " is-portrait" : "") + (idx === 0 ? " is-current" : "");
+      card.dataset.idx = String(idx);
       const title = si ? (item.titleSi || item.titleEn) : (item.titleEn || item.titleSi);
-      const badge = si ? (item.badgeSi || item.badgeEn || "🔥 ළඟදීම") : (item.badgeEn || item.badgeSi || "🔥 COMING SOON");
+      const badge = si ? (item.badgeSi || item.badgeEn || t.defaultBadge) : (item.badgeEn || item.badgeSi || t.defaultBadge);
       const streamUrl = `${HF_STREAM_BASE}/${encodeURIComponent(item.msgId)}`;
 
       card.innerHTML = `
         <video class="hh-tw-video" data-src="${streamUrl}" ${item.thumbUrl ? `poster="${escHtml(item.thumbUrl)}"` : ""} muted loop playsinline webkit-playsinline preload="metadata"></video>
         <div class="hh-tw-grad"></div>
-        <div class="hh-tw-badge">${escHtml(badge)}</div>
-        <button type="button" class="hh-tw-mute" aria-label="Toggle Sound">🔇</button>
+        <div class="hh-tw-top-bar">
+          <div class="hh-tw-badges">
+            <span class="hh-tw-badge">${escHtml(badge)}</span>
+            <span class="hh-tw-eq-pill"><span class="hh-tw-eq-bars"><i></i><i></i><i></i></span>LIVE</span>
+          </div>
+          <button type="button" class="hh-tw-mute" aria-label="Toggle Sound">🔇 ${escHtml(t.soundOff)}</button>
+        </div>
         <div class="hh-tw-footer">
           <div class="hh-tw-title">${escHtml(title)}</div>
-          <button type="button" class="hh-tw-expand">${si ? "🔊 නරඹන්න" : "🔊 Watch"}</button>
+          <button type="button" class="hh-tw-expand">\u25b6 ${escHtml(t.watch)}</button>
         </div>
+        <div class="hh-tw-progress"><div class="hh-tw-progress-fill"></div></div>
       `;
 
       const vid = card.querySelector("video");
       const muteBtn = card.querySelector(".hh-tw-mute");
       const expandBtn = card.querySelector(".hh-tw-expand");
+      const progFill = card.querySelector(".hh-tw-progress-fill");
+
+      vid.addEventListener("play", () => card.classList.add("is-playing"));
+      vid.addEventListener("pause", () => card.classList.remove("is-playing"));
+      vid.addEventListener("timeupdate", () => {
+        if (vid.duration && isFinite(vid.duration)) {
+          progFill.style.width = `${Math.min(100, (vid.currentTime / vid.duration) * 100).toFixed(1)}%`;
+        }
+      });
 
       muteBtn.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -364,17 +590,20 @@
             if (other !== vid) {
               other.muted = true;
               const ob = other.parentElement && other.parentElement.querySelector(".hh-tw-mute");
-              if (ob) ob.textContent = "🔇";
+              if (ob) {
+                ob.classList.remove("is-unmuted");
+                ob.textContent = `🔇 ${t.soundOff}`;
+              }
             }
           });
           vid.muted = false;
-          activeSoundVideo = vid;
-          muteBtn.textContent = "🔊";
+          muteBtn.classList.add("is-unmuted");
+          muteBtn.textContent = `🔊 ${t.soundOn}`;
           vid.play().catch(() => {});
         } else {
           vid.muted = true;
-          if (activeSoundVideo === vid) activeSoundVideo = null;
-          muteBtn.textContent = "🔇";
+          muteBtn.classList.remove("is-unmuted");
+          muteBtn.textContent = `🔇 ${t.soundOff}`;
         }
       });
 
@@ -385,6 +614,17 @@
       card.addEventListener("click", () => openFullscreenTrailer(item));
 
       track.appendChild(card);
+      cards.push(card);
+
+      if (dotsWrap) {
+        const dot = document.createElement("button");
+        dot.type = "button";
+        dot.className = "hh-tw-dot" + (idx === 0 ? " is-active" : "");
+        dot.setAttribute("aria-label", `Trailer ${idx + 1}`);
+        dot.onclick = () => card.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        dotsWrap.appendChild(dot);
+        dots.push(dot);
+      }
     });
 
     if (anchor.mode === "inside") anchor.el.appendChild(section);
@@ -399,9 +639,11 @@
         }
         entries.forEach((entry) => {
           const vid = entry.target;
+          const card = vid.closest(".hh-tw-card");
           if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
             if (!vid.src && vid.dataset.src) vid.src = vid.dataset.src;
             vid.play().catch(() => {});
+            if (card) setActiveIndex(Number(card.dataset.idx || 0));
           } else {
             try { vid.pause(); } catch {}
           }
@@ -427,9 +669,9 @@
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) pauseAllWallVideos();
+    else resumeVisibleWallVideo();
   });
 
-  // Re-render labels if user toggles Sinhala/English
   setInterval(() => {
     if (!trailersData.length) return;
     const cur = isSi() ? "si" : "en";
@@ -442,9 +684,9 @@
   }, 1500);
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => setTimeout(fetchAndRender, 300), { once: true });
+    document.addEventListener("DOMContentLoaded", () => setTimeout(fetchAndRender, 250), { once: true });
   } else {
-    setTimeout(fetchAndRender, 300);
+    setTimeout(fetchAndRender, 250);
   }
   window.HHRefreshTrailerWall = fetchAndRender;
 })();
