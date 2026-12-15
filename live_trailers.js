@@ -1,7 +1,7 @@
-// === HH_LIVE_TRAILER_WALL_V3 ===
-(function initHHLiveTrailerWallV3() {
-  if (window.__HH_LIVE_TRAILER_WALL_V3__) return;
-  window.__HH_LIVE_TRAILER_WALL_V3__ = true;
+// === HH_LIVE_TRAILER_WALL_V4 ===
+(function initHHLiveTrailerWallV4() {
+  if (window.__HH_LIVE_TRAILER_WALL_V4__) return;
+  window.__HH_LIVE_TRAILER_WALL_V4__ = true;
 
   const FB_TRAILERS_URL = "https://himandhim-novels-default-rtdb.asia-southeast1.firebasedatabase.app/blworld/live_trailers.json";
   const HF_STREAM_BASE = "https://pixilondesign-hima-voice.hf.space/api/trailers/stream";
@@ -11,11 +11,13 @@
     si: {
       eyebrow: "\u0dc0\u0dd3\u0da9\u0dd2\u0dba\u0ddd \u0dc0\u0ddd\u0dbd\u0dca",
       heading: "\u0db4\u0dd6\u0dbb\u0dca\u0dc0 \u0db4\u0dca\u200d\u0dbb\u0da0\u0dcf\u0dbb\u0d9a \u0dc3\u0dc4 \u0dc5\u0d9f\u0daf\u0dd3\u0db8",
-      swipe: "\u0dc0\u0db8\u0da7 \u0d85\u0daf\u0dd2\u0db1\u0dca\u0db1 \u2192",
+      autoLoop: "\u0dc3\u0dca\u0dc0\u0dba\u0d82\u0d9a\u0dca\u200d\u0dbb\u0dd3\u0dba",
       livePreview: "\u0dc3\u0da2\u0dd3\u0dc0\u0dd3 \u0daf\u0dc3\u0dd4\u0db1",
       soundOnTip: "\u0dc1\u0db6\u0dca\u0daf\u0dba \u0dc3\u0d9a\u0dca\u200d\u0dbb\u0dd2\u0dba \u0d9a\u0dbb\u0db1\u0dca\u0db1",
       soundOffTip: "\u0dc1\u0db6\u0dca\u0daf\u0dba \u0db1\u0dd2\u0dc4\u0dac \u0d9a\u0dbb\u0db1\u0dca\u0db1",
       fullTip: "\u0dc3\u0db8\u0dca\u0db4\u0dd6\u0dbb\u0dca\u0dab \u0dad\u0dd2\u0dbb\u0dba\u0dd9\u0db1\u0dca \u0db1\u0dbb\u0db9\u0db1\u0dca\u0db1",
+      prevTip: "\u0db4\u0dd9\u0dbb \u0db4\u0dd6\u0dbb\u0dca\u0dc0 \u0db4\u0dca\u200d\u0dbb\u0da0\u0dcf\u0dbb\u0d9a\u0dba",
+      nextTip: "\u0d8a\u0dc5\u0d9f \u0db4\u0dd6\u0dbb\u0dca\u0dc0 \u0db4\u0dca\u200d\u0dbb\u0da0\u0dcf\u0dbb\u0d9a\u0dba",
       joinVip: "VIP \u0dc3\u0db8\u0dca\u0db6\u0db1\u0dca\u0db0 \u0dc0\u0dd3 \u0dc3\u0db8\u0dca\u0db4\u0dd6\u0dbb\u0dca\u0dab \u0d9a\u0ddc\u0da7\u0dc3\u0dca \u0db1\u0dbb\u0db9\u0db1\u0dca\u0db1",
       close: "\u0dc0\u0dc3\u0db1\u0dca\u0db1",
       defaultBadge: "🔥 \u0dc5\u0d9f\u0daf\u0dd3\u0db8",
@@ -23,11 +25,13 @@
     en: {
       eyebrow: "VIDEO WALL",
       heading: "Trailers & Coming Soon",
-      swipe: "Swipe \u2192",
+      autoLoop: "Auto Loop",
       livePreview: "AUTO-PLAY",
       soundOnTip: "Unmute Sound",
       soundOffTip: "Mute Sound",
       fullTip: "Watch Fullscreen",
+      prevTip: "Previous Trailer",
+      nextTip: "Next Trailer",
       joinVip: "Join VIP to Watch Full Episodes",
       close: "Close",
       defaultBadge: "🔥 COMING SOON",
@@ -35,7 +39,12 @@
   };
 
   let trailersData = [];
-  let wallObserver = null;
+  let sectionObserver = null;
+  let cardObserver = null;
+  let isWallVisible = false;
+  let wallUnmuted = false;
+  let currentIdx = 0;
+  let programmaticScrollUntil = 0;
   let lastLang = "";
 
   function isSi() {
@@ -137,6 +146,7 @@
         border: 1px solid rgba(244, 114, 182, 0.36);
       }
       .hh-tw-track {
+        position: relative;
         display: flex;
         gap: 12px;
         overflow-x: auto;
@@ -149,26 +159,24 @@
       .hh-tw-card {
         display: flex;
         flex-direction: column;
-        flex: 0 0 88%;
+        flex: 0 0 100%;
         border-radius: 16px;
         overflow: hidden;
         background: #0c0718;
         border: 1.5px solid rgba(255, 255, 255, 0.16);
         box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
         scroll-snap-align: center;
+        scroll-snap-stop: always;
         transition: border-color 0.25s ease, box-shadow 0.25s ease;
       }
-      .hh-tw-track.is-single .hh-tw-card {
-        flex: 0 0 100%;
-      }
       .hh-tw-card.is-portrait {
-        flex: 0 0 min(64vw, 240px);
+        flex: 0 0 min(68vw, 250px);
       }
       .hh-tw-card.is-playing {
         border-color: rgba(244, 114, 182, 0.8);
         box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58), 0 0 20px rgba(236, 72, 153, 0.28);
       }
-      /* 100% CLEAR VIDEO FRAME ? ZERO OVERLAYS */
+      /* 100% CLEAR VIDEO FRAME */
       .hh-tw-media {
         position: relative;
         width: 100%;
@@ -300,22 +308,65 @@
         cursor: pointer;
         transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
       }
-      .hh-tw-icon-btn:active {
-        transform: scale(0.92);
-      }
-      .hh-tw-icon-btn.is-unmuted {
-        background: linear-gradient(135deg, #ec4899, #8b5cf6);
-        border-color: rgba(255, 255, 255, 0.45);
-        box-shadow: 0 3px 12px rgba(236, 72, 153, 0.45);
-      }
+      .hh-tw-icon-btn:active { transform: scale(0.92); }
+      .hh-tw-icon-btn.is-unmuted,
       .hh-tw-icon-btn.is-primary {
         background: linear-gradient(135deg, #ec4899, #8b5cf6);
-        border-color: rgba(255, 255, 255, 0.3);
-        box-shadow: 0 3px 12px rgba(236, 72, 153, 0.35);
+        border-color: rgba(255, 255, 255, 0.38);
+        box-shadow: 0 3px 12px rgba(236, 72, 153, 0.4);
       }
-      /* Desktop hover text tooltip */
+      /* BOTTOM PREV / DOTS / NEXT ROW (OUTSIDE VIDEO FRAME) */
+      .hh-tw-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .hh-tw-nav-btn {
+        position: relative;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        border: 1px solid rgba(244, 114, 182, 0.35);
+        background: rgba(255, 255, 255, 0.07);
+        color: #fff;
+        font-size: 20px;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background 0.2s ease, transform 0.15s ease;
+      }
+      .hh-tw-nav-btn:active { transform: scale(0.9); }
+      .hh-tw-nav-btn:hover { background: rgba(236, 72, 153, 0.28); }
+      .hh-tw-dots {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        flex: 1;
+        flex-wrap: wrap;
+      }
+      .hh-tw-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.24);
+        border: none;
+        padding: 0;
+        cursor: pointer;
+        transition: width 0.25s ease, background 0.25s ease;
+      }
+      .hh-tw-dot.is-active {
+        width: 26px;
+        background: linear-gradient(90deg, #ec4899, #a855f7);
+        box-shadow: 0 0 10px rgba(236, 72, 153, 0.65);
+      }
       @media (hover: hover) {
-        .hh-tw-icon-btn::after {
+        .hh-tw-icon-btn::after,
+        .hh-tw-nav-btn::after {
           content: attr(data-tip);
           position: absolute;
           bottom: calc(100% + 7px);
@@ -334,32 +385,15 @@
           transition: opacity 0.18s ease, transform 0.18s ease;
           z-index: 10;
         }
-        .hh-tw-icon-btn:hover::after {
+        .hh-tw-nav-btn.is-left::after {
+          right: auto;
+          left: 0;
+        }
+        .hh-tw-icon-btn:hover::after,
+        .hh-tw-nav-btn:hover::after {
           opacity: 1;
           transform: translateY(0);
         }
-      }
-      .hh-tw-dots {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        margin-top: 10px;
-      }
-      .hh-tw-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.25);
-        border: none;
-        padding: 0;
-        cursor: pointer;
-        transition: width 0.25s ease, background 0.25s ease;
-      }
-      .hh-tw-dot.is-active {
-        width: 24px;
-        background: linear-gradient(90deg, #ec4899, #a855f7);
-        box-shadow: 0 0 10px rgba(236, 72, 153, 0.65);
       }
       .hh-tw-modal {
         position: fixed;
@@ -424,13 +458,31 @@
     });
   }
 
-  function resumeVisibleWallVideo() {
-    const first = document.querySelector(".hh-tw-card.is-current video") || document.querySelector(".hh-tw-video");
-    if (first && !document.hidden && !document.getElementById("hh-tw-lightbox")) {
-      if (!first.src && first.dataset.src) first.src = first.dataset.src;
-      first.play().catch(() => {});
+  function findMountAnchor() {
+    const explicit = document.getElementById("hh-trailer-wall-mount");
+    if (explicit) return { mode: "inside", el: explicit };
+
+    const heroSelectors = [
+      "#heroSlider", "#hero-slider", "#heroSection", "#hero-section",
+      ".hero-slider", ".hero-stage", ".hero-carousel", ".hero-wrap", ".hero-container"
+    ];
+    for (const sel of heroSelectors) {
+      const el = document.querySelector(sel);
+      if (el && el.parentElement) return { mode: "after", el };
     }
+
+    const gridSelectors = [
+      "#dramaGrid", "#dramasGrid", "#dramas-grid", "#drama-grid",
+      ".dramas-grid", ".drama-grid", "#homeDramas", "#catalogGrid"
+    ];
+    for (const sel of gridSelectors) {
+      const el = document.querySelector(sel);
+      if (el && el.parentElement) return { mode: "before", el };
+    }
+    return null;
   }
+
+  let resumeActiveHandler = null;
 
   function openFullscreenTrailer(item) {
     pauseAllWallVideos();
@@ -471,37 +523,13 @@
       const mv = modal.querySelector("video");
       if (mv) { try { mv.pause(); } catch {} }
       modal.remove();
-      setTimeout(resumeVisibleWallVideo, 150);
+      setTimeout(() => { if (resumeActiveHandler) resumeActiveHandler(false); }, 150);
     };
     const xBtn = document.getElementById("hh-tw-lb-x");
     const cBtn = document.getElementById("hh-tw-lb-close");
     if (xBtn) xBtn.onclick = closeModal;
     if (cBtn) cBtn.onclick = closeModal;
     modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
-  }
-
-  function findMountAnchor() {
-    const explicit = document.getElementById("hh-trailer-wall-mount");
-    if (explicit) return { mode: "inside", el: explicit };
-
-    const heroSelectors = [
-      "#heroSlider", "#hero-slider", "#heroSection", "#hero-section",
-      ".hero-slider", ".hero-stage", ".hero-carousel", ".hero-wrap", ".hero-container"
-    ];
-    for (const sel of heroSelectors) {
-      const el = document.querySelector(sel);
-      if (el && el.parentElement) return { mode: "after", el };
-    }
-
-    const gridSelectors = [
-      "#dramaGrid", "#dramasGrid", "#dramas-grid", "#drama-grid",
-      ".dramas-grid", ".drama-grid", "#homeDramas", "#catalogGrid"
-    ];
-    for (const sel of gridSelectors) {
-      const el = document.querySelector(sel);
-      if (el && el.parentElement) return { mode: "before", el };
-    }
-    return null;
   }
 
   function renderWall() {
@@ -516,21 +544,21 @@
     if (!anchor) return;
 
     injectStyles();
-    if (wallObserver) {
-      wallObserver.disconnect();
-      wallObserver = null;
-    }
+    if (sectionObserver) { sectionObserver.disconnect(); sectionObserver = null; }
+    if (cardObserver) { cardObserver.disconnect(); cardObserver = null; }
     if (existing) existing.remove();
 
     const si = isSi();
     const t = si ? TXT.si : TXT.en;
     lastLang = si ? "si" : "en";
+    const multi = visible.length > 1;
+    if (currentIdx >= visible.length) currentIdx = 0;
 
     const section = document.createElement("section");
     section.id = "hh-trailer-wall-section";
     section.className = "hh-tw-section";
-    const counterText = visible.length > 1
-      ? `\u25b6 1/${visible.length} \u2022 ${t.swipe}`
+    const counterText = multi
+      ? `\u25b6 ${currentIdx + 1}/${visible.length} \u2022 ${t.autoLoop}`
       : `\u25b6 ${t.livePreview}`;
 
     section.innerHTML = `
@@ -541,27 +569,100 @@
         </div>
         <div class="hh-tw-counter-pill" id="hh-tw-counter">${escHtml(counterText)}</div>
       </div>
-      <div class="hh-tw-track ${visible.length === 1 ? "is-single" : ""}" id="hh-tw-track"></div>
-      ${visible.length > 1 ? '<div class="hh-tw-dots" id="hh-tw-dots"></div>' : ""}
+      <div class="hh-tw-track" id="hh-tw-track"></div>
+      ${multi ? `
+        <div class="hh-tw-nav">
+          <button type="button" class="hh-tw-nav-btn is-left" id="hh-tw-prev" title="${escHtml(t.prevTip)}" data-tip="${escHtml(t.prevTip)}" aria-label="${escHtml(t.prevTip)}">\u2039</button>
+          <div class="hh-tw-dots" id="hh-tw-dots"></div>
+          <button type="button" class="hh-tw-nav-btn" id="hh-tw-next" title="${escHtml(t.nextTip)}" data-tip="${escHtml(t.nextTip)}" aria-label="${escHtml(t.nextTip)}">\u203a</button>
+        </div>
+      ` : ""}
     `;
 
     const track = section.querySelector("#hh-tw-track");
     const dotsWrap = section.querySelector("#hh-tw-dots");
     const counterEl = section.querySelector("#hh-tw-counter");
+    const prevBtn = section.querySelector("#hh-tw-prev");
+    const nextBtn = section.querySelector("#hh-tw-next");
     const cards = [];
     const dots = [];
 
-    const setActiveIndex = (activeIdx) => {
-      cards.forEach((c, idx) => c.classList.toggle("is-current", idx === activeIdx));
-      dots.forEach((d, idx) => d.classList.toggle("is-active", idx === activeIdx));
-      if (counterEl && visible.length > 1) {
-        counterEl.textContent = `\u25b6 ${activeIdx + 1}/${visible.length} \u2022 ${t.swipe}`;
+    const syncMuteUI = (card, muted) => {
+      const btn = card.querySelector(".hh-tw-mute");
+      if (!btn) return;
+      btn.classList.toggle("is-unmuted", !muted);
+      btn.textContent = muted ? "🔇" : "🔊";
+      const tip = muted ? t.soundOnTip : t.soundOffTip;
+      btn.title = tip;
+      btn.setAttribute("data-tip", tip);
+      btn.setAttribute("aria-label", tip);
+    };
+
+    const updateUI = (idx) => {
+      cards.forEach((c, i) => c.classList.toggle("is-current", i === idx));
+      dots.forEach((d, i) => d.classList.toggle("is-active", i === idx));
+      if (counterEl && multi) {
+        counterEl.textContent = `\u25b6 ${idx + 1}/${visible.length} \u2022 ${t.autoLoop}`;
       }
     };
 
+    const playSlide = (idx, restart = false) => {
+      if (!cards[idx]) return;
+      currentIdx = idx;
+      updateUI(idx);
+
+      cards.forEach((c, i) => {
+        if (i !== idx) {
+          const ov = c.querySelector("video");
+          if (ov) {
+            try { ov.pause(); } catch {}
+            ov.muted = true;
+            syncMuteUI(c, true);
+          }
+        }
+      });
+
+      if (document.hidden || document.getElementById("hh-tw-lightbox") || !isWallVisible) return;
+
+      const card = cards[idx];
+      const vid = card.querySelector("video");
+      if (!vid) return;
+      if (!vid.src && vid.dataset.src) vid.src = vid.dataset.src;
+      if (restart || (vid.duration && vid.currentTime >= vid.duration - 0.3)) {
+        try { vid.currentTime = 0; } catch {}
+        const pf = card.querySelector(".hh-tw-progress-fill");
+        if (pf) pf.style.width = "0%";
+      }
+      vid.muted = !wallUnmuted;
+      syncMuteUI(card, vid.muted);
+
+      const p = vid.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          vid.muted = true;
+          wallUnmuted = false;
+          syncMuteUI(card, true);
+          vid.play().catch(() => {});
+        });
+      }
+    };
+
+    const goToSlide = (targetIdx, smooth = true) => {
+      const n = visible.length;
+      const idx = ((targetIdx % n) + n) % n;
+      const card = cards[idx];
+      if (!card) return;
+      programmaticScrollUntil = Date.now() + 750;
+      const left = card.offsetLeft - (track.clientWidth - card.clientWidth) / 2;
+      track.scrollTo({ left: Math.max(0, left), behavior: smooth ? "smooth" : "auto" });
+      playSlide(idx, true);
+    };
+
+    resumeActiveHandler = (restart) => playSlide(currentIdx, !!restart);
+
     visible.forEach((item, idx) => {
       const card = document.createElement("div");
-      card.className = "hh-tw-card" + (item.aspect === "portrait" ? " is-portrait" : "") + (idx === 0 ? " is-current" : "");
+      card.className = "hh-tw-card" + (item.aspect === "portrait" ? " is-portrait" : "") + (idx === currentIdx ? " is-current" : "");
       card.dataset.idx = String(idx);
       const title = si ? (item.titleSi || item.titleEn) : (item.titleEn || item.titleSi);
       const badge = si ? (item.badgeSi || item.badgeEn || t.defaultBadge) : (item.badgeEn || item.badgeSi || t.defaultBadge);
@@ -569,7 +670,7 @@
 
       card.innerHTML = `
         <div class="hh-tw-media">
-          <video class="hh-tw-video" data-src="${streamUrl}" ${item.thumbUrl ? `poster="${escHtml(item.thumbUrl)}"` : ""} muted loop playsinline webkit-playsinline preload="metadata"></video>
+          <video class="hh-tw-video" data-src="${streamUrl}" ${item.thumbUrl ? `poster="${escHtml(item.thumbUrl)}"` : ""} muted ${multi ? "" : "loop"} playsinline webkit-playsinline preload="metadata"></video>
           <div class="hh-tw-progress"><div class="hh-tw-progress-fill"></div></div>
         </div>
         <div class="hh-tw-bar">
@@ -602,34 +703,26 @@
         }
       });
 
+      // Auto-slide to next trailer when current trailer finishes
+      vid.addEventListener("ended", () => {
+        if (!multi) return;
+        if (idx !== currentIdx) return;
+        if (document.hidden || document.getElementById("hh-tw-lightbox") || !isWallVisible) return;
+        goToSlide(idx + 1, true);
+      });
+
       muteBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         if (!vid.src) vid.src = vid.dataset.src;
         if (vid.muted) {
-          document.querySelectorAll(".hh-tw-video").forEach((other) => {
-            if (other !== vid) {
-              other.muted = true;
-              const ob = other.closest(".hh-tw-card") && other.closest(".hh-tw-card").querySelector(".hh-tw-mute");
-              if (ob) {
-                ob.classList.remove("is-unmuted");
-                ob.textContent = "🔇";
-                ob.title = t.soundOnTip;
-                ob.setAttribute("data-tip", t.soundOnTip);
-              }
-            }
-          });
+          wallUnmuted = true;
           vid.muted = false;
-          muteBtn.classList.add("is-unmuted");
-          muteBtn.textContent = "🔊";
-          muteBtn.title = t.soundOffTip;
-          muteBtn.setAttribute("data-tip", t.soundOffTip);
+          syncMuteUI(card, false);
           vid.play().catch(() => {});
         } else {
+          wallUnmuted = false;
           vid.muted = true;
-          muteBtn.classList.remove("is-unmuted");
-          muteBtn.textContent = "🔇";
-          muteBtn.title = t.soundOnTip;
-          muteBtn.setAttribute("data-tip", t.soundOnTip);
+          syncMuteUI(card, true);
         }
       });
 
@@ -647,40 +740,54 @@
       if (dotsWrap) {
         const dot = document.createElement("button");
         dot.type = "button";
-        dot.className = "hh-tw-dot" + (idx === 0 ? " is-active" : "");
+        dot.className = "hh-tw-dot" + (idx === currentIdx ? " is-active" : "");
         dot.setAttribute("aria-label", `Trailer ${idx + 1}`);
-        dot.onclick = () => card.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        dot.onclick = () => goToSlide(idx, true);
         dotsWrap.appendChild(dot);
         dots.push(dot);
       }
     });
 
+    if (prevBtn) prevBtn.onclick = () => goToSlide(currentIdx - 1, true);
+    if (nextBtn) nextBtn.onclick = () => goToSlide(currentIdx + 1, true);
+
     if (anchor.mode === "inside") anchor.el.appendChild(section);
     else if (anchor.mode === "after") anchor.el.insertAdjacentElement("afterend", section);
     else anchor.el.insertAdjacentElement("beforebegin", section);
 
-    wallObserver = new IntersectionObserver(
+    // 1. Track vertical visibility of the whole Video Wall on the page
+    sectionObserver = new IntersectionObserver(
       (entries) => {
-        if (document.hidden || document.getElementById("hh-tw-lightbox")) {
+        const ent = entries[0];
+        isWallVisible = !!(ent && ent.isIntersecting && ent.intersectionRatio >= 0.25);
+        if (isWallVisible) {
+          playSlide(currentIdx, false);
+        } else {
           pauseAllWallVideos();
-          return;
         }
-        entries.forEach((entry) => {
-          const vid = entry.target;
-          const card = vid.closest(".hh-tw-card");
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
-            if (!vid.src && vid.dataset.src) vid.src = vid.dataset.src;
-            vid.play().catch(() => {});
-            if (card) setActiveIndex(Number(card.dataset.idx || 0));
-          } else {
-            try { vid.pause(); } catch {}
-          }
-        });
       },
-      { threshold: [0.2, 0.55] }
+      { threshold: [0.1, 0.25] }
     );
+    sectionObserver.observe(section);
 
-    section.querySelectorAll(".hh-tw-video").forEach((v) => wallObserver.observe(v));
+    // 2. Detect manual horizontal swipes inside the track
+    if (multi) {
+      cardObserver = new IntersectionObserver(
+        (entries) => {
+          if (Date.now() < programmaticScrollUntil) return;
+          entries.forEach((entry) => {
+            if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
+              const idx = Number(entry.target.dataset.idx || 0);
+              if (idx !== currentIdx) {
+                playSlide(idx, true);
+              }
+            }
+          });
+        },
+        { root: track, threshold: 0.65 }
+      );
+      cards.forEach((c) => cardObserver.observe(c));
+    }
   }
 
   async function fetchAndRender() {
@@ -697,7 +804,7 @@
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) pauseAllWallVideos();
-    else resumeVisibleWallVideo();
+    else if (resumeActiveHandler) resumeActiveHandler(false);
   });
 
   setInterval(() => {
