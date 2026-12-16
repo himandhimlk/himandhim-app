@@ -1523,6 +1523,141 @@
     setTimeout(startWatchers, 250);
   }
 
+
+  /* ================= PART D: READER BOTTOM TABS & FLOATING PILL FIX ================= */
+  function injectReaderChromeStyles() {
+    const old = document.getElementById("hh-nvx-chrome-styles");
+    if (old) old.remove();
+    const st = document.createElement("style");
+    st.id = "hh-nvx-chrome-styles";
+    st.textContent = `
+      /* Keep Bottom Tabs visible above the Novel Reader & dock reader cleanly above them */
+      body.hh-novel-reader-open #hh-novel-reader-modal {
+        bottom: var(--hh-bnav-h, 64px) !important;
+      }
+      body.hh-novel-reader-open #hh-bottom-nav {
+        z-index: 9975 !important;
+        display: grid !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+      }
+      body.hh-novel-reader-open #hh-nr-scroll,
+      body.hh-novel-reader-open .hh-nr-scroll {
+        padding-bottom: 24px !important;
+      }
+      .hh-nvx-3d-toggle {
+        top: 8px !important;
+        right: 10px !important;
+      }
+      /* Hide Hima & BL World floating pills while reading or in overlays so text stays 100% clear */
+      body.hh-novel-reader-open #hh-hima-fab,
+      body.hh-nvx-overlay-open #hh-hima-fab,
+      body.hh-novel-reader-open [data-hh-bl-fab="1"],
+      body.hh-nvx-overlay-open [data-hh-bl-fab="1"],
+      body.hh-novel-reader-open .hh-ex-tarot-front,
+      body.hh-nvx-overlay-open .hh-ex-tarot-front {
+        opacity: 0 !important;
+        pointer-events: none !important;
+        transform: translateY(16px) scale(0.88) !important;
+        transition: opacity 0.2s ease, transform 0.2s ease !important;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  function tagBlWorldFab() {
+    if (document.querySelector('[data-hh-bl-fab="1"]')) return;
+    const nodes = document.querySelectorAll("button, a, div");
+    for (const el of nodes) {
+      if (
+        el.id === "hh-hima-fab" ||
+        el.closest("#hh-bottom-nav") ||
+        el.closest("#hh-novel-reader-modal") ||
+        el.closest("#hh-nvx-entrance-overlay")
+      ) {
+        continue;
+      }
+      const txt = (el.textContent || "").trim();
+      if (!txt || txt.length > 34) continue;
+      if (/BL\s*(\u0dbd\u0ddd\u0d9a\u0dba|World)/i.test(txt)) {
+        const cs = window.getComputedStyle(el);
+        if (cs.position === "fixed") {
+          el.setAttribute("data-hh-bl-fab", "1");
+          return;
+        }
+        const p = el.parentElement;
+        if (p && window.getComputedStyle(p).position === "fixed" && (p.textContent || "").trim().length <= 40) {
+          p.setAttribute("data-hh-bl-fab", "1");
+          return;
+        }
+      }
+    }
+  }
+
+  function syncReaderChromeState() {
+    if (!document.body) return;
+    injectReaderChromeStyles();
+    tagBlWorldFab();
+
+    const modal = document.getElementById("hh-novel-reader-modal");
+    const readerOpen = !!(modal && window.getComputedStyle(modal).display !== "none");
+    const overlayOpen = !!(
+      document.getElementById("hh-nvx-entrance-overlay") ||
+      document.getElementById("hh-tw-lightbox")
+    );
+
+    const bnav = document.getElementById("hh-bottom-nav");
+    if (bnav) {
+      const h = Math.round(bnav.getBoundingClientRect().height || bnav.offsetHeight || 64);
+      if (h >= 40 && h <= 120) {
+        document.documentElement.style.setProperty("--hh-bnav-h", h + "px");
+      }
+    }
+
+    document.body.classList.toggle("hh-novel-reader-open", readerOpen);
+    document.body.classList.toggle("hh-nvx-overlay-open", overlayOpen);
+  }
+
+  // Tapping any Bottom Tab while reading cleanly exits the Novel Reader and navigates
+  document.addEventListener(
+    "click",
+    (e) => {
+      const navItem = e.target && e.target.closest ? e.target.closest("#hh-bottom-nav button, #hh-bottom-nav a, #hh-bottom-nav .hh-bnav-item") : null;
+      if (!navItem) return;
+
+      const entrance = document.getElementById("hh-nvx-entrance-overlay");
+      if (entrance) entrance.remove();
+
+      const modal = document.getElementById("hh-novel-reader-modal");
+      if (modal) {
+        const closeBtn = modal.querySelector("#hh-nr-close");
+        if (closeBtn) {
+          try { closeBtn.click(); } catch {}
+        }
+        if (document.getElementById("hh-novel-reader-modal")) {
+          modal.remove();
+        }
+        const curtain = document.getElementById("hh-nr-privacy-curtain");
+        if (curtain) curtain.remove();
+        document.body.classList.remove("hh-novel-reader-open", "hh-nvx-overlay-open");
+      }
+    },
+    true
+  );
+
+  const chromeObserver = new MutationObserver(() => syncReaderChromeState());
+  if (document.body) {
+    chromeObserver.observe(document.body, { childList: true, subtree: false });
+  } else {
+    document.addEventListener("DOMContentLoaded", () => {
+      if (document.body) chromeObserver.observe(document.body, { childList: true, subtree: false });
+      syncReaderChromeState();
+    }, { once: true });
+  }
+  setInterval(syncReaderChromeState, 600);
+  setTimeout(syncReaderChromeState, 150);
+
   window.HHNovelCinema = {
     refreshWall: fetchNovelWallVideos,
     launchEntrance: launchNovelGrandEntrance,
