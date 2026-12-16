@@ -890,22 +890,95 @@
 
     injectStyles();
 
-    // 1. Muted Looping 3D Book Video at top of novel page
+    // 1. Muted Looping 3D Book Video at top of novel page (WebView-safe autoplay & loop)
     const videoUrl = cin.bookVideoUrl || (cin.bookVideoMsgId ? `${HF_STREAM_BASE}/${encodeURIComponent(cin.bookVideoMsgId)}` : "");
-    if (videoUrl && !shell.querySelector(".hh-nvx-3d-stage")) {
+    const existingStage = shell.querySelector(".hh-nvx-3d-stage");
+    if (existingStage) {
+      const ev = existingStage.querySelector("video");
+      if (ev && ev.paused && !document.hidden && !document.getElementById("hh-nvx-entrance-overlay")) {
+        ev.muted = true;
+        ev.defaultMuted = true;
+        ev.play().catch(() => {});
+      }
+    } else if (videoUrl) {
       const stage = document.createElement("div");
       stage.className = "hh-nvx-3d-stage";
+      stage.style.cursor = "pointer";
       const poster = cin.bookVideoPoster || novel.coverUrl || "";
-      stage.innerHTML = `
-        <video class="hh-nvx-3d-video" src="${escHtml(videoUrl)}" ${poster ? `poster="${escHtml(poster)}"` : ""} autoplay muted loop playsinline webkit-playsinline preload="auto"></video>
-        <div class="hh-nvx-3d-glow-line"></div>
-      `;
+
+      const vid = document.createElement("video");
+      vid.className = "hh-nvx-3d-video";
+      vid.autoplay = true;
+      vid.muted = true;
+      vid.defaultMuted = true;
+      vid.loop = true;
+      vid.playsInline = true;
+      vid.preload = "auto";
+      vid.setAttribute("autoplay", "");
+      vid.setAttribute("muted", "");
+      vid.setAttribute("loop", "");
+      vid.setAttribute("playsinline", "");
+      vid.setAttribute("webkit-playsinline", "");
+      if (poster) vid.setAttribute("poster", poster);
+
+      const glow = document.createElement("div");
+      glow.className = "hh-nvx-3d-glow-line";
+
+      stage.appendChild(vid);
+      stage.appendChild(glow);
       shell.insertAdjacentElement("afterbegin", stage);
-      const vid = stage.querySelector("video");
-      if (vid) {
+
+      let retries = 0;
+      const tryPlay = () => {
+        if (!vid.isConnected || document.hidden || document.getElementById("hh-nvx-entrance-overlay")) return;
         vid.muted = true;
-        vid.play().catch(() => {});
+        vid.defaultMuted = true;
+        const p = vid.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => {});
+        }
+      };
+
+      vid.addEventListener("loadedmetadata", tryPlay);
+      vid.addEventListener("loadeddata", tryPlay);
+      vid.addEventListener("canplay", tryPlay);
+      vid.addEventListener("canplaythrough", tryPlay);
+      vid.addEventListener("stalled", () => setTimeout(tryPlay, 400));
+      vid.addEventListener("ended", () => {
+        try { vid.currentTime = 0; } catch {}
+        tryPlay();
+      });
+      vid.addEventListener("error", () => {
+        if (retries < 2) {
+          retries += 1;
+          setTimeout(() => {
+            if (!vid.isConnected) return;
+            const sep = videoUrl.includes("?") ? "&" : "?";
+            vid.src = `${videoUrl}${sep}r=${retries}`;
+            vid.load();
+            tryPlay();
+          }, 1200);
+        }
+      });
+
+      stage.addEventListener("click", tryPlay);
+      if (!modal.dataset.hhNvxKickBound) {
+        modal.dataset.hhNvxKickBound = "1";
+        const kick = () => {
+          const v = modal.querySelector(".hh-nvx-3d-video");
+          if (v && v.paused) {
+            v.muted = true;
+            v.defaultMuted = true;
+            v.play().catch(() => {});
+          }
+        };
+        modal.addEventListener("touchstart", kick, { passive: true });
+        modal.addEventListener("click", kick, { passive: true });
       }
+
+      vid.src = videoUrl;
+      vid.load();
+      tryPlay();
     }
 
     // 2. Subtle 'Characters' reopen pill inside book header when characters exist
