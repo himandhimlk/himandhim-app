@@ -654,27 +654,79 @@
       }
       .hh-nvx-enter-btn:active { transform: scale(0.98); }
 
-      /* ================= 3. TOP 3D BOOK LOOP HERO INSIDE NOVEL PAGE ================= */
+      /* ================= 3. FROZEN TOP 3D BOOK LOOP HERO INSIDE NOVEL PAGE ================= */
       .hh-nvx-3d-stage {
         position: relative;
         width: 100%;
-        margin-bottom: 12px;
-        border-radius: 18px;
+        flex-shrink: 0;
         overflow: hidden;
-        background: radial-gradient(circle at 50% 45%, rgba(236, 72, 153, 0.2), rgba(7, 4, 14, 0.98) 72%);
-        border: 1px solid rgba(251, 191, 36, 0.35);
-        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55), 0 0 24px rgba(236, 72, 153, 0.14);
+        background: #05030a;
+        border-bottom: 1.5px solid rgba(251, 191, 36, 0.42);
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), 0 0 20px rgba(236, 72, 153, 0.14);
         display: flex;
         align-items: center;
         justify-content: center;
+        z-index: 35;
+        box-sizing: border-box;
+      }
+      .hh-nvx-3d-stage.is-pinned-sticky {
+        position: sticky;
+        top: 0;
       }
       .hh-nvx-3d-video {
         width: 100%;
-        max-height: 235px;
+        height: 190px;
         object-fit: contain;
         display: block;
         background: #000;
         pointer-events: none;
+        transition: height 0.26s ease, opacity 0.22s ease;
+      }
+      .hh-nvx-3d-stage.is-compact .hh-nvx-3d-video {
+        height: 115px;
+      }
+      .hh-nvx-3d-stage.is-collapsed {
+        height: 34px;
+        background: linear-gradient(90deg, rgba(24, 11, 40, 0.98), rgba(11, 6, 20, 0.98));
+      }
+      .hh-nvx-3d-stage.is-collapsed .hh-nvx-3d-video {
+        height: 0;
+        opacity: 0;
+      }
+      .hh-nvx-3d-mini-label {
+        display: none;
+        font-size: 11.5px;
+        font-weight: 800;
+        color: #fde68a;
+        letter-spacing: 0.3px;
+        pointer-events: none;
+      }
+      .hh-nvx-3d-stage.is-collapsed .hh-nvx-3d-mini-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .hh-nvx-3d-toggle {
+        position: absolute;
+        top: 6px;
+        right: 8px;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        border: 1px solid rgba(251, 191, 36, 0.45);
+        background: rgba(10, 5, 20, 0.72);
+        color: #fde68a;
+        font-size: 12px;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        z-index: 4;
+      }
+      .hh-nvx-3d-stage.is-collapsed .hh-nvx-3d-toggle {
+        top: 50%;
+        transform: translateY(-50%);
       }
       .hh-nvx-3d-glow-line {
         position: absolute;
@@ -890,12 +942,21 @@
 
     injectStyles();
 
-    // 1. Muted Looping 3D Book Video at top of novel page (WebView-safe autoplay & loop)
+    const scrollEl = modal.querySelector("#hh-nr-scroll") || modal.querySelector(".hh-nr-scroll");
+    const topbar = modal.querySelector(".hh-nr-topbar");
     const videoUrl = cin.bookVideoUrl || (cin.bookVideoMsgId ? `${HF_STREAM_BASE}/${encodeURIComponent(cin.bookVideoMsgId)}` : "");
-    const existingStage = shell.querySelector(".hh-nvx-3d-stage");
+
+    // 1. Frozen Muted Looping 3D Book Video pinned at top of novel reader
+    const existingStage = modal.querySelector(".hh-nvx-3d-stage");
     if (existingStage) {
       const ev = existingStage.querySelector("video");
-      if (ev && ev.paused && !document.hidden && !document.getElementById("hh-nvx-entrance-overlay")) {
+      if (
+        ev &&
+        ev.paused &&
+        !existingStage.classList.contains("is-collapsed") &&
+        !document.hidden &&
+        !document.getElementById("hh-nvx-entrance-overlay")
+      ) {
         ev.muted = true;
         ev.defaultMuted = true;
         ev.play().catch(() => {});
@@ -905,6 +966,7 @@
       stage.className = "hh-nvx-3d-stage";
       stage.style.cursor = "pointer";
       const poster = cin.bookVideoPoster || novel.coverUrl || "";
+      const bookTitle = isSi() ? (novel.titleSi || novel.titleEn) : (novel.titleEn || novel.titleSi);
 
       const vid = document.createElement("video");
       vid.className = "hh-nvx-3d-video";
@@ -921,16 +983,48 @@
       vid.setAttribute("webkit-playsinline", "");
       if (poster) vid.setAttribute("poster", poster);
 
+      const miniLbl = document.createElement("span");
+      miniLbl.className = "hh-nvx-3d-mini-label";
+      miniLbl.textContent = `?? ${bookTitle} ? 3D Book`;
+
+      const toggleBtn = document.createElement("button");
+      toggleBtn.type = "button";
+      toggleBtn.className = "hh-nvx-3d-toggle";
+      toggleBtn.textContent = "?";
+      toggleBtn.setAttribute("aria-label", "Toggle 3D Book Loop");
+
       const glow = document.createElement("div");
       glow.className = "hh-nvx-3d-glow-line";
 
       stage.appendChild(vid);
+      stage.appendChild(miniLbl);
+      stage.appendChild(toggleBtn);
       stage.appendChild(glow);
-      shell.insertAdjacentElement("afterbegin", stage);
+
+      // Pin directly below topbar in flex-column modal, or sticky at top of scroll container
+      const modalStyle = window.getComputedStyle(modal);
+      const isFlexCol = modalStyle.display.includes("flex") && modalStyle.flexDirection === "column";
+      if (isFlexCol && topbar && scrollEl) {
+        stage.classList.add("is-pinned-flex");
+        topbar.insertAdjacentElement("afterend", stage);
+      } else if (scrollEl) {
+        stage.classList.add("is-pinned-sticky");
+        scrollEl.insertAdjacentElement("afterbegin", stage);
+      } else {
+        stage.classList.add("is-pinned-sticky");
+        shell.insertAdjacentElement("afterbegin", stage);
+      }
 
       let retries = 0;
       const tryPlay = () => {
-        if (!vid.isConnected || document.hidden || document.getElementById("hh-nvx-entrance-overlay")) return;
+        if (
+          !vid.isConnected ||
+          stage.classList.contains("is-collapsed") ||
+          document.hidden ||
+          document.getElementById("hh-nvx-entrance-overlay")
+        ) {
+          return;
+        }
         vid.muted = true;
         vid.defaultMuted = true;
         const p = vid.play();
@@ -938,6 +1032,43 @@
           p.catch(() => {});
         }
       };
+
+      const setCollapsed = (collapsed) => {
+        stage.classList.toggle("is-collapsed", collapsed);
+        toggleBtn.textContent = collapsed ? "?" : "?";
+        if (collapsed) {
+          try { vid.pause(); } catch {}
+        } else {
+          tryPlay();
+        }
+      };
+
+      toggleBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setCollapsed(!stage.classList.contains("is-collapsed"));
+      });
+
+      stage.addEventListener("click", () => {
+        if (stage.classList.contains("is-collapsed")) setCollapsed(false);
+        else tryPlay();
+      });
+
+      // Smoothly compact frozen video height on scroll so reading stays comfortable
+      const scroller = scrollEl || modal;
+      if (scroller && !scroller.dataset.hhNvxScrollBound) {
+        scroller.dataset.hhNvxScrollBound = "1";
+        scroller.addEventListener(
+          "scroll",
+          () => {
+            const stg = modal.querySelector(".hh-nvx-3d-stage");
+            if (!stg) return;
+            const y = scroller.scrollTop || 0;
+            if (y > 45) stg.classList.add("is-compact");
+            else if (y < 12) stg.classList.remove("is-compact");
+          },
+          { passive: true }
+        );
+      }
 
       vid.addEventListener("loadedmetadata", tryPlay);
       vid.addEventListener("loadeddata", tryPlay);
@@ -961,12 +1092,12 @@
         }
       });
 
-      stage.addEventListener("click", tryPlay);
       if (!modal.dataset.hhNvxKickBound) {
         modal.dataset.hhNvxKickBound = "1";
         const kick = () => {
-          const v = modal.querySelector(".hh-nvx-3d-video");
-          if (v && v.paused) {
+          const stg = modal.querySelector(".hh-nvx-3d-stage");
+          const v = stg && stg.querySelector(".hh-nvx-3d-video");
+          if (v && v.paused && !stg.classList.contains("is-collapsed")) {
             v.muted = true;
             v.defaultMuted = true;
             v.play().catch(() => {});
@@ -990,7 +1121,7 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "hh-nvx-cast-reopen";
-        btn.innerHTML = `🎭 ${escHtml(t.charsBtn)}`;
+        btn.innerHTML = `?? ${escHtml(t.charsBtn)}`;
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
           launchNovelGrandEntrance(novel.id, { forceSpotlight: true, skipBookAnim: true, stayInReader: true, ctaLabel: t.close });
