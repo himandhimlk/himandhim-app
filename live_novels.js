@@ -86,6 +86,7 @@
           if (typeof ov[f] === "string" && ov[f].trim() !== "") n[f] = ov[f];
         });
         if (typeof ov.isMature18 === "boolean") n.isMature18 = ov.isMature18;
+        if (ov.cinema && typeof ov.cinema === "object") n.cinema = JSON.parse(JSON.stringify(ov.cinema));
       }
       n.chapters = normalizeChapters(n.chapters);
       merged.push(n);
@@ -168,6 +169,7 @@
     }
     window.HH_CUSTOM_NOVELS.length = 0;
     merged.forEach((n) => window.HH_CUSTOM_NOVELS.push(n));
+    try { window.dispatchEvent(new CustomEvent("hh:novels-updated")); } catch {}
     return true;
   }
 

@@ -533,7 +533,7 @@
   }
 
   function renderWall() {
-    const visible = trailersData.filter((x) => x && x.msgId && x.visible !== false);
+    const visible = trailersData.filter((x) => x && x.msgId && x.visible !== false && (!x.placement || x.placement === "home_drama"));
     const existing = document.getElementById("hh-trailer-wall-section");
     if (!visible.length) {
       if (existing) existing.remove();
