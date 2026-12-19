@@ -1,29 +1,31 @@
-// === HH_VIP_PRICING_PAGE_V1 ===
+// === HH_VIP_PRICING_PAGE_V3 ===
 (function initHHVipPricingPage() {
-  if (window.__HH_VIP_PRICING_V1__) return;
-  window.__HH_VIP_PRICING_V1__ = true;
+  if (window.__HH_VIP_PRICING_V3__) return;
+  window.__HH_VIP_PRICING_V3__ = true;
 
   const DB_PRICING_URL =
     "https://himandhim-novels-default-rtdb.asia-southeast1.firebasedatabase.app/blworld/vip_pricing.json";
   const BOT_BASE = "https://t.me/himandhim_vip_bot";
-  const CACHE_KEY = "hh_vip_live_pricing_v1";
+  const CACHE_KEY = "hh_vip_live_pricing_v2";
 
   // Default fallback values matching vip_bot.py (auto-overridden by live Firebase rates)
   let livePricing = {
     monthly: 600,
     annual: 6600,
-    archiveFull: 1500,
+    archiveFull: 2500,
     disc3m: 0.2,
     disc6m: 0.3,
+    disc12m: 0.5,
     graceDays: 3,
     updatedAt: ""
   };
 
-  let activeTierMode = "archive"; // "archive" (Main + Archive) | "main" (Current Month Only)
+  let activeTierMode = "archive"; // "archive" (Main + Archive) | "main" (Main Channel Only)
   let pricingModalOpen = false;
   let backBtnHandler = null;
 
-  // Load cached rates immediately so UI never flashes stale numbers
+  // Clear legacy v1 cache & load v2 cached rates immediately
+  try { localStorage.removeItem("hh_vip_live_pricing_v1"); } catch {}
   try {
     const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
     if (cached && Number(cached.monthly) > 0) {
@@ -58,10 +60,10 @@
   }
 
   function calcArchiveFee(months) {
-    if (months >= 12) return 0;
-    const full = Number(livePricing.archiveFull || 1500);
-    if (months === 3) return Math.round(full * (1 - Number(livePricing.disc3m || 0.2)));
-    if (months === 6) return Math.round(full * (1 - Number(livePricing.disc6m || 0.3)));
+    const full = Number(livePricing.archiveFull || 2500);
+    if (months >= 12) return Math.round(full * (1 - Number(livePricing.disc12m ?? 0.5)));
+    if (months === 6) return Math.round(full * (1 - Number(livePricing.disc6m ?? 0.3)));
+    if (months === 3) return Math.round(full * (1 - Number(livePricing.disc3m ?? 0.2)));
     return full;
   }
 
@@ -70,36 +72,37 @@
     const m = fmtLkr(livePricing.monthly);
 
     const navBtn = document.getElementById("nav-vip-btn");
-    if (navBtn) navBtn.textContent = si ? `👑 VIP • රු. ${m}` : `👑 VIP • Rs. ${m}`;
+    if (navBtn) navBtn.textContent = si ? `?? VIP ? ??. ${m}` : `?? VIP ? Rs. ${m}`;
 
     const ctaBox = document.getElementById("vip-card-cta");
     if (ctaBox) {
-      ctaBox.innerHTML = si ? `රු. ${m}<span>/ මාසිකව</span>` : `Rs. ${m}<span>/ Month</span>`;
+      ctaBox.innerHTML = si ? `??. ${m}<span>/ ??????</span>` : `Rs. ${m}<span>/ Month</span>`;
     }
 
     const detailVipBtn = document.getElementById("detail-vip-btn");
     if (detailVipBtn) {
       detailVipBtn.textContent = si
-        ? `👑 සියලු කොටස් නැරඹීමට • මාසික VIP Pass (රු. ${m})`
-        : `👑 Unlock Full Series • Monthly VIP Pass (LKR ${m})`;
+        ? `?? ????? ????? ??????? ? ????? VIP Pass (??. ${m})`
+        : `?? Unlock Full Series ? Monthly VIP Pass (LKR ${m})`;
     }
 
     const ageVipBtn = document.getElementById("hh-age-get-vip");
-    if (ageVipBtn) ageVipBtn.textContent = `💎 Get VIP • Rs. ${m}`;
+    if (ageVipBtn) ageVipBtn.textContent = `?? Get VIP ? Rs. ${m}`;
   }
 
   async function fetchLivePricing() {
     try {
-      const resp = await fetch(DB_PRICING_URL, { cache: "no-store" });
+      const resp = await fetch(`${DB_PRICING_URL}?t=${Date.now()}`, { cache: "no-store" });
       if (!resp.ok) return;
       const data = await resp.json();
       if (data && Number(data.monthly) >= 50) {
         livePricing = {
           monthly: Number(data.monthly),
           annual: Number(data.annual || data.monthly * 11),
-          archiveFull: Number(data.archiveFull || 1500),
+          archiveFull: Number(data.archiveFull || 2500),
           disc3m: typeof data.disc3m === "number" ? data.disc3m : 0.2,
           disc6m: typeof data.disc6m === "number" ? data.disc6m : 0.3,
+          disc12m: typeof data.disc12m === "number" ? data.disc12m : 0.5,
           graceDays: Number(data.graceDays || 3),
           updatedAt: String(data.updatedAt || "")
         };
@@ -258,14 +261,8 @@
         will-change: transform;
         transition: transform 0.22s ease-out;
       }
-      .hh-pr-char.is-left {
-        left: -2%;
-        justify-content: flex-start;
-      }
-      .hh-pr-char.is-right {
-        right: -2%;
-        justify-content: flex-end;
-      }
+      .hh-pr-char.is-left { left: -2%; justify-content: flex-start; }
+      .hh-pr-char.is-right { right: -2%; justify-content: flex-end; }
       .hh-pr-char-inner {
         width: 100%;
         height: 100%;
@@ -273,12 +270,8 @@
         align-items: flex-end;
         justify-content: center;
       }
-      .hh-pr-char.is-left .hh-pr-char-inner {
-        animation: hhPrLiveLeft 4.2s ease-in-out infinite;
-      }
-      .hh-pr-char.is-right .hh-pr-char-inner {
-        animation: hhPrLiveRight 4.2s ease-in-out infinite;
-      }
+      .hh-pr-char.is-left .hh-pr-char-inner { animation: hhPrLiveLeft 4.2s ease-in-out infinite; }
+      .hh-pr-char.is-right .hh-pr-char-inner { animation: hhPrLiveRight 4.2s ease-in-out infinite; }
       @keyframes hhPrLiveLeft {
         0%, 100% { transform: translate3d(0, 0, 0) scale(1) rotate(-0.8deg); }
         50% { transform: translate3d(5px, -5px, 0) scale(1.035) rotate(1.1deg); }
@@ -301,9 +294,7 @@
 
       .hh-pr-stage-scrim {
         position: absolute;
-        left: 0;
-        right: 0;
-        bottom: 0;
+        left: 0; right: 0; bottom: 0;
         height: 62px;
         z-index: 3;
         background: linear-gradient(180deg, transparent 0%, rgba(13, 7, 29, 0.95) 85%, #0d071d 100%);
@@ -496,6 +487,12 @@
           linear-gradient(155deg, rgba(42, 14, 62, 0.96), rgba(14, 7, 26, 0.99));
         box-shadow: 0 14px 34px rgba(238, 93, 183, 0.25), 0 0 24px rgba(251, 191, 36, 0.16);
       }
+      .hh-pr-card.is-addon {
+        border: 1.5px dashed rgba(46, 230, 214, 0.6);
+        background:
+          radial-gradient(circle at 0% 100%, rgba(46, 230, 214, 0.15), transparent 50%),
+          linear-gradient(155deg, rgba(12, 24, 38, 0.96), rgba(9, 7, 22, 0.99));
+      }
 
       .hh-pr-badge-row {
         display: flex;
@@ -628,6 +625,11 @@
         background: linear-gradient(135deg, #fbbf24 0%, #f97316 55%, #ec4899 100%);
         color: #16081d;
       }
+      .hh-pr-card.is-addon .hh-pr-cta-btn {
+        background: linear-gradient(135deg, #0ea5e9 0%, #2ee6d6 100%);
+        color: #041e24;
+        box-shadow: 0 8px 20px rgba(46, 230, 214, 0.28);
+      }
 
       /* === Feature Comparison Table === */
       .hh-pr-compare-box {
@@ -645,9 +647,7 @@
         align-items: center;
         gap: 7px;
       }
-      .hh-pr-table-wrap {
-        overflow-x: auto;
-      }
+      .hh-pr-table-wrap { overflow-x: auto; }
       .hh-pr-table {
         width: 100%;
         border-collapse: collapse;
@@ -672,9 +672,7 @@
         color: #f9a8d4;
         border-bottom: 1px solid rgba(244, 114, 182, 0.35);
       }
-      .hh-pr-table thead th.col-best {
-        color: #fde68a;
-      }
+      .hh-pr-table thead th.col-best { color: #fde68a; }
       .hh-pr-ok { color: #34d399; font-weight: 900; }
       .hh-pr-no { color: #f87171; font-weight: 900; }
       .hh-pr-note { color: #9ff8ef; font-weight: 800; font-size: 10px; }
@@ -713,125 +711,141 @@
     const arFull = livePricing.archiveFull;
     const d3Pct = Math.round(livePricing.disc3m * 100);
     const d6Pct = Math.round(livePricing.disc6m * 100);
+    const d12Pct = Math.round(livePricing.disc12m * 100);
     const ar3 = calcArchiveFee(3);
     const ar6 = calcArchiveFee(6);
+    const ar12 = calcArchiveFee(12);
     const grace = livePricing.graceDays;
-    const annualSave = m * 12 + arFull - annual;
+    const annualWithArch = annual + ar12;
+    const annualBundleSave = m * 12 + arFull - annualWithArch;
+    const annualMainSave = Math.max(0, m * 12 - annual);
 
     const plans = [
       {
         days: 30,
         months: 1,
-        nameSi: "මාස 1 VIP පැකේජය",
+        nameSi: "??? 1 VIP ??????",
         nameEn: "1 Month VIP Pass",
-        subSi: "දින 30 • ආරම්භක පැකේජය",
-        subEn: "30 Days • Starter Pass",
+        subSi: "??? 30 ? ?????? ??????",
+        subEn: "30 Days ? Starter Pass",
         badgeSi: "",
         badgeEn: "",
         badgeCls: "b-pink",
         mainPrice: m,
         arFee: arFull,
+        discPct: 0,
         isAnnual: false
       },
       {
         days: 60,
         months: 2,
-        nameSi: "මාස 2 VIP පැකේජය",
+        nameSi: "??? 2 VIP ??????",
         nameEn: "2 Months VIP Pass",
-        subSi: "දින 60 • අඛණ්ඩ වින්දනය",
-        subEn: "60 Days • Uninterrupted",
+        subSi: "??? 60 ? ????? ???????",
+        subEn: "60 Days ? Uninterrupted",
         badgeSi: "",
         badgeEn: "",
         badgeCls: "b-pink",
         mainPrice: m * 2,
         arFee: arFull,
+        discPct: 0,
         isAnnual: false
       },
       {
         days: 90,
         months: 3,
-        nameSi: "මාස 3 VIP පැකේජය",
+        nameSi: "??? 3 VIP ??????",
         nameEn: "3 Months VIP Pass",
-        subSi: "දින 90 • වැඩිම පිරිසක් තෝරාගත්",
-        subEn: "90 Days • Fan Favorite",
-        badgeSi: activeTierMode === "archive" ? `🔥 Archive ${d3Pct}% වට්ටම්!` : "✨ ජනප්‍රියයි",
-        badgeEn: activeTierMode === "archive" ? `🔥 ${d3Pct}% OFF ARCHIVE` : "✨ POPULAR",
+        subSi: "??? 90 ? ????? ??????? ???????",
+        subEn: "90 Days ? Fan Favorite",
+        badgeSi: activeTierMode === "archive" ? `?? Archive ${d3Pct}% ??????!` : "? ??????????",
+        badgeEn: activeTierMode === "archive" ? `?? ${d3Pct}% OFF ARCHIVE` : "? POPULAR",
         badgeCls: "b-cyan",
         isPopular: true,
         mainPrice: m * 3,
         arFee: ar3,
+        discPct: d3Pct,
         isAnnual: false
       },
       {
         days: 180,
         months: 6,
-        nameSi: "මාස 6 VIP පැකේජය",
+        nameSi: "??? 6 VIP ??????",
         nameEn: "6 Months VIP Pass",
-        subSi: "දින 180 • විශාල ඉතිරියක්",
-        subEn: "180 Days • Big Savings",
-        badgeSi: activeTierMode === "archive" ? `💎 Archive ${d6Pct}% වට්ටම්!` : "💎 මාස 6 පැකේජය",
-        badgeEn: activeTierMode === "archive" ? `💎 ${d6Pct}% OFF ARCHIVE` : "💎 6-MONTH VALUE",
+        subSi: "??? 180 ? ????? ????????",
+        subEn: "180 Days ? Big Savings",
+        badgeSi: activeTierMode === "archive" ? `?? Archive ${d6Pct}% ??????!` : "?? ??? 6 ??????",
+        badgeEn: activeTierMode === "archive" ? `?? ${d6Pct}% OFF ARCHIVE` : "?? 6-MONTH VALUE",
         badgeCls: "b-pink",
         mainPrice: m * 6,
         arFee: ar6,
+        discPct: d6Pct,
         isAnnual: false
       },
       {
         days: 365,
         months: 12,
-        nameSi: "වාර්ෂික VIP පැකේජය (1 Year)",
-        nameEn: "1-Year All-Access VIP",
-        subSi: "දින 365 • 🎁 Archive Library සම්පූර්ණයෙන්ම නොමිලේ!",
-        subEn: "365 Days • 🎁 FREE Archive Library Included!",
-        badgeSi: `👑 හොඳම වටිනාකම • රු. ${fmtLkr(annualSave)} ඉතිරියි`,
-        badgeEn: `👑 BEST VALUE • SAVE LKR ${fmtLkr(annualSave)}`,
+        nameSi: activeTierMode === "archive" ? "??????? VIP + Archive (1 Year)" : "??????? VIP ???? (1 Year Main)",
+        nameEn: activeTierMode === "archive" ? "1-Year VIP + Archive Vault" : "1-Year Main VIP Only",
+        subSi:
+          activeTierMode === "archive"
+            ? `??? 365 ? ?? Archive ???? ${d12Pct}% ???????? ???????!`
+            : `??? 365 ? ?????? ????? (??. ${fmtLkr(annualMainSave)} ???????)`,
+        subEn:
+          activeTierMode === "archive"
+            ? `365 Days ? ?? ${d12Pct}% OFF Archive Vault!`
+            : `365 Days ? Current Episodes (Save Rs. ${fmtLkr(annualMainSave)})`,
+        badgeSi:
+          activeTierMode === "archive"
+            ? `?? ???? ??????? ? Archive ${d12Pct}% OFF (??. ${fmtLkr(annualBundleSave)} ???????)`
+            : `?? ??????? Main ?????? ? ??. ${fmtLkr(annualMainSave)} ???????`,
+        badgeEn:
+          activeTierMode === "archive"
+            ? `?? BEST VALUE ? ${d12Pct}% OFF ARCHIVE (SAVE LKR ${fmtLkr(annualBundleSave)})`
+            : `?? ANNUAL MAIN ? SAVE LKR ${fmtLkr(annualMainSave)}`,
         badgeCls: "b-gold",
         isBest: true,
         mainPrice: annual,
-        arFee: 0,
+        arFee: ar12,
+        discPct: d12Pct,
         isAnnual: true
       }
     ];
 
     const cardsHtml = plans
       .map((p) => {
-        const incArchive = p.isAnnual || activeTierMode === "archive";
-        const total = p.isAnnual ? annual : incArchive ? p.mainPrice + p.arFee : p.mainPrice;
+        const incArchive = activeTierMode === "archive";
+        const total = incArchive ? p.mainPrice + p.arFee : p.mainPrice;
         const perMonth = Math.round(total / p.months);
         const startCode = `plan_${p.days}_${p.months}_${incArchive ? 1 : 0}`;
         const cardCls = p.isBest ? "is-best" : p.isPopular ? "is-popular" : "";
 
         let breakdownText = "";
-        if (p.isAnnual) {
+        if (incArchive) {
+          const discNote = p.discPct > 0 ? ` (${p.discPct}% OFF)` : "";
           breakdownText = si
-            ? `≈ රු. ${fmtLkr(perMonth)}/මසකට • Archive නොමිලේ!`
-            : `≈ Rs. ${fmtLkr(perMonth)}/mo • FREE Archive!`;
-        } else if (incArchive) {
+            ? `Main ??. ${fmtLkr(p.mainPrice)} + Archive ??. ${fmtLkr(p.arFee)}${discNote} ? ????? ?????`
+            : `Main Rs. ${fmtLkr(p.mainPrice)} + Archive Rs. ${fmtLkr(p.arFee)}${discNote} ? 1-Time Unlock`;
+        } else if (p.isAnnual) {
           breakdownText = si
-            ? `Main රු. ${fmtLkr(p.mainPrice)} + Archive රු. ${fmtLkr(p.arFee)} (එක් වරක්)`
-            : `Main Rs. ${fmtLkr(p.mainPrice)} + Archive Rs. ${fmtLkr(p.arFee)} (1-Time)`;
+            ? `? ??. ${fmtLkr(perMonth)}/???? ? ?????? ????? (???? ???? Archive ??. ${fmtLkr(arFull)})`
+            : `? Rs. ${fmtLkr(perMonth)}/mo ? Current Episodes (Add Archive later Rs. ${fmtLkr(arFull)})`;
         } else {
           breakdownText = si
-            ? `රු. ${fmtLkr(m)} × මාස ${p.months} • වත්මන් මාසයේ කොටස් පමණි`
-            : `Rs. ${fmtLkr(m)} × ${p.months}m • Current Month Only`;
+            ? `??. ${fmtLkr(m)} ? ??? ${p.months} ? ?????? ????? ????? ????`
+            : `Rs. ${fmtLkr(m)} ? ${p.months}m ? Current Episodes Only`;
         }
 
-        const chipsHtml = p.isAnnual
+        const chipsHtml = incArchive
           ? `
-            <span class="hh-pr-perk-chip is-hi">🏛️ ${si ? "පැරණි කොටස් සියල්ල නොමිලේ" : "All Previous Episodes FREE"}</span>
-            <span class="hh-pr-perk-chip">🎬 ${si ? "වත්මන් කොටස් + HD Player" : "Current + HD Cinema"}</span>
-            <span class="hh-pr-perk-chip">🎧 ${si ? "ගීත + නවකතා" : "Songs & Novels"}</span>
-          `
-          : incArchive
-          ? `
-            <span class="hh-pr-perk-chip is-hi">🏛️ ${si ? "පැරණි කොටස් සියල්ල (Archive)" : "Full Archive Library"}</span>
-            <span class="hh-pr-perk-chip is-hi">♾️ ${si ? "අඛණ්ඩ අලුත් කිරීමේදී නොමිලේ" : "FREE on Continuous Renewal"}</span>
-            <span class="hh-pr-perk-chip">🎬 ${si ? "වත්මන් කොටස් + ගීත + නවකතා" : "Current + Songs + Novels"}</span>
+            <span class="hh-pr-perk-chip is-hi">??? ${si ? "????? ????? ?????? (Archive)" : "Full Archive Vault"}</span>
+            <span class="hh-pr-perk-chip is-hi">?? ${si ? "?????? ?????/??????? ????? ???????? ??????" : "FREE on Monthly/Yearly Continuous Renewal"}</span>
+            <span class="hh-pr-perk-chip">?? ${si ? "?????? ????? + ??? + ?????" : "Current + Songs + Novels"}</span>
           `
           : `
-            <span class="hh-pr-perk-chip is-warn">📅 ${si ? "වත්මන් මාසයේ කොටස් පමණි" : "Current Month Episodes Only"}</span>
-            <span class="hh-pr-perk-chip">🔒 ${si ? "පැරණි කොටස් ඇතුළත් නොවේ" : "Previous Episodes Locked"}</span>
-            <span class="hh-pr-perk-chip">🎧 ${si ? "ගීත + නවකතා" : "Songs & Novels"}</span>
+            <span class="hh-pr-perk-chip is-warn">?? ${si ? "?????? ????? ????? ????" : "Current & Upcoming Episodes Only"}</span>
+            <span class="hh-pr-perk-chip">?? ${si ? `???? ???? Archive ??? ?? ??? (??. ${fmtLkr(arFull)})` : `Add Archive Later (Rs. ${fmtLkr(arFull)})`}</span>
+            <span class="hh-pr-perk-chip">?? ${si ? "??? + ?????" : "Songs & Novels"}</span>
           `;
 
         const badgeText = si ? p.badgeSi : p.badgeEn;
@@ -844,15 +858,15 @@
                 <div class="hh-pr-plan-sub">${si ? p.subSi : p.subEn}</div>
               </div>
               <div class="hh-pr-price-col">
-                <div class="hh-pr-price"><small>${si ? "රු." : "Rs."}</small>${fmtLkr(total)}</div>
+                <div class="hh-pr-price"><small>${si ? "??." : "Rs."}</small>${fmtLkr(total)}</div>
               </div>
             </div>
             <div class="hh-pr-breakdown">${breakdownText}</div>
             <div class="hh-pr-perks-line">${chipsHtml}</div>
             <button type="button" class="hh-pr-cta-btn" data-start="${startCode}">
               ${si
-                ? `👑 මෙම පැකේජය සක්‍රිය කරන්න <span style="white-space:nowrap;">(රු. ${fmtLkr(total)}) →</span>`
-                : `👑 Activate Plan <span style="white-space:nowrap;">(LKR ${fmtLkr(total)}) →</span>`}
+                ? `?? ??? ?????? ??????? ????? <span style="white-space:nowrap;">(??. ${fmtLkr(total)}) ?</span>`
+                : `?? Activate Plan <span style="white-space:nowrap;">(LKR ${fmtLkr(total)}) ?</span>`}
             </button>
           </div>
         `;
@@ -868,9 +882,9 @@
 
     ov.innerHTML = `
       <div class="hh-pr-topbar">
-        <button type="button" class="hh-pr-back-btn" id="hh-pr-close">← ${si ? "ආපසු" : "Back"}</button>
-        <div class="hh-pr-brand-pill">✦ HIM &amp; HIM VIP</div>
-        <button type="button" class="hh-pr-lang-btn" id="hh-pr-lang-tog">${si ? "EN" : "සිං"}</button>
+        <button type="button" class="hh-pr-back-btn" id="hh-pr-close">? ${si ? "????" : "Back"}</button>
+        <div class="hh-pr-brand-pill">? HIM &amp; HIM VIP</div>
+        <button type="button" class="hh-pr-lang-btn" id="hh-pr-lang-tog">${si ? "EN" : "???"}</button>
       </div>
 
       <div class="hh-pr-wrap">
@@ -880,11 +894,11 @@
             <div class="hh-pr-stage" id="hh-pr-stage">
               <div class="hh-pr-stage-glow"></div>
               <div class="hh-pr-particles" aria-hidden="true">
-                <span class="hh-pr-spark" style="left:18%;bottom:24%;animation-delay:0s;">✨</span>
-                <span class="hh-pr-spark" style="left:48%;bottom:18%;animation-delay:1.1s;">💖</span>
-                <span class="hh-pr-spark" style="left:76%;bottom:26%;animation-delay:2.2s;">✨</span>
-                <span class="hh-pr-spark" style="left:32%;bottom:34%;animation-delay:3.1s;">🩷</span>
-                <span class="hh-pr-spark" style="left:66%;bottom:32%;animation-delay:0.6s;">💫</span>
+                <span class="hh-pr-spark" style="left:18%;bottom:24%;animation-delay:0s;">?</span>
+                <span class="hh-pr-spark" style="left:48%;bottom:18%;animation-delay:1.1s;">??</span>
+                <span class="hh-pr-spark" style="left:76%;bottom:26%;animation-delay:2.2s;">?</span>
+                <span class="hh-pr-spark" style="left:32%;bottom:34%;animation-delay:3.1s;">??</span>
+                <span class="hh-pr-spark" style="left:66%;bottom:32%;animation-delay:0.6s;">??</span>
               </div>
 
               <div class="hh-pr-char is-left" id="hh-pr-char-l">
@@ -894,7 +908,7 @@
                 </div>
               </div>
 
-              <div class="hh-pr-nexus">👑</div>
+              <div class="hh-pr-nexus">??</div>
 
               <div class="hh-pr-char is-right" id="hh-pr-char-r">
                 <div class="hh-pr-char-inner">
@@ -907,41 +921,41 @@
             </div>
 
             <div class="hh-pr-hero-copy">
-              <div class="hh-pr-live-pill">✨ ${si ? "HIM & HIM VIP සාමාජිකත්වය" : "HIM & HIM ALL-ACCESS VIP"}</div>
+              <div class="hh-pr-live-pill">? ${si ? "HIM & HIM VIP ???????????" : "HIM & HIM ALL-ACCESS VIP"}</div>
               <div class="hh-pr-hero-title">
-                ${si ? "සිංහල BL නාට්‍ය, ගීත සහ නවකතා ලෝකය විවෘත කරගන්න" : "Unlock the Complete Sinhala BL Cinema Universe"}
+                ${si ? "????? BL ??????, ??? ?? ????? ???? ????? ??????" : "Unlock the Complete Sinhala BL Cinema Universe"}
               </div>
               <div class="hh-pr-hero-sub">
                 ${si
-                  ? "සෑම ඉරිදාම රාත්‍රී 8:00ට නවතම Uncut HD කොටස් • In-App Cinema Player • සියලුම OST ගීත සහ නවකතා"
-                  : "New Uncut HD episodes every Sunday 8:00 PM • In-App Cinema Player • Full OST Songs & Original Novels"}
+                  ? "??? ?????? ??????? 8:00? ???? Uncut HD ????? ? In-App Cinema Player ? ?????? OST ??? ?? ?????"
+                  : "New Uncut HD episodes every Sunday 8:00 PM ? In-App Cinema Player ? Full OST Songs & Original Novels"}
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Highlighted Rule: Monthly Only vs One-Time Archive Library Fee -->
+        <!-- Highlighted Rule: Main Channel vs One-Time Archive Vault Rule -->
         <div class="hh-pr-rule-box">
           <div class="hh-pr-rule-head">
-            <span>⚠️</span>
-            <span>${si ? "වැදගත්: මාසික පැකේජය සහ පැරණි කොටස් (Archive Library)" : "Important: Monthly Plan vs. Archive Library Access"}</span>
+            <span>??</span>
+            <span>${si ? "??????: Main VIP ?? ????? ????? (Archive Vault) ????" : "Important: Main VIP & Archive Vault Rules"}</span>
           </div>
           <div class="hh-pr-rule-grid">
             <div class="hh-pr-rule-item">
-              <span class="hh-pr-rule-ico">📅</span>
+              <span class="hh-pr-rule-ico">??</span>
               <div>
                 ${si
-                  ? `<b>මාසික Main VIP පැකේජය පමණක් (රු. ${fmtLkr(m)}/මසකට):</b> ඔබට නැරඹිය හැක්කේ <b>වත්මන් මාසයේ සහ ඉදිරියට නිකුත් වන කොටස් පමණි</b>. සෑම මසකම අවසානයේ පැරණි කොටස් Archive Library වෙත මාරු කෙරේ.`
-                  : `<b>Monthly Main VIP Only (Rs. ${fmtLkr(m)}/mo):</b> Covers <b>current-month &amp; upcoming episodes only</b>. At the end of each month, older episodes move to the Archive Library.`}
+                  ? `<b>Main VIP ???? (??. ${fmtLkr(m)}/???? ?? ??. ${fmtLkr(annual)}/?????):</b> ?????? ????? ?? ??????? ?????? ?? ????? ????. ??????? Main ???????????? ???? ???? ???? <b>??. ${fmtLkr(arFull)}</b> ???? Archive ??? ?? ???.`
+                  : `<b>Main VIP Only (Rs. ${fmtLkr(m)}/mo or Rs. ${fmtLkr(annual)}/yr):</b> Current &amp; upcoming episodes only. Active Main members can add Archive separately anytime for <b>Rs. ${fmtLkr(arFull)}</b>.`}
               </div>
             </div>
             <div class="hh-pr-rule-item is-archive">
-              <span class="hh-pr-rule-ico">🏛️</span>
+              <span class="hh-pr-rule-ico">???</span>
               <div>
                 ${si
-                  ? `<b>පැරණි කොටස් සියල්ල නැරඹීමට (One-Time Archive Library Fee):</b> පෙර නිකුත් වූ සියලුම කොටස් නැරඹීමට <b>එක් වරක් පමණක් Archive ගාස්තුව (රු. ${fmtLkr(arFull)})</b> ගෙවන්න — <b>මාසික ගෙවීම් චක්‍රය නොකඩා (දින ${grace} සහන කාලය තුළ) අඛණ්ඩව අලුත් කරන තුරු Archive Library සදහටම නොමිලේ!</b> (වාර්ෂික පැකේජයට 100% නොමිලේ!)`
-                  : `<b>Watch All Previous Episodes (One-Time Archive Fee):</b> Pay the <b>one-time Archive Library fee (Rs. ${fmtLkr(arFull)})</b> once — <b>Archive stays 100% FREE on every future renewal until you break your monthly pay cycle</b> (${grace}-day grace window). <b>FREE on the 1-Year Plan!</b>`}
-                <div><span class="hh-pr-rule-badge">✨ ${si ? "එක් වරක් ගෙවන්න → ගෙවීම් චක්‍රය නොකඩන තුරු නොමිලේ!" : "Pay Once → Stays FREE While Pay Cycle Unbroken!"}</span></div>
+                  ? `<b>Archive Vault (????? ????? ? Main ???????????? ????):</b> Main VIP ???????? ??????????? ??????? Archive ????? ????? ?? ?????. ??????? ?????? ??? <b>${d12Pct}% ?????? (??. ${fmtLkr(ar12)})</b>! ??? ???? Archive ???? ??? <b>????? ?? ??????? ???</b> ??? ${grace} ??? ???? ??? ?????? Main ????? ??? ???? Archive ??????! ?????? ?? ????????? ???? ???????? Archive ??????? (??. ${fmtLkr(arFull)}) ????? ?????.`
+                  : `<b>Archive Vault (1-Time Payment ? Active Main Members Only):</b> Cannot be bought alone without Main VIP. Get <b>${d12Pct}% OFF (Rs. ${fmtLkr(ar12)})</b> with the 1-Year bundle! Once unlocked, switch freely between <b>Monthly &amp; Yearly</b> Main renewals within the ${grace}-day grace window and Archive stays <b>FREE</b> ? skipping a renewal resets Archive to full price (Rs. ${fmtLkr(arFull)}).`}
+                <div><span class="hh-pr-rule-badge">? ${si ? "??? ???? ?????? ? ?????? ?????/??????? ????? ??? ???? ??????!" : "Pay Once ? Switch Monthly/Yearly & Keep Archive FREE!"}</span></div>
               </div>
             </div>
           </div>
@@ -950,83 +964,111 @@
         <!-- Tier Switcher -->
         <div class="hh-pr-switcher">
           <button type="button" class="hh-pr-tab ${activeTierMode === "archive" ? "is-active" : ""}" data-mode="archive">
-            🏛️ ${si ? "සියලු කොටස් (+ Archive)" : "Full Access (+ Archive)"}
-            <small>${si ? "වත්මන් + පැරණි සියලු කොටස්" : "Current + All Previous Eps"}</small>
+            ??? ${si ? "????? ????? (+ Archive)" : "Full Access (+ Archive)"}
+            <small>${si ? `??????? Archive ${d12Pct}% OFF` : `Up to ${d12Pct}% Off Archive`}</small>
           </button>
           <button type="button" class="hh-pr-tab ${activeTierMode === "main" ? "is-active" : ""}" data-mode="main">
-            🎬 ${si ? "වත්මන් මාසය පමණි" : "Current Month Only"}
-            <small>${si ? `රු. ${fmtLkr(m)}/මසකට සිට` : `From Rs. ${fmtLkr(m)}/mo`}</small>
+            ?? ${si ? "Main ??????? ????" : "Main Channel Only"}
+            <small>${si ? `??. ${fmtLkr(m)}/???? ???` : `From Rs. ${fmtLkr(m)}/mo`}</small>
           </button>
         </div>
 
         <!-- Plan Cards -->
-        <div class="hh-pr-cards">${cardsHtml}</div>
+        <div class="hh-pr-cards">
+          ${cardsHtml}
+
+          <!-- Separate Archive-Only Upgrade Card (Strictly Active Main Members) -->
+          <div class="hh-pr-card is-addon">
+            <div class="hh-pr-badge-row">
+              <span class="hh-pr-plan-badge b-cyan">?? ${si ? "??????? Main VIP ???????????? ????" : "ACTIVE MAIN VIP MEMBERS ONLY"}</span>
+            </div>
+            <div class="hh-pr-card-top">
+              <div class="hh-pr-plan-info">
+                <div class="hh-pr-plan-name">??? ${si ? "Archive Vault ???? (???? ??? ?????)" : "Archive Vault Only (Buy Later)"}</div>
+                <div class="hh-pr-plan-sub">${si ? "Main ???????? ???? ????? ???????????? ????? ????? ????? ??????" : "For existing active Main VIP members unlocking all previous episodes"}</div>
+              </div>
+              <div class="hh-pr-price-col">
+                <div class="hh-pr-price"><small>${si ? "??." : "Rs."}</small>${fmtLkr(arFull)}</div>
+              </div>
+            </div>
+            <div class="hh-pr-breakdown">
+              ${si
+                ? "?? Main VIP ???????? ??????????? ??????? ??? ????? ?? ????? ? ????? ???????"
+                : "?? Live Main VIP Channel membership verified by bot ? One-Time Unlock"}
+            </div>
+            <button type="button" class="hh-pr-cta-btn" data-start="archive">
+              ${si
+                ? `??? Main VIP ?????? ?? Archive ??? ????? <span style="white-space:nowrap;">(??. ${fmtLkr(arFull)}) ?</span>`
+                : `??? Verify Main VIP &amp; Unlock Archive <span style="white-space:nowrap;">(LKR ${fmtLkr(arFull)}) ?</span>`}
+            </button>
+          </div>
+        </div>
 
         <!-- Feature Comparison Table -->
         <div class="hh-pr-compare-box">
-          <div class="hh-pr-section-title">📊 ${si ? "පැකේජ සංසන්දනය (Plan Comparison)" : "Package Feature Comparison"}</div>
+          <div class="hh-pr-section-title">?? ${si ? "????? ???????? (Plan Comparison)" : "Package Feature Comparison"}</div>
           <div class="hh-pr-table-wrap">
             <table class="hh-pr-table">
               <thead>
                 <tr>
-                  <th>${si ? "පහසුකම" : "Feature"}</th>
-                  <th>${si ? "මාසික පමණි" : "Main Only"}</th>
+                  <th>${si ? "??????" : "Feature"}</th>
+                  <th>${si ? "Main ????" : "Main Only"}</th>
                   <th>${si ? "+ Archive" : "+ Archive"}</th>
-                  <th class="col-best">👑 ${si ? "වාර්ෂික" : "1 Year"}</th>
+                  <th class="col-best">?? ${si ? "1 Year + Arch" : "1yr + Arch"}</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td>${si ? "වත්මන් මාසයේ කොටස්" : "Current Month Dramas"}</td>
-                  <td class="hh-pr-ok">✓</td>
-                  <td class="hh-pr-ok">✓</td>
-                  <td class="hh-pr-ok">✓</td>
+                  <td>${si ? "?????? ????? ?????" : "Current Month Dramas"}</td>
+                  <td class="hh-pr-ok">?</td>
+                  <td class="hh-pr-ok">?</td>
+                  <td class="hh-pr-ok">?</td>
                 </tr>
                 <tr>
-                  <td>${si ? "පැරණි කොටස් (Archive Library)" : "All Previous Episodes"}</td>
-                  <td class="hh-pr-no">✕</td>
-                  <td class="hh-pr-ok">✓</td>
-                  <td class="hh-pr-ok">✓</td>
+                  <td>${si ? "????? ????? (Archive Vault)" : "All Previous Episodes"}</td>
+                  <td class="hh-pr-no">?</td>
+                  <td class="hh-pr-ok">?</td>
+                  <td class="hh-pr-ok">?</td>
                 </tr>
                 <tr>
-                  <td>${si ? "Archive ගාස්තුව" : "Archive Library Fee"}</td>
-                  <td class="hh-pr-no">—</td>
-                  <td class="hh-pr-note">${si ? "එක් වරක්*" : "1-Time*"}</td>
-                  <td class="hh-pr-ok">${si ? "නොමිලේ!" : "FREE!"}</td>
+                  <td>${si ? "Archive ???????" : "Archive Unlock Fee"}</td>
+                  <td class="hh-pr-note">+${fmtLkr(arFull)}</td>
+                  <td class="hh-pr-note">${si ? "??? ????*" : "1-Time*"}</td>
+                  <td class="hh-pr-ok">${d12Pct}% OFF!</td>
                 </tr>
                 <tr>
                   <td>${si ? "In-App HD Cinema Player" : "In-App HD Cinema Player"}</td>
-                  <td class="hh-pr-ok">✓</td>
-                  <td class="hh-pr-ok">✓</td>
-                  <td class="hh-pr-ok">✓</td>
+                  <td class="hh-pr-ok">?</td>
+                  <td class="hh-pr-ok">?</td>
+                  <td class="hh-pr-ok">?</td>
                 </tr>
                 <tr>
-                  <td>${si ? "VIP ගීත සහ BL නවකතා" : "VIP Songs & BL Novels"}</td>
-                  <td class="hh-pr-ok">✓</td>
-                  <td class="hh-pr-ok">✓</td>
-                  <td class="hh-pr-ok">✓</td>
+                  <td>${si ? "VIP ??? ?? BL ?????" : "VIP Songs & BL Novels"}</td>
+                  <td class="hh-pr-ok">?</td>
+                  <td class="hh-pr-ok">?</td>
+                  <td class="hh-pr-ok">?</td>
                 </tr>
                 <tr>
                   <td>${si ? "Bank / Visa / Mastercard" : "Bank & Card Payment"}</td>
-                  <td class="hh-pr-ok">✓</td>
-                  <td class="hh-pr-ok">✓</td>
-                  <td class="hh-pr-ok">✓</td>
+                  <td class="hh-pr-ok">?</td>
+                  <td class="hh-pr-ok">?</td>
+                  <td class="hh-pr-ok">?</td>
                 </tr>
               </tbody>
             </table>
           </div>
           <div style="font-size:10px;color:#c4b5fd;margin-top:8px;line-height:1.45;">
             * ${si
-              ? `Archive ගාස්තුව ගෙවිය යුත්තේ පළමු වරට පමණි. මාසික ගෙවීම් චක්‍රය නොකඩා (දින ${grace}ක් ඇතුළත) අලුත් කරන තුරු පසු මාසවලදී ගෙවිය යුත්තේ රු. ${fmtLkr(m)} පමණි.`
-              : `Archive fee is paid once. Renew monthly within ${grace} days of expiry and you only pay Rs. ${fmtLkr(m)}/mo afterward with Archive kept FREE.`}
+              ? `Archive ??????? ????? ?????? ???? ??? ????. ??? ${grace}?? ????? ????? (??. ${fmtLkr(m)}) ?? ??????? (??. ${fmtLkr(annual)}) ??? ?????? Main ????? ??? ???? Archive ??????! ?????? ????????? ???? ??. ${fmtLkr(arFull)} ????? ?????.`
+              : `Archive is a one-time unlock. Renew Main continuously (Monthly Rs. ${fmtLkr(m)} or Yearly Rs. ${fmtLkr(annual)}) within ${grace} days of expiry and Archive stays FREE. Breaking the cycle resets Archive to Rs. ${fmtLkr(arFull)}.`}
           </div>
         </div>
 
         <div class="hh-pr-footer-note">
-          🏦 ${si ? "බැංකු තැන්පතු (NTB) සහ 💳 Visa / Mastercard (PAYable) හරහා ආරක්ෂිතව ගෙවිය හැක." : "Secure Bank Transfer (NTB) & 💳 Visa / Mastercard via PAYable."}
+          ?? ${si ? "????? ??????? (NTB) ?? ?? Visa / Mastercard (PAYable) ???? ???????? ????? ???." : "Secure Bank Transfer (NTB) & ?? Visa / Mastercard via PAYable."}
           <br>
-          🕙 ${si ? "අනුමත කිරීම්: දිනපතා පෙ.ව. 10:00 – ප.ව. 10:00" : "Approvals Daily: 10:00 AM – 10:00 PM"}
-          ${livePricing.updatedAt ? `<br><span style="opacity:0.65;font-size:10px;">🔄 Live Bot Rates • ${livePricing.updatedAt}</span>` : ""}
+          ?? ${si ? "????? ??????: ?????? ??.?. 10:00 ? ?.?. 10:00" : "Approvals Daily: 10:00 AM ? 10:00 PM"}
+          ${livePricing.updatedAt ? `<br><span style="opacity:0.65;font-size:10px;">?? Live Bot Rates ? ${livePricing.updatedAt}</span>` : ""}
         </div>
       </div>
     `;
@@ -1113,7 +1155,7 @@
     };
   }
 
-  // Intercept other VIP buttons across the Mini App (Bottom Nav VIP Pass, Short Dramas VIP, 18+ Get VIP)
+  // Intercept other VIP buttons across the Mini App
   document.addEventListener(
     "click",
     (e) => {
