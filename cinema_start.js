@@ -188,12 +188,6 @@
         pointer-events: none;
         transition: opacity 0.45s ease;
       }
-      .hero-card.is-landscape-trailer .hh-hero-amb-bg {
-        opacity: 1;
-      }
-      .hero-card.is-landscape-trailer .hero-bg-layer {
-        opacity: 0 !important;
-      }
 
       /* Video Preview Stage: adapts automatically between 9:16 portrait and 16:9 landscape */
       .hh-hero-vid-stage {
@@ -217,32 +211,6 @@
       }
 
       /* 16:9 Widescreen Trailer Layout: Crisp upper 16:9 frame + text cleanly below (ZERO black bars, ZERO overlap) */
-      .hero-card.is-landscape-trailer {
-        justify-content: space-between !important;
-        padding-top: 52px !important;
-      }
-      .hero-card.is-landscape-trailer .hh-hero-vid-stage {
-        position: relative !important;
-        inset: auto !important;
-        width: 100% !important;
-        aspect-ratio: 16 / 9 !important;
-        max-height: 225px !important;
-        border-radius: 15px !important;
-        z-index: 3 !important;
-        border: 1.5px solid rgba(244, 114, 182, 0.55) !important;
-        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72), 0 0 18px rgba(238, 93, 183, 0.22) !important;
-        margin-bottom: 10px !important;
-        flex-shrink: 0 !important;
-        pointer-events: auto !important;
-      }
-      .hero-card.is-landscape-trailer .hero-overlay {
-        background: linear-gradient(
-          to top,
-          rgba(5, 3, 9, 0.94) 0%,
-          rgba(5, 3, 9, 0.45) 48%,
-          rgba(5, 3, 9, 0.35) 100%
-        ) !important;
-      }
 
       /* Bottom-only smooth fade for Poster & Portrait Trailers ? keeps faces crystal clear */
       .hero-overlay {
@@ -510,7 +478,47 @@
         width: 24px !important;
         height: 24px !important;
       }
-    `;
+    
+      /* === HH_SAME_FRAME_LOCK_V1 === */
+      .hero-card .hh-hero-amb-bg {
+        display: none !important;
+        opacity: 0 !important;
+      }
+      .hero-card .hh-hero-vid-stage {
+        position: absolute !important;
+        inset: 0 !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        max-height: none !important;
+        aspect-ratio: auto !important;
+        border-radius: inherit !important;
+        border: none !important;
+        box-shadow: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        z-index: 1 !important;
+        overflow: hidden !important;
+        pointer-events: none !important;
+        transform: translateZ(0);
+      }
+      .hero-card .hh-hero-vid {
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: cover !important;
+        object-position: center center !important;
+        display: block !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+      }
+      .hero-card.is-trailer-playing .hh-hero-vid-stage {
+        opacity: 1 !important;
+      }
+      /* === END_HH_SAME_FRAME_LOCK_V1 === */
+`;
   }
 
   function ensureHeroVideoElements() {
@@ -657,7 +665,7 @@
         const vh = heroVideoEl.videoHeight || 9;
         const isPortrait = isHintPortrait || vh > vw;
         card.classList.toggle("is-portrait-trailer", isPortrait);
-        card.classList.toggle("is-landscape-trailer", !isPortrait);
+        card.classList.remove("is-landscape-trailer");
       };
 
       heroVideoEl.onplaying = () => {
