@@ -324,7 +324,7 @@
     if (tagEl) {
       const eps = countEpisodes(featured);
       const isUp = featured.status === "upcoming";
-      const stDot = featured.status === "completed" ? "\u2705" : (isUp ? "\u23f3" : "\U0001f534");
+      const stDot = featured.status === "completed" ? "\u2705" : (isUp ? "\u23f3" : "\u{1F534}");
       const note = lang === "en" ? (featured.statusNoteEn || featured.status) : (featured.statusNoteSi || featured.status);
       const epTxt = isUp
         ? (lang === "en" ? "Coming Soon" : "VIP")
@@ -334,7 +334,7 @@
 
     if (chipEl) {
       if (Number(featured.rank) === 1) {
-        chipEl.innerText = lang === "en" ? "\U0001f525 #1 TRENDING BL" : "\U0001f525 #1 TRENDING BL";
+        chipEl.innerText = lang === "en" ? "\u{1F525} #1 TRENDING BL" : "\u{1F525} #1 TRENDING BL";
       } else if (featured.status === "completed") {
         chipEl.innerText = lang === "en" ? "\u2705 FULL SERIES READY" : "\u2705 FULL HD SERIES";
       } else if (featured.status === "upcoming") {
