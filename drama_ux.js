@@ -313,7 +313,9 @@
 
   function countEpStats(epNode) {
     const now = Date.now();
-    const views = Number((epNode && epNode.views) || 0);
+    const appViews = Number((epNode && epNode.views) || 0);
+    const tgViews = Number((epNode && epNode.tgViews) || 0);
+    const views = appViews + tgViews;
 
     const watchObj = epNode && epNode.watching && typeof epNode.watching === "object" ? epNode.watching : {};
     const liveWatching = Object.values(watchObj).filter(
@@ -334,7 +336,7 @@
       }
     });
 
-    return { views, liveWatching, likes, comments, moods };
+    return { views, appViews, tgViews, liveWatching, likes, comments, moods };
   }
 
   function getDramaTotals(dramaId) {
