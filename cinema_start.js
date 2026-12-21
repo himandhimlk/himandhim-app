@@ -27,6 +27,8 @@
   let heroVideoEl = null;
   let heroStageEl = null;
   let heroMuteBtn = null;
+  let heroExpandBtn = null;
+  let activeHeroTrailer = null;
   let heroLiveTag = null;
   let heroAmbBg = null;
   let heroVisible = true;
@@ -81,6 +83,7 @@
     if (document.getElementById("hh-pricing-overlay")) return true;
     if (document.getElementById("hh-tw-lightbox")) return true;
     if (document.getElementById("hh-video-lightbox")) return true;
+    if (document.getElementById("hh-hero-lightbox")) return true;
     const hima = document.getElementById("hh-hima-backdrop");
     if (hima && hima.classList.contains("is-open")) return true;
     const blw = document.getElementById("hh-blw-overlay");
@@ -136,6 +139,8 @@
     }
     if (heroMuteBtn) heroMuteBtn.style.display = "none";
     if (heroLiveTag) heroLiveTag.style.display = "none";
+    if (heroExpandBtn) heroExpandBtn.style.display = "none";
+    activeHeroTrailer = null;
   }
 
   function injectCinemaStyles() {
@@ -518,7 +523,193 @@
         opacity: 1 !important;
       }
       /* === END_HH_SAME_FRAME_LOCK_V1 === */
+
+      /* === HH_HERO_FULLSCREEN_BTN_V1 === */
+      .hh-hero-expand-btn {
+        display: none;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        border: 1px solid rgba(244, 114, 182, 0.58);
+        background: linear-gradient(135deg, rgba(236, 72, 153, 0.9), rgba(139, 92, 246, 0.9));
+        color: #fff;
+        font-size: 13.5px;
+        line-height: 1;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        backdrop-filter: blur(8px);
+        box-shadow: 0 3px 10px rgba(236, 72, 153, 0.38);
+        transition: transform 0.15s ease;
+      }
+      .hh-hero-expand-btn:active { transform: scale(0.92); }
+      .hh-hero-lb {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483550;
+        background: rgba(5, 3, 10, 0.96);
+        backdrop-filter: blur(12px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        box-sizing: border-box;
+      }
+      .hh-hero-lb-box {
+        width: min(96vw, 680px);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .hh-hero-lb-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .hh-hero-lb-kicker {
+        font-size: 10.5px;
+        font-weight: 800;
+        letter-spacing: 0.5px;
+        color: #f472b6;
+      }
+      .hh-hero-lb-title {
+        font-size: 16px;
+        font-weight: 900;
+        color: #fff;
+        line-height: 1.25;
+      }
+      .hh-hero-lb-video {
+        width: 100%;
+        max-height: 70vh;
+        object-fit: contain;
+        border-radius: 16px;
+        background: #000;
+        border: 1.5px solid rgba(244, 114, 182, 0.48);
+        box-shadow: 0 12px 34px rgba(0, 0, 0, 0.78), 0 0 24px rgba(236, 72, 153, 0.22);
+      }
+      .hh-hero-lb-actions {
+        display: flex;
+        gap: 10px;
+      }
+      .hh-hero-lb-watch {
+        flex: 1;
+        padding: 11px 14px;
+        border-radius: 12px;
+        border: none;
+        background: linear-gradient(135deg, #ff5fb7, #ff8a00);
+        color: #fff;
+        font-weight: 800;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .hh-hero-lb-close {
+        padding: 11px 16px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        color: #e2e8f0;
+        font-weight: 700;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      /* === END_HH_HERO_FULLSCREEN_BTN_V1 === */
+
 `;
+  }
+
+  function escHeroHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function openHeroTrailerLightbox() {
+    if (!activeHeroTrailer || !activeHeroTrailer.streamUrl) return;
+    const prev = document.getElementById("hh-hero-lightbox");
+    if (prev) prev.remove();
+
+    if (slideAdvanceTimer) {
+      clearTimeout(slideAdvanceTimer);
+      slideAdvanceTimer = null;
+    }
+    if (heroVideoEl) {
+      try { heroVideoEl.pause(); } catch (e) {}
+    }
+
+    const { streamUrl, drama, idx } = activeHeroTrailer;
+    const lang = getLang();
+    const title = drama
+      ? (lang === "en" ? (drama.titleEn || drama.titleSi) : (drama.titleSi || drama.titleEn))
+      : "Trailer";
+    const kicker = lang === "en"
+      ? "FULL TRAILER (16:9)"
+      : "\u0db4\u0dd6\u0dbb\u0dca\u0dc0 \u0db4\u0dca\u200d\u0dbb\u0da0\u0dcf\u0dbb\u0d9a\u0dba";
+    const watchLbl = lang === "en"
+      ? "\u25b6 Watch Episodes"
+      : "\u25b6 \u0d9a\u0ddc\u0da7\u0dc3\u0dca \u0db1\u0dbb\u0db9\u0db1\u0dca\u0db1";
+    const closeLbl = lang === "en" ? "Close" : "\u0dc0\u0dc3\u0db1\u0dca\u0db1";
+    const poster = (drama && (drama.slideUrl || drama.posterUrl)) || "";
+
+    const modal = document.createElement("div");
+    modal.id = "hh-hero-lightbox";
+    modal.className = "hh-hero-lb";
+    modal.innerHTML = `
+      <div class="hh-hero-lb-box">
+        <div class="hh-hero-lb-head">
+          <div>
+            <div class="hh-hero-lb-kicker">${escHeroHtml(kicker)}</div>
+            <div class="hh-hero-lb-title">${escHeroHtml(title)}</div>
+          </div>
+          <button type="button" class="hh-hero-lb-close" id="hh-hero-lb-x" style="padding:7px 12px;">\u2715</button>
+        </div>
+        <video class="hh-hero-lb-video" src="${escHeroHtml(streamUrl)}" ${poster ? `poster="${escHeroHtml(poster)}"` : ""} controls autoplay playsinline webkit-playsinline></video>
+        <div class="hh-hero-lb-actions">
+          <button type="button" class="hh-hero-lb-watch" id="hh-hero-lb-watch">${escHeroHtml(watchLbl)}</button>
+          <button type="button" class="hh-hero-lb-close" id="hh-hero-lb-close">${escHeroHtml(closeLbl)}</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    const mv = modal.querySelector("video");
+    if (mv) {
+      mv.play().catch(() => {
+        mv.muted = true;
+        mv.play().catch(() => {});
+      });
+    }
+
+    const onKey = (ev) => {
+      if (ev.key === "Escape") closeLightbox(true);
+    };
+    document.addEventListener("keydown", onKey);
+
+    const closeLightbox = (resumeHero) => {
+      document.removeEventListener("keydown", onKey);
+      if (mv) {
+        try { mv.pause(); mv.removeAttribute("src"); mv.load(); } catch (e) {}
+      }
+      modal.remove();
+      if (resumeHero && heroVisible && currentTrailerActive && heroVideoEl && !isAnyBlockingOverlayOpen()) {
+        heroVideoEl.play().catch(() => {});
+        if (!userUnmuted) scheduleAutoAdvance(slideToken, 8000);
+      }
+    };
+
+    const xBtn = document.getElementById("hh-hero-lb-x");
+    const cBtn = document.getElementById("hh-hero-lb-close");
+    const wBtn = document.getElementById("hh-hero-lb-watch");
+    if (xBtn) xBtn.onclick = () => closeLightbox(true);
+    if (cBtn) cBtn.onclick = () => closeLightbox(true);
+    modal.addEventListener("click", (e) => { if (e.target === modal) closeLightbox(true); });
+    if (wBtn) {
+      wBtn.onclick = () => {
+        closeLightbox(false);
+        stopHeroTrailer();
+        if (typeof window.openFantasyDramaModal === "function") window.openFantasyDramaModal(idx, 0);
+        else if (typeof window.openDrama === "function") window.openDrama(idx, 0);
+      };
+    }
   }
 
   function ensureHeroVideoElements() {
@@ -580,8 +771,20 @@
       }
     });
 
+    heroExpandBtn = document.createElement("button");
+    heroExpandBtn.type = "button";
+    heroExpandBtn.className = "hh-hero-expand-btn";
+    heroExpandBtn.textContent = "\u26f6";
+    heroExpandBtn.title = "Watch Fullscreen";
+    heroExpandBtn.setAttribute("aria-label", "Watch Fullscreen Trailer");
+    heroExpandBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openHeroTrailerLightbox();
+    });
+
     ctrlWrap.appendChild(heroLiveTag);
     ctrlWrap.appendChild(heroMuteBtn);
+    ctrlWrap.appendChild(heroExpandBtn);
     card.appendChild(ctrlWrap);
 
     // Pause hero trailer whenever scrolled out of viewport
@@ -657,6 +860,7 @@
       }
 
       const streamUrl = `${HF_STREAM_BASE}/${encodeURIComponent(trailer.msgId)}`;
+      activeHeroTrailer = { streamUrl, drama, idx: safeIdx, trailer };
       const isHintPortrait = trailer.aspect === "portrait";
 
       heroVideoEl.onloadedmetadata = () => {
@@ -677,6 +881,7 @@
           syncHeroMuteBtn();
         }
         if (heroLiveTag) heroLiveTag.style.display = "inline-flex";
+        if (heroExpandBtn) heroExpandBtn.style.display = "inline-flex";
         if (!userUnmuted) {
           scheduleAutoAdvance(myToken, MUTED_TRAILER_MS);
         }
