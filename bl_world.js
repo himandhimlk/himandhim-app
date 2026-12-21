@@ -813,7 +813,7 @@
         position: fixed;
         left: 14px;
         bottom: calc(84px + env(safe-area-inset-bottom, 0px));
-        z-index: 9990;
+        z-index: 9400;
         display: inline-flex;
         align-items: center;
         gap: 7px;

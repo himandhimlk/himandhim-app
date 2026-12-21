@@ -2349,7 +2349,7 @@
               `• 1m + Arch: <b>Rs. ${fmtLkr(m1Ar)}</b> | 3m + Arch (${C.disc3mPct}% off): <b>Rs. ${fmtLkr(m3Ar)}</b><br>` +
               `• 6m + Arch (${C.disc6mPct}% off): <b>Rs. ${fmtLkr(m6Ar)}</b> | 1 Year + Arch (${C.disc12mPct}% off): <b>Rs. ${fmtLkr(yrAr)}</b><br>` +
               `🔓 <b>Archive Only (Active Main Members):</b> <b>Rs. ${fmtLkr(C.archiveFull)}</b> (1-time unlock)<br>` +
-              `👑 <b>Founders:</b> Rs. ${fmtLkr(C.founderMonthly)}/mo + FREE Archive<br><br>` +
+              `<br>` +
               `🏦 <b>Bank:</b> ${C.bankName} • Acc: <code>${C.bankAccount}</code> • ${C.bankHolder} (${C.bankBranch})<br>` +
               `💳 <b>Card:</b> Visa / Mastercard via PAYable inside <b>@himandhim_vip_bot</b> (${C.hoursEn}).`,
             actions: [
@@ -2367,7 +2367,7 @@
               `• මාස 1 + Arch: <b>රු. ${fmtLkr(m1Ar)}</b> | මාස 3 + Arch (${C.disc3mPct}% Off): <b>රු. ${fmtLkr(m3Ar)}</b><br>` +
               `• මාස 6 + Arch (${C.disc6mPct}% Off): <b>රු. ${fmtLkr(m6Ar)}</b> | වසර 1 + Arch (${C.disc12mPct}% Off): <b>රු. ${fmtLkr(yrAr)}</b><br>` +
               `🔓 <b>Archive පමණි (සක්‍රිය Main සාමාජිකයින්ට):</b> <b>රු. ${fmtLkr(C.archiveFull)}</b> (එක්වර ගෙවීම)<br>` +
-              `👑 <b>පැරණි Founders:</b> මසකට රු. ${fmtLkr(C.founderMonthly)} + Archive නොමිලේ<br><br>` +
+              `<br>` +
               `🏦 <b>බැංකුව:</b> ${C.bankName} • ගිණුම් අංකය: <code>${C.bankAccount}</code> • ${C.bankHolder} (${C.bankBranch})<br>` +
               `💳 <b>Card:</b> VIP Bot හරහා Visa / Mastercard මගින් ගෙවිය හැක (${C.hoursSi}).`,
             actions: [
@@ -2639,6 +2639,12 @@
         background: #2ee6d6; border: 1.5px solid #140c28; box-shadow: 0 0 8px #2ee6d6;
       }
 
+      body.hh-hima-open #hh-blw-fab,
+      body.hh-hima-open .hh-blw-fab {
+        opacity: 0 !important;
+        pointer-events: none !important;
+        visibility: hidden !important;
+      }
       #hh-hima-backdrop {
         position: fixed; inset: 0; z-index: 9980; display: none;
         align-items: flex-end; justify-content: center; padding: 10px;
@@ -3036,6 +3042,7 @@
     syncHimaLiveFromFirebase();
     syncLangUI();
     bd.classList.add("is-open");
+    document.body.classList.add("hh-hima-open");
 
     const box = document.getElementById("hh-hima-msgs");
     if (box && box.children.length === 0) {
@@ -3057,6 +3064,7 @@
     stopHimaSpeech();
     const bd = document.getElementById("hh-hima-backdrop");
     if (bd) bd.classList.remove("is-open");
+    document.body.classList.remove("hh-hima-open");
     isOpen = false;
     updateFabState();
   }
