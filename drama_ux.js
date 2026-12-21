@@ -323,7 +323,9 @@
     ).length;
 
     const likesObj = epNode && epNode.likes && typeof epNode.likes === "object" ? epNode.likes : {};
-    const likes = Object.values(likesObj).filter((v) => v === true).length;
+    const appLikes = Object.values(likesObj).filter((v) => v === true).length;
+    const tgLikes = Number((epNode && epNode.tgLikes) || 0);
+    const likes = appLikes + tgLikes;
 
     const commentsObj = epNode && epNode.comments && typeof epNode.comments === "object" ? epNode.comments : {};
     const comments = Object.values(commentsObj).filter((c) => c && c.text).length;
@@ -336,7 +338,7 @@
       }
     });
 
-    return { views, appViews, tgViews, liveWatching, likes, comments, moods };
+    return { views, appViews, tgViews, liveWatching, likes, appLikes, tgLikes, comments, moods };
   }
 
   function getDramaTotals(dramaId) {
