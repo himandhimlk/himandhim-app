@@ -721,99 +721,10 @@
 
   function renderTop5() {
     const wrap = document.getElementById("hh-top5-wrap");
-    if (!wrap) return;
-    const list = getDramaList();
-    if (!list.length) {
+    if (wrap) {
       wrap.style.display = "none";
-      return;
+      wrap.innerHTML = "";
     }
-
-    const scored = list
-      .map((d, idx) => {
-        if (!d || d.hidden) return null;
-        const slug = ehSlug(d.titleEn || d.titleSi);
-        const w = Number(weeklyViews[slug] || 0);
-        const tot = Number(totalViews[slug] || 0);
-        const eps = countEpisodes(d);
-        return { d, idx, slug, w, tot, eps };
-      })
-      .filter(Boolean)
-      .sort((a, b) => {
-        if (b.w !== a.w) return b.w - a.w;
-        if (b.tot !== a.tot) return b.tot - a.tot;
-        const aUp = a.d.status === "upcoming" ? 1 : 0;
-        const bUp = b.d.status === "upcoming" ? 1 : 0;
-        if (aUp !== bUp) return aUp - bUp;
-        const aR = typeof a.d.rank === "number" ? a.d.rank : 99;
-        const bR = typeof b.d.rank === "number" ? b.d.rank : 99;
-        return aR - bR;
-      })
-      .slice(0, 5);
-
-    if (!scored.length) {
-      wrap.style.display = "none";
-      return;
-    }
-
-    const lbl = t();
-    const lang = getLang();
-    wrap.style.display = "block";
-    wrap.innerHTML = `
-      <div class="hh-eh-head">
-        <div class="hh-eh-title">\u{1F525} ${escHtml(lbl.top5Title)}</div>
-        <span class="hh-eh-pill-meta is-hot">${escHtml(lbl.top5Sub)}</span>
-      </div>
-      <div class="hh-t5-row">
-        ${scored.map((it, pos) => {
-          const title = lang === "en" ? (it.d.titleEn || it.d.titleSi) : (it.d.titleSi || it.d.titleEn);
-          const img = safeImg(it.d.posterUrl || it.d.slideUrl || "");
-          const scoreShow = it.w > 0 ? it.w : it.tot;
-          const badge = scoreShow > 0
-            ? `\u{1F441}\uFE0F ${scoreShow}`
-            : (it.d.status === "completed" ? "\u2705 FULL" : (it.d.status === "upcoming" ? "SOON" : "\u{1F534} LIVE"));
-          const subTxt = it.d.status === "upcoming"
-            ? "Coming Soon"
-            : (it.d.status === "next_season" ? "New Season Soon" : `${it.eps} Eps`);
-          const canRemind = isUpcomingOrNextSeason(it.d);
-          const isRem = Boolean(userReminders[it.slug]);
-          return `
-            <div class="hh-t5-card" data-t5-idx="${it.idx}" data-t5-slug="${escHtml(it.slug)}">
-              <span class="hh-t5-num">${pos + 1}</span>
-              <div class="hh-t5-poster-box">
-                ${img ? `<img class="hh-t5-img" src="${escHtml(img)}" alt="" loading="lazy" />` : ""}
-                <div class="hh-t5-scrim"></div>
-                ${canRemind ? `<button type="button" class="hh-t5-bell ${isRem ? "is-on" : ""}" data-rem-slug="${escHtml(it.slug)}" aria-label="Remind Me">${isRem ? "\u2705" : "\u{1F514}"}</button>` : ""}
-                <span class="hh-t5-badge">${escHtml(badge)}</span>
-                <div class="hh-t5-info">
-                  <div class="hh-t5-name">${escHtml(title)}</div>
-                  <div class="hh-t5-sub">${escHtml(subTxt)}</div>
-                </div>
-              </div>
-            </div>
-          `;
-        }).join("")}
-      </div>
-    `;
-
-    wrap.querySelectorAll(".hh-t5-bell").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const slug = btn.dataset.remSlug;
-        const dIdx = findDramaIndexBySlug(slug);
-        if (dIdx >= 0) toggleRemind(getDramaList()[dIdx]);
-      });
-    });
-
-    wrap.querySelectorAll(".hh-t5-card").forEach((card) => {
-      card.addEventListener("click", () => {
-        const idx = Number(card.dataset.t5Idx);
-        const d = getDramaList()[idx];
-        if (!d) return;
-        recordDramaView(d);
-        if (typeof window.openFantasyDramaModal === "function") window.openFantasyDramaModal(idx, 0);
-        else if (typeof window.openDrama === "function") window.openDrama(idx, 0);
-      });
-    });
   }
 
   function renderComingSoonStrip() {

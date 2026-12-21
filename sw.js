@@ -1,5 +1,5 @@
 // === HH_APP_NETWORK_FIRST_SW_V2 ===
-const CACHE_NAME = "hh-app-shell-v36";
+const CACHE_NAME = "hh-app-shell-v37";
 const CORE_FALLBACK_URLS = ["./", "./index.html", "./manifest.json"];
 
 const NETWORK_FIRST_EXT = /\.(?:html|js|css|json)$/i;
