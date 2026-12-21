@@ -41,7 +41,7 @@
     hoursSi: "දිනපතා පෙ.ව. 10:00 සිට ප.ව. 10:00 දක්වා",
 
     // Optional future Cloudflare Worker AI endpoint
-    aiEndpoint: "",
+    aiEndpoint: "https://pixilondesign-hima-voice.hf.space/api/hima/chat",
 
     // Optional future Neural Male TTS Server URL (Option B: si-LK-SameeraNeural / en-US-AndrewNeural)
     // Leave "" to use the built-in device male-tuned voice automatically
@@ -57,6 +57,8 @@
     enabled: true,
     bannerSi: "",
     bannerEn: "",
+    aiEnabled: true,
+    aiExtraPrompt: "",
     customFaqs: []
   };
 
@@ -83,6 +85,9 @@
   function applyHimaBotConfig(cfg) {
     if (!cfg || typeof cfg !== "object") return;
     if (typeof cfg.enabled === "boolean") himaLiveControl.enabled = cfg.enabled;
+    if (typeof cfg.aiEnabled === "boolean") himaLiveControl.aiEnabled = cfg.aiEnabled;
+    if (typeof cfg.aiExtraPrompt === "string") himaLiveControl.aiExtraPrompt = cfg.aiExtraPrompt.trim();
+    if (typeof cfg.aiEndpoint === "string" && cfg.aiEndpoint.trim()) HIMA_CFG.aiEndpoint = cfg.aiEndpoint.trim();
     if (typeof cfg.defaultVoiceOn === "boolean") HIMA_CFG.defaultVoiceOn = cfg.defaultVoiceOn;
     if (typeof cfg.bannerSi === "string") himaLiveControl.bannerSi = cfg.bannerSi.trim();
     if (typeof cfg.bannerEn === "string") himaLiveControl.bannerEn = cfg.bannerEn.trim();
@@ -1554,7 +1559,7 @@
     const _eq = String(rawText || "").trim().toLowerCase();
     const _eEn = (typeof detectReplyLang === "function" ? detectReplyLang(rawText) : getAppLang()) === "en";
 
-    const _getLiveDramas = () => (Array.isArray(window.HH_CUSTOM_DRAMAS) ? window.HH_CUSTOM_DRAMAS : []);
+    const _getLiveDramas = () => getDramas();
     const _countEps = (d) =>
       (Array.isArray(d && d.seasons) ? d.seasons : []).reduce(
         (sum, s) => sum + (Array.isArray(s && s.episodes) ? s.episodes.length : 0),
@@ -1664,16 +1669,8 @@
       const completed = live.filter((d) => d.status === "completed" || d.status === "next_season");
       const totalEps = live.reduce((s, d) => s + _countEps(d), 0);
 
-      const novelCount =
-        (Array.isArray(window.HH_NOVELS) && window.HH_NOVELS.length) ||
-        (Array.isArray(window.NOVELS) && window.NOVELS.length) ||
-        document.querySelectorAll("[data-novel-id], .novel-card").length ||
-        3;
-      const songCount =
-        (Array.isArray(window.HH_SONGS) && window.HH_SONGS.length) ||
-        (Array.isArray(window.SONGS) && window.SONGS.length) ||
-        document.querySelectorAll("[data-song-id], .song-card, .track-item").length ||
-        0;
+      const novelCount = getNovels().length;
+      const songCount = getAudioAlbums().reduce((sum, a) => sum + ((a && Array.isArray(a.tracks)) ? a.tracks.length : 0), 0);
 
       const listEn = live
         .map((d) => "• <b>" + d.titleEn + "</b> — " + _countEps(d) + " eps <i>(" + (d.statusNoteEn || d.status) + ")</i>")
@@ -2481,23 +2478,312 @@
     };
   }
 
-  async function resolveReply(text) {
-    const local = buildReply(text);
-    if (!local.isFallback || !HIMA_CFG.aiEndpoint) return local;
+// === HH_HIMA_LIVE_AI_BRAIN_V1 ===
+  const himaChatHistory = [];
+  let himaBlWorldSnap = { loungeForceOpen: false, livePolls: [], recentBts: [] };
+  let himaBlWorldFetchedAt = 0;
+
+  async function refreshBlWorldSnapshot() {
+    if (Date.now() - himaBlWorldFetchedAt < 90000) return;
+    himaBlWorldFetchedAt = Date.now();
     try {
-      const res = await fetch(HIMA_CFG.aiEndpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, lang: detectReplyLang(text), assistant: "Hima" })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.reply) {
-          return { html: escHtml(data.reply).replace(/\n/g, "<br>"), actions: local.actions };
+      const base = "https://himandhim-novels-default-rtdb.asia-southeast1.firebasedatabase.app/blworld";
+      const ts = Date.now();
+      const [lg, pl, bt] = await Promise.all([
+        fetch(`${base}/lounge/forceOpen.json?t=${ts}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : false)).catch(() => false),
+        fetch(`${base}/custom_polls.json?t=${ts}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch(`${base}/bts.json?t=${ts}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      ]);
+      himaBlWorldSnap = {
+        loungeForceOpen: Boolean(lg),
+        livePolls: pl && typeof pl === "object"
+          ? Object.values(pl).filter((x) => x && (x.qSi || x.qEn)).slice(0, 4).map((x) => x.qEn || x.qSi)
+          : [],
+        recentBts: bt && typeof bt === "object"
+          ? Object.values(bt).filter((x) => x && x.title).sort((a, b) => Number(b.ts || 0) - Number(a.ts || 0)).slice(0, 3).map((x) => ({ title: x.title, body: String(x.body || "").slice(0, 140) }))
+          : []
+      };
+    } catch (e) {}
+  }
+
+  function collectLiveAppSnapshot() {
+    const ctx = getLiveUserContext();
+    const sc = getSundaySchedule();
+    const dramas = getDramas().filter((d) => d && !d.hidden).map((d) => {
+      const seasons = Array.isArray(d.seasons) ? d.seasons : [];
+      const eps = seasons.reduce((sum, s) => sum + ((s && Array.isArray(s.episodes)) ? s.episodes.length : 0), 0);
+      return {
+        titleSi: d.titleSi || "",
+        titleEn: d.titleEn || "",
+        status: d.status || "ongoing",
+        note: d.statusNoteEn || d.statusNoteSi || "",
+        seasons: seasons.length,
+        episodes: eps,
+        desc: String(d.descEn || d.descSi || "").slice(0, 160)
+      };
+    });
+
+    const novels = getNovels().filter((n) => n && !n.hidden).map((n) => {
+      const chs = Array.isArray(n.chapters) ? n.chapters : [];
+      const freeCh = chs.filter((c) => c && !c.vipOnly).length;
+      return {
+        id: n.id || "",
+        titleSi: n.titleSi || "",
+        titleEn: n.titleEn || "",
+        author: n.author || "Him & Him Originals",
+        status: n.status || "ongoing",
+        chapters: chs.length,
+        freeChapters: freeCh,
+        vipChapters: Math.max(0, chs.length - freeCh),
+        desc: String(n.descEn || n.descSi || "").slice(0, 150)
+      };
+    });
+
+    const songs = getAudioAlbums().map((a) => ({
+      albumSi: a.dramaSi || "",
+      albumEn: a.dramaEn || "",
+      tracks: (Array.isArray(a.tracks) ? a.tracks : []).slice(0, 12).map((t) => ({
+        titleSi: t.titleSi || "",
+        titleEn: t.titleEn || "",
+        vipOnly: Boolean(t.vipOnly)
+      }))
+    }));
+
+    const slNow = new Date(Date.now() + (new Date().getTimezoneOffset() + 330) * 60000);
+    return {
+      slTime: slNow.toISOString().slice(0, 16).replace("T", " ") + " SL",
+      user: {
+        name: ctx.firstName || "",
+        isVip: Boolean(ctx.isVip),
+        vipExpiry: ctx.expiryLabel || "",
+        daysLeft: ctx.daysLeft || 0,
+        screen: ctx.screen,
+        currentTitle: ctx.currentTitle || "",
+        currentChapter: ctx.currentChapter || "",
+        watchingCount: ctx.watchingCount || 0,
+        novelsStarted: ctx.novelsStarted || 0,
+        favSongsCount: ctx.favSongsCount || 0
+      },
+      // Strictly Standard Public Rates ONLY (Founder rate is never exposed here)
+      pricing: {
+        currency: "LKR",
+        monthlyMainOnly: HIMA_CFG.monthlyRate,
+        annualMainOnly: HIMA_CFG.annualRate,
+        archiveFull: HIMA_CFG.archiveFull,
+        archive3m: HIMA_CFG.archive3m,
+        archive6m: HIMA_CFG.archive6m,
+        archive12m: HIMA_CFG.archive12m,
+        disc3mPct: HIMA_CFG.disc3mPct,
+        disc6mPct: HIMA_CFG.disc6mPct,
+        disc12mPct: HIMA_CFG.disc12mPct,
+        oneMonthWithArchive: HIMA_CFG.monthlyRate + HIMA_CFG.archiveFull,
+        threeMonthsWithArchive: HIMA_CFG.monthlyRate * 3 + HIMA_CFG.archive3m,
+        sixMonthsWithArchive: HIMA_CFG.monthlyRate * 6 + HIMA_CFG.archive6m,
+        oneYearWithArchive: HIMA_CFG.annualRate + HIMA_CFG.archive12m,
+        archiveRequiresActiveMain: true,
+        archiveOneTimeRule: "Pay Archive once; stays FREE on continuous Monthly or Yearly Main renewals within grace period. Breaking cycle resets Archive to full price.",
+        graceDays: HIMA_CFG.graceDays,
+        bank: `${HIMA_CFG.bankName}, Acc ${HIMA_CFG.bankAccount}, ${HIMA_CFG.bankHolder} (${HIMA_CFG.bankBranch})`,
+        card: "Visa / Mastercard via PAYable inside @himandhim_vip_bot (send receipt screenshot after paying)",
+        approvalHours: HIMA_CFG.hoursEn
+      },
+      sundaySchedule: sc
+        ? {
+            nextDropIn: `${sc.days}d ${sc.hours}h ${sc.mins}m`,
+            lineup: sc.lineup.map((it, idx) => ({
+              week: idx + 1,
+              titleSi: it.slot.titleSi,
+              titleEn: it.slot.displayEn || it.slot.titleEn,
+              epNum: it.epNum,
+              date: formatSundayDate(it.utcMs, "en")
+            }))
+          }
+        : null,
+      dramas,
+      novels,
+      songs,
+      shortDramasCount: getShortDramas().length,
+      blWorld: himaBlWorldSnap,
+      banner: himaLiveControl.bannerEn || himaLiveControl.bannerSi || ""
+    };
+  }
+
+  function searchLiveCatalogDirect(rawText, lang) {
+    const q = String(rawText || "").trim().toLowerCase();
+    if (q.length < 2) return null;
+
+    // 1. Live Novel / Author direct match (works even without typing the word "novel")
+    const novels = getNovels().filter((n) => n && !n.hidden);
+    for (const n of novels) {
+      const fields = [n.titleSi, n.titleEn, n.author].map((x) => String(x || "").toLowerCase()).filter((x) => x.length >= 3);
+      if (fields.some((f) => q.includes(f))) {
+        const chs = Array.isArray(n.chapters) ? n.chapters : [];
+        const freeCnt = chs.filter((c) => !c.vipOnly).length;
+        const vipCnt = chs.length - freeCnt;
+        const acts = [];
+        if (n.id && typeof window.openBLNovelReader === "function") {
+          acts.push({ label: lang === "en" ? `📖 Read ${n.titleEn || n.titleSi}` : `📖 ${n.titleSi} කියවන්න`, type: "novel", novelId: n.id });
+        } else {
+          acts.push({ label: lang === "en" ? "📖 Open Novels" : "📖 නවකතා බලන්න", type: "section", target: "novels" });
+        }
+        return lang === "en"
+          ? {
+              html: `📖 <b>${escHtml(n.titleEn || n.titleSi)} (${escHtml(n.titleSi || "")})</b><br>` +
+                `• <b>Author:</b> ✍️ ${escHtml(n.author || "Him & Him Originals")}<br>` +
+                `• <b>Status:</b> ${statusLabel(n.status, "en")} • <b>${chs.length} Chapters</b> (${freeCnt} Free, ${vipCnt} VIP)<br>` +
+                `• ${escHtml(n.descEn || n.descSi || "")}`,
+              actions: acts
+            }
+          : {
+              html: `📖 <b>${escHtml(n.titleSi || n.titleEn)} (${escHtml(n.titleEn || "")})</b><br>` +
+                `• <b>කතුවරයා:</b> ✍️ ${escHtml(n.author || "Him & Him Originals")}<br>` +
+                `• <b>තත්ත්වය:</b> ${statusLabel(n.status, "si")} • <b>පරිච්ඡේද ${chs.length}</b> (නොමිලේ ${freeCnt} • VIP ${vipCnt})<br>` +
+                `• ${escHtml(n.descSi || n.descEn || "")}`,
+              actions: acts
+            };
+      }
+    }
+
+    // 2. Live Song / Album direct match
+    const albums = getAudioAlbums();
+    for (const alb of albums) {
+      for (const tr of (Array.isArray(alb.tracks) ? alb.tracks : [])) {
+        const tSi = String(tr.titleSi || "").toLowerCase();
+        const tEn = String(tr.titleEn || "").toLowerCase();
+        if ((tSi.length >= 3 && q.includes(tSi)) || (tEn.length >= 3 && q.includes(tEn))) {
+          return lang === "en"
+            ? {
+                html: `🎧 <b>${escHtml(tr.titleEn || tr.titleSi)}</b><br>• <b>Album:</b> ${escHtml(alb.dramaEn || alb.dramaSi)}<br>• <b>Access:</b> ${tr.vipOnly ? "👑 VIP Full Track (15s Free Preview)" : "✨ Open Free Track"}`,
+                actions: [{ label: "🎧 Open Songs Section", type: "section", target: "ost" }]
+              }
+            : {
+                html: `🎧 <b>${escHtml(tr.titleSi || tr.titleEn)}</b><br>• <b>ඇල්බමය:</b> ${escHtml(alb.dramaSi || alb.dramaEn)}<br>• <b>ප්‍රවේශය:</b> ${tr.vipOnly ? "👑 VIP සම්පූර්ණ ගීතය (15s නොමිලේ)" : "✨ නොමිලේ ඇසිය හැක"}`,
+                actions: [{ label: "🎧 ගීත අංශයට යන්න", type: "section", target: "ost" }]
+              };
         }
       }
-    } catch (e) {}
-    return local;
+    }
+    return null;
+  }
+
+  function formatAiTextToSafeHtml(rawText) {
+    let s = escHtml(String(rawText || "").trim());
+    s = s.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+    s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+    s = s.replace(/\r?\n/g, "<br>");
+    return s;
+  }
+
+  function mapAiActions(rawActions, lang) {
+    if (!Array.isArray(rawActions)) return [];
+    const out = [];
+    for (const a of rawActions.slice(0, 3)) {
+      if (typeof a === "string") {
+        if (a === "open_vip_pricing") out.push({ label: lang === "en" ? "💎 View VIP Packages" : "💎 VIP පැකේජ බලන්න", type: "open_vip_pricing" });
+        else if (a === "section:dramas") out.push({ label: lang === "en" ? "🎬 Browse Dramas" : "🎬 නාට්‍ය බලන්න", type: "section", target: "dramas" });
+        else if (a === "section:novels") out.push({ label: lang === "en" ? "📖 Browse Novels" : "📖 නවකතා බලන්න", type: "section", target: "novels" });
+        else if (a === "section:ost") out.push({ label: lang === "en" ? "🎧 Listen to Songs" : "🎧 ගීත අසන්න", type: "section", target: "ost" });
+        else if (a === "section:sunday") out.push({ label: lang === "en" ? "📅 Sunday Billboard" : "📅 ඉරිදා පුවරුව", type: "section", target: "sunday" });
+        else if (a === "url:bot") out.push({ label: lang === "en" ? "👑 Open VIP Bot" : "👑 VIP Bot වෙත යන්න", type: "url", url: HIMA_CFG.botUrl });
+        else if (a === "url:archive") out.push({ label: lang === "en" ? "🏛️ Claim Archive" : "🏛️ Archive ලබාගන්න", type: "url", url: HIMA_CFG.archiveBotUrl });
+        else if (a.startsWith("novel:")) {
+          const nid = a.slice(6).trim();
+          const found = getNovels().find((n) => n && n.id === nid);
+          if (found) out.push({ label: lang === "en" ? `📖 Read ${found.titleEn || found.titleSi}` : `📖 ${found.titleSi} කියවන්න`, type: "novel", novelId: nid });
+        } else if (a.startsWith("drama:")) {
+          const dk = a.slice(6).trim().toLowerCase();
+          const idx = getDramas().findIndex((d) => d && ((d.titleEn || "").toLowerCase() === dk || (d.titleSi || "").toLowerCase() === dk));
+          if (idx >= 0) {
+            const d = getDramas()[idx];
+            out.push({ label: lang === "en" ? `▶ Open ${d.titleEn}` : `▶ ${d.titleSi} නරඹන්න`, type: "drama", dramaIndex: idx });
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  const FAST_LOCAL_EXACT = new Set([
+    "my status", "මගේ විස්තර", "fix a problem", "ගැටළු විසඳන්න",
+    "vip rates", "vip ගාස්තු කීයද?", "archive rules", "archive විස්තර",
+    "sunday schedule", "ඉරිදා කාලසටහන", "my mood", "මගේ හැඟීම",
+    "how to read novels?", "නවකතා කියවන්නේ කොහොමද?",
+    "how to listen to songs?", "ගීත අසන්නේ කොහොමද?",
+    "how to submit a novel?", "නවකතාවක් එවන්නේ කොහොමද?",
+    "what is the archive?", "archive කියන්නේ මොකක්ද?",
+    "can i join archive only?", "archive පමණක් ගන්න පුළුවන්ද?",
+    "what can i watch with 30 day payment?", "දින 30 ගෙවීමෙන් බලන්න පුළුවන් මොනවද?",
+    "show all dramas", "සියලුම නාට්‍ය",
+    "what is this sunday's drama?", "මේ ඉරිදා නාට්‍යය මොකක්ද?"
+  ]);
+
+  function shouldStayInstantLocal(rawText) {
+    const q = String(rawText || "").trim().toLowerCase();
+    if (FAST_LOCAL_EXACT.has(q)) return true;
+    // Bot-managed Custom Q&A always wins immediately
+    if (Array.isArray(himaLiveControl.customFaqs) && himaLiveControl.customFaqs.length) {
+      for (const faq of himaLiveControl.customFaqs) {
+        const kws = String(faq.keywords || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+        if (kws.some((k) => q.includes(k))) return true;
+      }
+    }
+    // Local profile commands (voice toggle / rename)
+    if (/(change\s*(my\s*)?name|rename|voice\s*(on|off)|mute\s*voice|නම\s*වෙනස්|හඬ\s*(නවත්ත|සක්‍රිය))/i.test(q)) return true;
+    return false;
+  }
+
+  async function resolveReply(text) {
+    const lang = detectReplyLang(text);
+
+    // 1. Instant local handlers for Quick Menu chips, Custom Bot Q&As, and local profile controls
+    if (shouldStayInstantLocal(text)) {
+      const localFast = buildReply(text);
+      himaChatHistory.push({ role: "user", text: String(text).slice(0, 260) });
+      himaChatHistory.push({ role: "hima", text: cleanHtmlForSpeech(localFast.html, lang).slice(0, 260) });
+      if (himaChatHistory.length > 12) himaChatHistory.splice(0, himaChatHistory.length - 12);
+      return localFast;
+    }
+
+    // 2. Live AI Brain (Handles ALL custom / natural questions using the live App Snapshot)
+    if (himaLiveControl.aiEnabled !== false && HIMA_CFG.aiEndpoint) {
+      try {
+        await refreshBlWorldSnapshot();
+        const snapshot = collectLiveAppSnapshot();
+        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) {} }, 10000);
+        const res = await fetch(HIMA_CFG.aiEndpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: ctrl ? ctrl.signal : undefined,
+          body: JSON.stringify({
+            message: String(text || "").slice(0, 600),
+            lang,
+            history: himaChatHistory.slice(-6),
+            snapshot,
+            extraPrompt: himaLiveControl.aiExtraPrompt || ""
+          })
+        });
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && typeof data.reply === "string" && data.reply.trim()) {
+            const htmlReply = formatAiTextToSafeHtml(data.reply);
+            himaChatHistory.push({ role: "user", text: String(text).slice(0, 260) });
+            himaChatHistory.push({ role: "hima", text: String(data.reply).slice(0, 260) });
+            if (himaChatHistory.length > 12) himaChatHistory.splice(0, himaChatHistory.length - 12);
+            return {
+              html: htmlReply,
+              actions: mapAiActions(data.actions, lang)
+            };
+          }
+        }
+      } catch (e) {}
+    }
+
+    // 3. Offline / Fallback: Smart Live Catalog Search -> Standard Local Rules
+    const directHit = searchLiveCatalogDirect(text, lang);
+    if (directHit) return directHit;
+    return buildReply(text);
   }
 
   // --------------------------------------------------------------------------
@@ -3029,7 +3315,19 @@
 
     const myCmd = ++activeCommandId;
     const rLang = detectReplyLang(txt);
+    let typingRow = null;
+    if (!shouldStayInstantLocal(txt) && himaLiveControl.aiEnabled !== false && HIMA_CFG.aiEndpoint) {
+      const box = document.getElementById("hh-hima-msgs");
+      if (box) {
+        typingRow = document.createElement("div");
+        typingRow.className = "hh-hima-row is-bot hh-hima-typing-row";
+        typingRow.innerHTML = `<div class="hh-hima-bubble" style="opacity:0.85;font-style:italic;">✨ ${rLang === "en" ? "Hima is checking the live app..." : "හිමා සජීවී විස්තර පරීක්ෂා කරමින්..."}</div>`;
+        box.appendChild(typingRow);
+        box.scrollTop = box.scrollHeight;
+      }
+    }
     const reply = await resolveReply(txt);
+    if (typingRow && typingRow.isConnected) typingRow.remove();
     if (myCmd !== activeCommandId) return;
     appendMsg("bot", reply.html, reply.actions || [], rLang, true);
   }
