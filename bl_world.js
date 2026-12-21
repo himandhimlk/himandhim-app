@@ -6,7 +6,8 @@
   const DB_URL = "https://himandhim-novels-default-rtdb.asia-southeast1.firebasedatabase.app".replace(/\/+$/, "");
   const ADMIN_ID = 8653502479;
   const VIP_BOT_URL = "https://t.me/himandhim_vip_bot";
-  const STICKER_PACK_URL = "https://t.me/himandhim_vip_bot";
+  let STICKER_PACK_URL = "https://t.me/himandhim_vip_bot";
+  let blwSettingsCache = { enabled: true }; // HH_BLWORLD_LIVE_SETTINGS_V1
 
   // ---------------- Curated BL Universe Metadata ----------------
   const CAST_PROFILES = [
@@ -1961,6 +1962,16 @@
     });
 
     renderTabs();
+    // Sync bot-controlled BL World visibility & settings
+    fbGet(["blworld", "settings"]).then((st) => {
+      if (!st || typeof st !== "object") return;
+      blwSettingsCache = Object.assign({ enabled: true }, st);
+      const fabEl = document.getElementById("hh-blw-fab");
+      if (fabEl) fabEl.style.display = blwSettingsCache.enabled === false ? "none" : "inline-flex";
+      if (typeof st.stickerPackUrl === "string" && st.stickerPackUrl.trim()) {
+        STICKER_PACK_URL = st.stickerPackUrl.trim();
+      }
+    });
   }
 
   window.HHBLWorld = { open: openBLWorld, close: closeBLWorld };

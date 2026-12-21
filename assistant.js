@@ -19,14 +19,16 @@
     novelBotUrl: "https://t.me/himandhim_vip_bot?start=novel",
     vipLoginBotUrl: "https://t.me/himandhim_vip_bot?start=vip_login",
 
-    // Display Rates (Update here if newcomer rates change)
+    // Live Rates (Synced automatically from Firebase /blworld/vip_pricing.json)
     monthlyRate: 600,
     annualRate: 6600,
-    archiveFull: 1500,
-    archive3m: 1200,
-    archive6m: 1050,
+    archiveFull: 2500,
+    archive3m: 2000,
+    archive6m: 1750,
+    archive12m: 1250,
     disc3mPct: 20,
     disc6mPct: 30,
+    disc12mPct: 50,
     founderMonthly: 250,
     founderAnnual: 3000,
     graceDays: 3,
@@ -46,6 +48,102 @@
     ttsEndpoint: "https://pixilondesign-hima-voice.hf.space/tts",
     defaultVoiceOn: true
   };
+
+
+  // === HH_HIMA_LIVE_BOT_CONTROL_V1 ===
+  const HIMA_FB_BASE = "https://himandhim-novels-default-rtdb.asia-southeast1.firebasedatabase.app/blworld";
+  const HIMA_CFG_CACHE_KEY = "hh_hima_live_cfg_v1";
+  let himaLiveControl = {
+    enabled: true,
+    bannerSi: "",
+    bannerEn: "",
+    customFaqs: []
+  };
+
+  function applyLivePricingData(data) {
+    if (!data || typeof data !== "object") return;
+    const m = Number(data.monthly);
+    if (Number.isFinite(m) && m >= 50) HIMA_CFG.monthlyRate = m;
+    const a = Number(data.annual);
+    if (Number.isFinite(a) && a >= 100) HIMA_CFG.annualRate = a;
+    const ar = Number(data.archiveFull);
+    if (Number.isFinite(ar) && ar >= 0) HIMA_CFG.archiveFull = ar;
+    const d3 = typeof data.disc3m === "number" ? data.disc3m : (HIMA_CFG.disc3mPct / 100);
+    const d6 = typeof data.disc6m === "number" ? data.disc6m : (HIMA_CFG.disc6mPct / 100);
+    const d12 = typeof data.disc12m === "number" ? data.disc12m : (HIMA_CFG.disc12mPct / 100);
+    HIMA_CFG.disc3mPct = Math.round(d3 * 100);
+    HIMA_CFG.disc6mPct = Math.round(d6 * 100);
+    HIMA_CFG.disc12mPct = Math.round(d12 * 100);
+    HIMA_CFG.archive3m = Math.round(HIMA_CFG.archiveFull * (1 - d3));
+    HIMA_CFG.archive6m = Math.round(HIMA_CFG.archiveFull * (1 - d6));
+    HIMA_CFG.archive12m = Math.round(HIMA_CFG.archiveFull * (1 - d12));
+    if (Number(data.graceDays) > 0) HIMA_CFG.graceDays = Number(data.graceDays);
+  }
+
+  function applyHimaBotConfig(cfg) {
+    if (!cfg || typeof cfg !== "object") return;
+    if (typeof cfg.enabled === "boolean") himaLiveControl.enabled = cfg.enabled;
+    if (typeof cfg.defaultVoiceOn === "boolean") HIMA_CFG.defaultVoiceOn = cfg.defaultVoiceOn;
+    if (typeof cfg.bannerSi === "string") himaLiveControl.bannerSi = cfg.bannerSi.trim();
+    if (typeof cfg.bannerEn === "string") himaLiveControl.bannerEn = cfg.bannerEn.trim();
+    if (typeof cfg.hoursSi === "string" && cfg.hoursSi.trim()) HIMA_CFG.hoursSi = cfg.hoursSi.trim();
+    if (typeof cfg.hoursEn === "string" && cfg.hoursEn.trim()) HIMA_CFG.hoursEn = cfg.hoursEn.trim();
+    if (typeof cfg.bankName === "string" && cfg.bankName.trim()) HIMA_CFG.bankName = cfg.bankName.trim();
+    if (typeof cfg.bankAccount === "string" && cfg.bankAccount.trim()) HIMA_CFG.bankAccount = cfg.bankAccount.trim();
+    if (typeof cfg.bankHolder === "string" && cfg.bankHolder.trim()) HIMA_CFG.bankHolder = cfg.bankHolder.trim();
+    if (typeof cfg.bankBranch === "string" && cfg.bankBranch.trim()) HIMA_CFG.bankBranch = cfg.bankBranch.trim();
+    if (cfg.customFaqs && typeof cfg.customFaqs === "object") {
+      const arr = Array.isArray(cfg.customFaqs) ? cfg.customFaqs : Object.values(cfg.customFaqs);
+      himaLiveControl.customFaqs = arr.filter((x) => x && x.keywords && (x.replySi || x.replyEn));
+    } else if (cfg.customFaqs === null) {
+      himaLiveControl.customFaqs = [];
+    }
+    if (typeof renderHimaLiveBanner === "function") renderHimaLiveBanner();
+    if (typeof updateFabState === "function") updateFabState();
+  }
+
+  function renderHimaLiveBanner() {
+    const el = document.getElementById("hh-hima-live-banner");
+    if (!el) return;
+    const lang = typeof getAppLang === "function" ? getAppLang() : "si";
+    const msg = lang === "en" ? (himaLiveControl.bannerEn || himaLiveControl.bannerSi) : (himaLiveControl.bannerSi || himaLiveControl.bannerEn);
+    if (!msg) {
+      el.style.display = "none";
+      el.textContent = "";
+      return;
+    }
+    el.style.display = "block";
+    el.textContent = "📢 " + msg;
+  }
+
+  // Hydrate immediately from cached pricing & Hima config
+  try {
+    const cachedPrice = JSON.parse(localStorage.getItem("hh_vip_live_pricing_v2") || "null");
+    if (cachedPrice) applyLivePricingData(cachedPrice);
+    const cachedCfg = JSON.parse(localStorage.getItem(HIMA_CFG_CACHE_KEY) || "null");
+    if (cachedCfg) applyHimaBotConfig(cachedCfg);
+  } catch (e) {}
+
+  async function syncHimaLiveFromFirebase() {
+    try {
+      const ts = Date.now();
+      const [prRes, cfgRes] = await Promise.all([
+        fetch(`${HIMA_FB_BASE}/vip_pricing.json?t=${ts}`, { cache: "no-store" }).catch(() => null),
+        fetch(`${HIMA_FB_BASE}/hima_config.json?t=${ts}`, { cache: "no-store" }).catch(() => null)
+      ]);
+      if (prRes && prRes.ok) {
+        const pr = await prRes.json();
+        if (pr && Number(pr.monthly) >= 50) applyLivePricingData(pr);
+      }
+      if (cfgRes && cfgRes.ok) {
+        const cfg = await cfgRes.json();
+        if (cfg && typeof cfg === "object") {
+          try { localStorage.setItem(HIMA_CFG_CACHE_KEY, JSON.stringify(cfg)); } catch (e) {}
+          applyHimaBotConfig(cfg);
+        }
+      }
+    } catch (e) {}
+  }
 
   const DRAMA_ALIASES = {
     "Garala": ["garala", "ගරළ", "ashen", "nethu"],
@@ -303,6 +401,8 @@
     const list = Array.isArray(window.HIMA_STATIC_AUDIO) ? window.HIMA_STATIC_AUDIO : [];
     if (!list.length) return null;
     const hay = `${rawHtml || ""} ${cleanText || ""}`.toLowerCase();
+    // Always use live neural TTS for dynamic prices & archive rules so old audio never speaks stale rates
+    if (/(lkr|rs\.|රු\.|රුපියල්|archive|වට්ටම|600|2,500|7,850|6,600)/.test(hay)) return null;
     for (const item of list) {
       if (item.lang && lang && item.lang !== lang) continue;
       if (Array.isArray(item.match) && item.match.length) {
@@ -1434,6 +1534,22 @@
   }
 
   function buildReply(rawText) {
+    // 0. Bot-Managed Custom Q&A Triggers (Managed from @himandhim_vip_bot)
+    const _faqQ = String(rawText || "").trim().toLowerCase();
+    if (_faqQ && Array.isArray(himaLiveControl.customFaqs) && himaLiveControl.customFaqs.length) {
+      const _faqLang = typeof detectReplyLang === "function" ? detectReplyLang(rawText) : getAppLang();
+      for (const faq of himaLiveControl.customFaqs) {
+        const kws = String(faq.keywords || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+        if (kws.some((k) => _faqQ.includes(k))) {
+          const ans = _faqLang === "en" ? (faq.replyEn || faq.replySi) : (faq.replySi || faq.replyEn);
+          return {
+            html: escHtml(ans).replace(/\n/g, "<br>"),
+            actions: [{ label: _faqLang === "en" ? "💎 View VIP Packages" : "💎 VIP පැකේජ බලන්න", type: "open_vip_pricing" }]
+          };
+        }
+      }
+    }
+
     // === HH_HIMA_APP_EXPERT_V17 ===
     const _eq = String(rawText || "").trim().toLowerCase();
     const _eEn = (typeof detectReplyLang === "function" ? detectReplyLang(rawText) : getAppLang()) === "en";
@@ -1758,9 +1874,14 @@
           };
     }
 
-    // === HH_HIMA_ARCHIVE_HELP_V11 ===
+    // === HH_HIMA_ARCHIVE_HELP_V11 (LIVE RATES SYNCED) ===
     const _aq = String(rawText || "").toLowerCase();
     const _isEn = (typeof detectReplyLang === "function" ? detectReplyLang(rawText) : getAppLang()) === "en";
+    const _arFull = fmtLkr(HIMA_CFG.archiveFull);
+    const _mRate = fmtLkr(HIMA_CFG.monthlyRate);
+    const _aRate = fmtLkr(HIMA_CFG.annualRate);
+    const _ar12 = fmtLkr(HIMA_CFG.archive12m);
+    const _yrTot = fmtLkr(HIMA_CFG.annualRate + HIMA_CFG.archive12m);
 
     const _asksArchiveOnly =
       /archive\s*only|only\s*archive|without\s*(main|vip|monthly|30)|archive\s*(පමණක්|විතරක්|විතරද|වෙනම)/.test(_aq);
@@ -1777,23 +1898,23 @@
         ? {
             html:
               "<b>🚫 Can I Join Archive Only?</b><br>" +
-              "<b>No</b> — you must maintain an <b>active 30-day Main VIP subscription</b> to access the Archive at any time.<br><br>" +
-              "• Archive access is an add-on library for active VIP members.<br>" +
-              "• Once you pay the one-time Archive fee, you keep access as long as you renew your 30-day plan without skipping a cycle.",
+              "<b>No</b> — you must be an <b>active Main VIP Channel member</b> to buy or access the Archive Vault (<b>Rs. " + _arFull + "</b> one-time unlock).<br><br>" +
+              "• Join <b>Main Only</b> first (Rs. " + _mRate + "/mo or Rs. " + _aRate + "/yr) and add Archive later anytime while active, OR pick a <b>Main + Archive bundle</b> (up to <b>" + HIMA_CFG.disc12mPct + "% OFF</b> on 1 Year!).<br>" +
+              "• Once unlocked, switch freely between Monthly &amp; Yearly Main renewals within " + HIMA_CFG.graceDays + " days and Archive stays <b>FREE</b>.",
             actions: [
-              { label: "📦 What is the Archive?", query: "What is the Archive?" },
-              { label: "📅 30-Day Plan Details", query: "What can I watch with 30 day payment?" }
+              { label: "💎 Open VIP Packages", type: "open_vip_pricing" },
+              { label: "🏛️ Claim / Upgrade Archive", type: "url", url: HIMA_CFG.archiveBotUrl }
             ]
           }
         : {
             html:
               "<b>🚫 Archive පමණක් ගන්න පුළුවන්ද?</b><br>" +
-              "<b>නැහැ</b> — ඕනෑම වේලාවක Archive භාවිතා කිරීමට ඔබගේ <b>දින 30 Main VIP සාමාජිකත්වය සක්‍රියව තිබිය යුතුයි</b>.<br><br>" +
-              "• Archive යනු සක්‍රිය VIP සාමාජිකයින් සඳහා වන අමතර පුස්තකාලයකි.<br>" +
-              "• එක් වරක් Archive ගාස්තුව ගෙවූ පසු, මාසික ගෙවීම් නොකඩවා පවත්වාගෙන යන තාක් එය භාවිතා කළ හැකියි.",
+              "<b>නැහැ</b> — Archive Vault (එක්වර ගෙවීම <b>රු. " + _arFull + "</b>) මිලදී ගත හැක්කේ <b>Main VIP නාලිකාවේ සක්‍රිය සාමාජිකයෙකුට පමණි</b>.<br><br>" +
+              "• පළමුව <b>Main පමණක්</b> (මසකට රු. " + _mRate + " / වසරකට රු. " + _aRate + ") ගෙන පසුව වෙනම Archive එක් කළ හැක, නැතිනම් <b>Main + Archive</b> පැකේජයක් තෝරන්න (වාර්ෂික පැකේජයට <b>" + HIMA_CFG.disc12mPct + "% වට්ටම්</b>!).<br>" +
+              "• එක් වරක් Archive ගෙවූ පසු මාසික හෝ වාර්ෂික ලෙස අඛණ්ඩව Main අලුත් කරන තුරු Archive <b>නොමිලේ</b>!",
             actions: [
-              { label: "📦 Archive කියන්නේ මොකක්ද?", query: "Archive කියන්නේ මොකක්ද?" },
-              { label: "📅 දින 30 ගෙවීමෙන් බලන්න පුළුවන් මොනවද?", query: "දින 30 ගෙවීමෙන් බලන්න පුළුවන් මොනවද?" }
+              { label: "💎 VIP පැකේජ බලන්න", type: "open_vip_pricing" },
+              { label: "🏛️ Archive සක්‍රිය කරන්න", type: "url", url: HIMA_CFG.archiveBotUrl }
             ]
           };
     }
@@ -1802,24 +1923,24 @@
       return _isEn
         ? {
             html:
-              "<b>📅 30-Day Main Channel Plan</b><br>" +
-              "With the <b>30-day Main Channel payment</b>, you can watch the <b>current month's episodes only</b>.<br><br>" +
-              "• At the end of every month, all videos transfer to the <b>Archive library</b>.<br>" +
-              "• To watch older episodes from previous months, add the one-time Archive unlock.",
+              "<b>📅 Main VIP Only (Rs. " + _mRate + "/mo | Rs. " + _aRate + "/yr)</b><br>" +
+              "Covers <b>current-month &amp; upcoming Sunday episodes only</b>.<br><br>" +
+              "• At month-end, older episodes move to <b>🏛️ Archive Vault</b>.<br>" +
+              "• Active Main members can unlock Archive separately anytime for <b>Rs. " + _arFull + "</b>, or bundle with 1 Year for <b>" + HIMA_CFG.disc12mPct + "% OFF (+Rs. " + _ar12 + " → Rs. " + _yrTot + ")</b>.",
             actions: [
-              { label: "📦 What is the Archive?", query: "What is the Archive?" },
-              { label: "🚫 Can I Join Archive Only?", query: "Can I join archive only?" }
+              { label: "💎 Open VIP Packages", type: "open_vip_pricing" },
+              { label: "📦 Archive Rules & Prices", query: "What is the Archive?" }
             ]
           }
         : {
             html:
-              "<b>📅 දින 30 / Main Channel ගෙවීම</b><br>" +
-              "<b>දින 30 Main Channel ගෙවීමෙන්</b> ඔබට නැරඹිය හැක්කේ <b>වත්මන් මාසයේ නිකුත් වන කොටස් පමණයි</b>.<br><br>" +
-              "• සෑම මාසයක් අවසානයේම එම වීඩියෝ සියල්ල <b>Archive පුස්තකාලයට</b> මාරු වේ.<br>" +
-              "• පසුගිය මාසවල පැරණි කොටස් නැරඹීමට එක් වරක් ගෙවන Archive පහසුකම ලබාගත යුතුයි.",
+              "<b>📅 Main VIP පමණි (මසකට රු. " + _mRate + " | වසරකට රු. " + _aRate + ")</b><br>" +
+              "ඔබට නැරඹිය හැක්කේ <b>වත්මන් මාසයේ සහ ඉදිරියට එන කොටස් පමණයි</b>.<br><br>" +
+              "• මාසය අවසානයේ පැරණි කොටස් <b>🏛️ Archive Vault</b> වෙත මාරු වේ.<br>" +
+              "• පැරණි කොටස් සඳහා ඕනෑම විටක වෙනම <b>රු. " + _arFull + "</b> ගෙවා Archive එක් කළ හැක, නැතිනම් වාර්ෂික පැකේජය සමඟ <b>" + HIMA_CFG.disc12mPct + "% වට්ටමකට (+රු. " + _ar12 + " → රු. " + _yrTot + ")</b> ලබාගන්න.",
             actions: [
-              { label: "📦 Archive කියන්නේ මොකක්ද?", query: "Archive කියන්නේ මොකක්ද?" },
-              { label: "🚫 Archive පමණක් ගන්න පුළුවන්ද?", query: "Archive පමණක් ගන්න පුළුවන්ද?" }
+              { label: "💎 VIP පැකේජ බලන්න", type: "open_vip_pricing" },
+              { label: "📦 Archive විස්තර සහ ගාස්තු", query: "Archive කියන්නේ මොකක්ද?" }
             ]
           };
     }
@@ -1828,26 +1949,28 @@
       return _isEn
         ? {
             html:
-              "<b>📦 What is the Archive?</b><br>" +
-              "The <b>Archive</b> is our complete drama library.<br><br>" +
-              "• <b>Month-End Transfer:</b> At the end of every month, all videos move from the Main Channel to the Archive.<br>" +
-              "• <b>New Members:</b> If you join newly and want to watch older episodes, pay the <b>one-time Archive fee</b>.<br>" +
-              "• <b>Ongoing Access:</b> You keep Archive access without paying again as long as you continue your 30-day plan without skipping a billing cycle.",
+              "<b>🏛️ Archive Vault — Complete Previous Episodes</b><br>" +
+              "• <b>1m / 2m or Standalone (Active Main Req):</b> <b>Rs. " + _arFull + "</b><br>" +
+              "• <b>3m Bundle (" + HIMA_CFG.disc3mPct + "% Off):</b> +Rs. " + fmtLkr(HIMA_CFG.archive3m) + " (Total Rs. " + fmtLkr(HIMA_CFG.monthlyRate * 3 + HIMA_CFG.archive3m) + ")<br>" +
+              "• <b>6m Bundle (" + HIMA_CFG.disc6mPct + "% Off):</b> +Rs. " + fmtLkr(HIMA_CFG.archive6m) + " (Total Rs. " + fmtLkr(HIMA_CFG.monthlyRate * 6 + HIMA_CFG.archive6m) + ")<br>" +
+              "• <b>1 Year Bundle (" + HIMA_CFG.disc12mPct + "% Off):</b> +Rs. " + _ar12 + " (Total <b>Rs. " + _yrTot + "</b>)<br><br>" +
+              "✨ <b>One-Time Rule:</b> Pay once — switch freely between Monthly &amp; Yearly Main renewals within <b>" + HIMA_CFG.graceDays + " days</b> and Archive stays <b>FREE</b>! Skipping a cycle resets Archive to full price.",
             actions: [
-              { label: "🚫 Can I Join Archive Only?", query: "Can I join archive only?" },
-              { label: "📅 What's in the 30-Day Plan?", query: "What can I watch with 30 day payment?" }
+              { label: "💎 Open VIP Packages", type: "open_vip_pricing" },
+              { label: "🏛️ Claim / Upgrade Archive", type: "url", url: HIMA_CFG.archiveBotUrl }
             ]
           }
         : {
             html:
-              "<b>📦 Archive කියන්නේ මොකක්ද?</b><br>" +
-              "<b>Archive</b> යනු අපගේ සම්පූර්ණ නාට්‍ය පුස්තකාලයයි.<br><br>" +
-              "• <b>මාසය අවසානයේ මාරු වීම:</b> සෑම මාසයක් අවසානයේම Main Channel හි සියලුම වීඩියෝ Archive වෙත මාරු වේ.<br>" +
-              "• <b>නව සාමාජිකයින්ට:</b> ඔබ අලුතින් සම්බන්ධ වී පැරණි කොටස් බලන්න කැමති නම්, <b>එක් වරක් Archive ගාස්තුව</b> ගෙවිය යුතුයි.<br>" +
-              "• <b>අඛණ්ඩ ප්‍රවේශය:</b> ඔබ මාසික ගෙවීම් චක්‍රය මඟ නොහැර අඛණ්ඩව පවත්වාගෙන යන තාක් නැවත ගෙවීමකින් තොරව Archive භාවිතා කළ හැකියි.",
+              "<b>🏛️ Archive Vault — සියලුම පැරණි කොටස් පුස්තකාලය</b><br>" +
+              "• <b>මාස 1/2 හෝ වෙනම (Main සාමාජිකයින්ට):</b> <b>රු. " + _arFull + "</b><br>" +
+              "• <b>මාස 3 සමඟ (" + HIMA_CFG.disc3mPct + "% වට්ටම්):</b> +රු. " + fmtLkr(HIMA_CFG.archive3m) + " (මුළු රු. " + fmtLkr(HIMA_CFG.monthlyRate * 3 + HIMA_CFG.archive3m) + ")<br>" +
+              "• <b>මාස 6 සමඟ (" + HIMA_CFG.disc6mPct + "% වට්ටම්):</b> +රු. " + fmtLkr(HIMA_CFG.archive6m) + " (මුළු රු. " + fmtLkr(HIMA_CFG.monthlyRate * 6 + HIMA_CFG.archive6m) + ")<br>" +
+              "• <b>වසර 1 සමඟ (" + HIMA_CFG.disc12mPct + "% වට්ටම්):</b> +රු. " + _ar12 + " (මුළු <b>රු. " + _yrTot + "</b>)<br><br>" +
+              "✨ <b>එක්වර ගෙවීමේ නීතිය:</b> එක් වරක් Archive ගෙවූ පසු දින <b>" + HIMA_CFG.graceDays + "ක් ඇතුළත</b> මාසික හෝ වාර්ෂික ලෙස අඛණ්ඩව Main අලුත් කරන තුරු Archive <b>නොමිලේ</b>!",
             actions: [
-              { label: "🚫 Archive පමණක් ගන්න පුළුවන්ද?", query: "Archive පමණක් ගන්න පුළුවන්ද?" },
-              { label: "📅 දින 30 ගෙවීමෙන් බලන්න පුළුවන් මොනවද?", query: "දින 30 ගෙවීමෙන් බලන්න පුළුවන් මොනවද?" }
+              { label: "💎 VIP පැකේජ බලන්න", type: "open_vip_pricing" },
+              { label: "🏛️ Archive Link ලබාගන්න", type: "url", url: HIMA_CFG.archiveBotUrl }
             ]
           };
     }
@@ -2183,62 +2306,72 @@
       }
     }
 
-    // 9. Archive Vault & Continuous Free Renewal Rules
+    // 9. Archive Vault & Continuous Free Renewal Rules (Live Synced)
     if (/(archive|parana|පැරණි|old\s*ep|previous|vault|deleted|1st|free\s*archive)/i.test(q)) {
       return lang === "en"
         ? {
             html:
               `🏛️ <b>Main VIP vs. Archive Vault</b><br>` +
-              `• <b>Main Only (Rs. ${fmtLkr(C.monthlyRate)}/mo):</b> Current-month &amp; upcoming episodes only (older videos clear on the 1st).<br>` +
-              `• <b>Archive Vault (All Previous Episodes):</b> Rs. ${fmtLkr(C.archiveFull)} (1m/2m), Rs. ${fmtLkr(C.archive3m)} (${C.disc3mPct}% off on 3m), Rs. ${fmtLkr(C.archive6m)} (${C.disc6mPct}% off on 6m), or <b>FREE</b> on the 1-Year plan (Rs. ${fmtLkr(C.annualRate)}).<br><br>` +
-              `✨ <b>Continuous Renewal Perk:</b> Pay for Archive once — renew your monthly fee within <b>${C.graceDays} days</b> of expiry and Archive stays <b>FREE</b>! Skipping past ${C.graceDays} days resets Archive to paid again.`,
+              `• <b>Main Only:</b> Rs. ${fmtLkr(C.monthlyRate)}/mo or Rs. ${fmtLkr(C.annualRate)}/yr (current &amp; upcoming episodes).<br>` +
+              `• <b>Archive Vault (All Previous Episodes):</b> Rs. ${fmtLkr(C.archiveFull)} (1m/2m or standalone for active Main members), Rs. ${fmtLkr(C.archive3m)} (${C.disc3mPct}% off on 3m), Rs. ${fmtLkr(C.archive6m)} (${C.disc6mPct}% off on 6m), or <b>Rs. ${fmtLkr(C.archive12m)} (${C.disc12mPct}% OFF on 1 Year → Total Rs. ${fmtLkr(C.annualRate + C.archive12m)})</b>.<br><br>` +
+              `✨ <b>Continuous Renewal Perk:</b> Pay for Archive once — switch freely between Monthly &amp; Yearly Main renewals within <b>${C.graceDays} days</b> of expiry and Archive stays <b>FREE</b>!`,
             actions: [
-              { label: "🏛️ Claim / Upgrade Archive", type: "url", url: C.archiveBotUrl },
-              { label: "💎 VIP Rates", type: "ask", query: "VIP rates" }
+              { label: "💎 Open VIP Packages", type: "open_vip_pricing" },
+              { label: "🏛️ Claim / Upgrade Archive", type: "url", url: C.archiveBotUrl }
             ]
           }
         : {
             html:
               `🏛️ <b>Main VIP සහ Archive Vault වෙනස</b><br>` +
-              `• <b>Main Only (රු. ${fmtLkr(C.monthlyRate)}/මසකට):</b> වත්මන් මාසයේ සහ ඉදිරියට එන කොටස් පමණි (සෑම මසකම 1 වනදා පැරණි කොටස් Main නාලිකාවෙන් ඉවත් වේ).<br>` +
-              `• <b>Archive Vault (සියලු පැරණි කොටස්):</b> මාස 1/2ට රු. ${fmtLkr(C.archiveFull)}, මාස 3ට රු. ${fmtLkr(C.archive3m)} (${C.disc3mPct}% වට්ටම), මාස 6ට රු. ${fmtLkr(C.archive6m)} (${C.disc6mPct}% වට්ටම) — <b>වාර්ෂික (1 Year) පැකේජයට Archive නොමිලේ!</b><br><br>` +
-              `✨ <b>අඛණ්ඩ අලුත් කිරීමේ වාසිය:</b> එක් වරක් Archive ගෙවූ පසු, දින <b>${C.graceDays}ක් ඇතුළත</b> අඛණ්ඩව මාසික ගාස්තුව අලුත් කරන තුරු Archive නොමිලේ!`,
+              `• <b>Main පමණි:</b> මසකට රු. ${fmtLkr(C.monthlyRate)} හෝ වසරකට රු. ${fmtLkr(C.annualRate)} (වත්මන් කොටස් පමණි).<br>` +
+              `• <b>Archive Vault (සියලු පැරණි කොටස්):</b> රු. ${fmtLkr(C.archiveFull)} (මාස 1/2 හෝ සක්‍රිය Main සාමාජිකයින්ට වෙනම), මාස 3ට රු. ${fmtLkr(C.archive3m)} (${C.disc3mPct}% වට්ටම්), මාස 6ට රු. ${fmtLkr(C.archive6m)} (${C.disc6mPct}% වට්ටම්), <b>වසර 1ට රු. ${fmtLkr(C.archive12m)} (${C.disc12mPct}% වට්ටම් → මුළු රු. ${fmtLkr(C.annualRate + C.archive12m)})</b>!<br><br>` +
+              `✨ <b>අඛණ්ඩ අලුත් කිරීමේ වාසිය:</b> එක් වරක් Archive ගෙවූ පසු දින <b>${C.graceDays}ක් ඇතුළත</b> මාසික හෝ වාර්ෂික ලෙස අඛණ්ඩව Main අලුත් කරන තුරු Archive නොමිලේ!`,
             actions: [
-              { label: "🏛️ Archive Link ලබාගන්න", type: "url", url: C.archiveBotUrl },
-              { label: "💎 VIP ගාස්තු", type: "ask", query: "VIP ගාස්තු කීයද?" }
+              { label: "💎 VIP පැකේජ බලන්න", type: "open_vip_pricing" },
+              { label: "🏛️ Archive Link ලබාගන්න", type: "url", url: C.archiveBotUrl }
             ]
           };
     }
 
-    // 10. VIP Pricing & Payment Methods
-    if (/(price|rate|fee|cost|join|subscribe|vip|pay|bank|account|card|payable|founder|annual|gaana|gana|keeyada|kiyada|kohomada|salli|gewanne|ගාස්තු|ගාන|කීයද|සම්බන්ධ|ගෙවීම්|බැංකු|කාඩ්|250|600)/i.test(q)) {
+    // 10. VIP Pricing & Payment Methods (Live Synced with vip_bot.py)
+    if (/(price|rate|fee|cost|join|subscribe|vip|pay|bank|account|card|payable|founder|annual|gaana|gana|keeyada|kiyada|kohomada|salli|gewanne|ගාස්තු|ගාන|කීයද|සම්බන්ධ|ගෙවීම්|බැංකු|කාඩ්|250|600|2500|7850)/i.test(q)) {
+      const m1Ar = C.monthlyRate + C.archiveFull;
+      const m3Ar = C.monthlyRate * 3 + C.archive3m;
+      const m6Ar = C.monthlyRate * 6 + C.archive6m;
+      const yrAr = C.annualRate + C.archive12m;
       return lang === "en"
         ? {
             html:
-              `💎 <b>Him &amp; Him VIP Plans &amp; How to Join</b><br>` +
-              `• <b>Main VIP (Current Episodes):</b> Rs. ${fmtLkr(C.monthlyRate)}/mo<br>` +
-              `• <b>1 Month + Archive Vault:</b> Rs. ${fmtLkr(C.monthlyRate + C.archiveFull)} <i>(Archive stays FREE on continuous monthly renewals)</i><br>` +
-              `• <b>1 Year + FREE Archive:</b> Rs. ${fmtLkr(C.annualRate)}<br>` +
-              `• <b>👑 Founders:</b> Rs. ${fmtLkr(C.founderMonthly)}/mo + FREE Archive<br><br>` +
+              `💎 <b>Him &amp; Him VIP Plans (Live Official Rates)</b><br>` +
+              `🎬 <b>Main VIP Only (Current Episodes):</b><br>` +
+              `• 1m: <b>Rs. ${fmtLkr(C.monthlyRate)}</b> | 3m: <b>Rs. ${fmtLkr(C.monthlyRate * 3)}</b> | 6m: <b>Rs. ${fmtLkr(C.monthlyRate * 6)}</b> | 1 Year: <b>Rs. ${fmtLkr(C.annualRate)}</b><br>` +
+              `🏛️ <b>Main VIP + Archive Vault (All Previous Eps):</b><br>` +
+              `• 1m + Arch: <b>Rs. ${fmtLkr(m1Ar)}</b> | 3m + Arch (${C.disc3mPct}% off): <b>Rs. ${fmtLkr(m3Ar)}</b><br>` +
+              `• 6m + Arch (${C.disc6mPct}% off): <b>Rs. ${fmtLkr(m6Ar)}</b> | 1 Year + Arch (${C.disc12mPct}% off): <b>Rs. ${fmtLkr(yrAr)}</b><br>` +
+              `🔓 <b>Archive Only (Active Main Members):</b> <b>Rs. ${fmtLkr(C.archiveFull)}</b> (1-time unlock)<br>` +
+              `👑 <b>Founders:</b> Rs. ${fmtLkr(C.founderMonthly)}/mo + FREE Archive<br><br>` +
               `🏦 <b>Bank:</b> ${C.bankName} • Acc: <code>${C.bankAccount}</code> • ${C.bankHolder} (${C.bankBranch})<br>` +
-              `💳 <b>Card:</b> Visa / Mastercard via PAYable inside the VIP Bot.<br>` +
-              `📸 Send 1 receipt screenshot in <b>@himandhim_vip_bot</b> (${C.hoursEn}).`,
+              `💳 <b>Card:</b> Visa / Mastercard via PAYable inside <b>@himandhim_vip_bot</b> (${C.hoursEn}).`,
             actions: [
+              { label: "💎 Open VIP Packages", type: "open_vip_pricing" },
               { label: "👑 Open VIP Bot", type: "url", url: C.botUrl },
               { label: "🏛️ Archive Rules", type: "ask", query: "Archive rules" }
             ]
           }
         : {
             html:
-              `💎 <b>Him &amp; Him VIP ගාස්තු සහ සම්බන්ධ වන ආකාරය</b><br>` +
-              `• <b>Main VIP (වත්මන් කොටස්):</b> මසකට රු. ${fmtLkr(C.monthlyRate)}<br>` +
-              `• <b>මාස 1 + Archive Vault:</b> රු. ${fmtLkr(C.monthlyRate + C.archiveFull)} <i>(අඛණ්ඩව අලුත් කරන තුරු Archive නොමිලේ)</i><br>` +
-              `• <b>වාර්ෂික (1 Year + Archive නොමිලේ):</b> රු. ${fmtLkr(C.annualRate)}<br>` +
-              `• <b>👑 පැරණි Founders:</b> මසකට රු. ${fmtLkr(C.founderMonthly)} + Archive නොමිලේ<br><br>` +
+              `💎 <b>Him &amp; Him VIP නිල ගාස්තු (Live Rates)</b><br>` +
+              `🎬 <b>Main VIP පමණි (වත්මන් කොටස්):</b><br>` +
+              `• මාස 1: <b>රු. ${fmtLkr(C.monthlyRate)}</b> | මාස 3: <b>රු. ${fmtLkr(C.monthlyRate * 3)}</b> | මාස 6: <b>රු. ${fmtLkr(C.monthlyRate * 6)}</b> | වසර 1: <b>රු. ${fmtLkr(C.annualRate)}</b><br>` +
+              `🏛️ <b>Main VIP + Archive Vault (පැරණි කොටස් සියල්ල):</b><br>` +
+              `• මාස 1 + Arch: <b>රු. ${fmtLkr(m1Ar)}</b> | මාස 3 + Arch (${C.disc3mPct}% Off): <b>රු. ${fmtLkr(m3Ar)}</b><br>` +
+              `• මාස 6 + Arch (${C.disc6mPct}% Off): <b>රු. ${fmtLkr(m6Ar)}</b> | වසර 1 + Arch (${C.disc12mPct}% Off): <b>රු. ${fmtLkr(yrAr)}</b><br>` +
+              `🔓 <b>Archive පමණි (සක්‍රිය Main සාමාජිකයින්ට):</b> <b>රු. ${fmtLkr(C.archiveFull)}</b> (එක්වර ගෙවීම)<br>` +
+              `👑 <b>පැරණි Founders:</b> මසකට රු. ${fmtLkr(C.founderMonthly)} + Archive නොමිලේ<br><br>` +
               `🏦 <b>බැංකුව:</b> ${C.bankName} • ගිණුම් අංකය: <code>${C.bankAccount}</code> • ${C.bankHolder} (${C.bankBranch})<br>` +
-              `💳 <b>Card:</b> VIP Bot හරහා Visa / Mastercard මගින් ගෙවිය හැක.<br>` +
-              `📸 ගෙවීමෙන් පසු <b>@himandhim_vip_bot</b> වෙත රිසිට්පත එවන්න (${C.hoursSi}).`,
+              `💳 <b>Card:</b> VIP Bot හරහා Visa / Mastercard මගින් ගෙවිය හැක (${C.hoursSi}).`,
             actions: [
+              { label: "💎 VIP පැකේජ බලන්න", type: "open_vip_pricing" },
               { label: "👑 VIP Bot වෙත යන්න", type: "url", url: C.botUrl },
               { label: "🏛️ Archive විස්තර", type: "ask", query: "Archive විස්තර" }
             ]
@@ -2900,6 +3033,7 @@
     const bd = document.getElementById("hh-hima-backdrop");
     if (!bd) return;
     isOpen = true;
+    syncHimaLiveFromFirebase();
     syncLangUI();
     bd.classList.add("is-open");
 
@@ -2934,6 +3068,7 @@
     // Only hide during 18+ entry gate, privacy curtain, or while Hima itself is open
     // (Remains accessible inside the Novel Reader AND Drama Modal!)
     const blockingModal =
+      himaLiveControl.enabled === false ||
       isOpen ||
       isElementVisible(document.getElementById("hh-agegate-overlay")) ||
       isElementVisible(document.getElementById("age-gate-modal")) ||
@@ -3083,6 +3218,7 @@
       }
     });
 
+    syncHimaLiveFromFirebase();
     syncLangUI();
     updateFabState();
 
