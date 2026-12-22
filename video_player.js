@@ -1339,22 +1339,35 @@
       statusBox.style.display = "none";
       clearSlowBufferTimer();
     });
-    // === HH_FUP_SMOOTH_ENGINE_V1 (Bandwidth Guard + Auto Stall Recovery + FUP 360p Toggle) ===
+    // === HH_FUP_SMOOTH_ENGINE_V1 (Sticky 360p Default + Bandwidth Guard + Auto Stall Recovery) ===
     (function setupFupSmoothEngine() {
       const FUP_PREF_KEY = "hh_vp_fup_mode_v1";
       const qBtn = ov.querySelector("#hh-vp-quality");
+
+      // Default to 360p ("1") unless user explicitly chose HD ("0")
+      let pref = "1";
+      try {
+        const saved = localStorage.getItem(FUP_PREF_KEY);
+        if (saved === "0" || saved === "1") {
+          pref = saved;
+        } else {
+          localStorage.setItem(FUP_PREF_KEY, "1");
+          pref = "1";
+        }
+      } catch {}
+
       let hdStreamUrl = "";
       let fupMode = false;
       let fupBaseOffset = 0;
+      let fupSwitching = false;
+      let fupFailCount = 0;
       let stallTimer = null;
       let reconnectTimer = null;
       let retryCount = 0;
       let stallEvents = 0;
       let lastLiveTime = 0;
-      let fupServerReady = Boolean(window.__HH_FUP_READY__);
-      let autoFupApplied = false;
+      let fupServerReady = window.__HH_FUP_READY__ !== false;
 
-      // 1. Style quality button & recovery toast once
       if (!document.getElementById("hh-vp-fup-css")) {
         const st = document.createElement("style");
         st.id = "hh-vp-fup-css";
@@ -1365,7 +1378,7 @@
             letter-spacing: 0.03em;
             padding: 0 9px !important;
             width: auto !important;
-            min-width: 42px;
+            min-width: 44px;
             border-radius: 999px !important;
           }
           #hh-vp-quality.is-fup {
@@ -1407,35 +1420,24 @@
       toastEl.className = "hh-vp-fup-toast";
       ov.appendChild(toastEl);
       let toastTimer = null;
-      function showFupToast(msg, ms = 2600) {
+      function showFupToast(msg, ms = 2400) {
         toastEl.textContent = msg;
         toastEl.classList.add("show");
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => toastEl.classList.remove("show"), ms);
       }
 
-      // 2. Bandwidth Guard: Pause all background videos & audio while cinema player is open
+      // Pause background videos/audio while cinema player is open
       document.querySelectorAll("video, audio").forEach((m) => {
         if (m && m !== vid && !m.paused) {
           try { m.pause(); } catch {}
         }
       });
 
-      function isSlowNetwork() {
-        try {
-          const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-          if (!c) return false;
-          if (c.saveData) return true;
-          if (["slow-2g", "2g", "3g"].includes(String(c.effectiveType || "").toLowerCase())) return true;
-          if (typeof c.downlink === "number" && c.downlink > 0 && c.downlink < 1.3) return true;
-        } catch {}
-        return false;
-      }
-
       function toRelativeStreamPath(urlStr) {
         try {
           const u = new URL(urlStr, window.location.href);
-          if (u.pathname.startsWith("/api/stream/")) {
+          if (u.pathname.startsWith("/api/stream/") && !u.pathname.startsWith("/api/stream/fup")) {
             return u.pathname + u.search;
           }
         } catch {}
@@ -1444,8 +1446,9 @@
 
       function updateQBtn() {
         if (!qBtn) return;
-        qBtn.classList.toggle("is-fup", fupMode);
-        qBtn.textContent = fupMode ? "\u26a1 360p" : "HD";
+        const active360 = fupMode || (pref === "1" && fupServerReady);
+        qBtn.classList.toggle("is-fup", active360);
+        qBtn.textContent = active360 ? "\u26a1 360p" : "HD";
       }
 
       function captureHdUrl() {
@@ -1455,62 +1458,67 @@
         }
       }
 
-      function startFupAt(sec) {
+      function startFupAt(sec, silent) {
         captureHdUrl();
         const rel = toRelativeStreamPath(hdStreamUrl);
-        if (!rel) return false;
+        if (!rel || fupSwitching) return false;
+        const targetUrl = `${BRIDGE_BASE}/api/stream/fup?src=${encodeURIComponent(rel)}&t=${Math.max(0, Number(sec || 0)).toFixed(1)}&q=360`;
+        const curSrc = vid.getAttribute("src") || "";
+        if (fupMode && curSrc === targetUrl) return true;
+
+        fupSwitching = true;
         fupMode = true;
-        autoFupApplied = true;
         fupBaseOffset = Math.max(0, Number(sec || 0));
         updateQBtn();
-        qBtn && qBtn.classList.remove("is-suggest");
-        const fupUrl = `${BRIDGE_BASE}/api/stream/fup?src=${encodeURIComponent(rel)}&t=${fupBaseOffset.toFixed(1)}&q=360`;
-        vid.src = fupUrl;
+        if (qBtn) qBtn.classList.remove("is-suggest");
+
+        vid.src = targetUrl;
         vid.load();
         vid.play().catch(() => {});
-        showFupToast(si ? "\u26a1 FUP 360p \u0daf\u0dad\u0dca\u0dad \u0d89\u0dad\u0dd2\u0dbb\u0dd2 \u0db4\u0dca\u200d\u0dbb\u0dc0\u0dcf\u0dc4\u0dba \u0dc3\u0d9a\u0dca\u200d\u0dbb\u0dd3\u0dba\u0dba\u0dd2" : "\u26a1 FUP 360p Data Saver Active");
+        setTimeout(() => { fupSwitching = false; }, 600);
+
+        if (!silent) {
+          showFupToast(si ? "\u26a1 360p FUP \u0db4\u0dca\u200d\u0dbb\u0dc0\u0dcf\u0dc4\u0dba \u0dc3\u0d9a\u0dca\u200d\u0dbb\u0dd3\u0dba\u0dba\u0dd2" : "\u26a1 360p FUP Active");
+        }
         return true;
       }
 
       function restoreHdAt(sec) {
-        if (!hdStreamUrl) return;
+        if (!hdStreamUrl || fupSwitching) return;
         const target = Math.max(0, Number(sec || 0));
+        fupSwitching = true;
         fupMode = false;
         fupBaseOffset = 0;
         updateQBtn();
+
         vid.src = hdStreamUrl;
         vid.load();
         const onMeta = () => {
           vid.removeEventListener("loadedmetadata", onMeta);
           try { if (target > 1) vid.currentTime = target; } catch {}
           vid.play().catch(() => {});
+          fupSwitching = false;
         };
         vid.addEventListener("loadedmetadata", onMeta);
-        showFupToast(si ? "\ud83c\udfac HD \u0db4\u0dca\u200d\u0dbb\u0dc0\u0dcf\u0dc4\u0dba\u0da7 \u0db8\u0dcf\u0dbb\u0dd4 \u0dc0\u0dd2\u0dba" : "\ud83c\udfac Switched to HD Stream");
+        setTimeout(() => { fupSwitching = false; }, 1200);
+        showFupToast(si ? "\ud83c\udfac HD \u0db4\u0dca\u200d\u0dbb\u0dc0\u0dcf\u0dc4\u0dba\u0da7 \u0db8\u0dcf\u0dbb\u0dd4 \u0dc0\u0dd2\u0dd2" : "\ud83c\udfac Switched to HD");
       }
 
-      // Check once whether Hugging Face FFmpeg FUP endpoint is available
+      updateQBtn();
+
+      // Verify /api/stream/fup/status once without reverting user choice
       if (typeof window.__HH_FUP_READY__ === "undefined") {
         fetch(`${BRIDGE_BASE}/api/stream/fup/status`)
           .then((r) => r.json())
           .then((d) => {
             fupServerReady = Boolean(d && d.available);
             window.__HH_FUP_READY__ = fupServerReady;
-            if (fupServerReady && (localStorage.getItem(FUP_PREF_KEY) !== "0")) {
-              setTimeout(() => {
-                if (!ov.isConnected || fupMode) return;
-                captureHdUrl();
-                if (hdStreamUrl && vid.currentTime < 3) startFupAt(vid.currentTime || 0);
-              }, 900);
+            updateQBtn();
+            if (fupServerReady && pref === "1" && !fupMode && hdStreamUrl && (vid.currentTime || 0) < 2) {
+              startFupAt(0, true);
             }
           })
           .catch(() => {});
-      } else if (fupServerReady && (localStorage.getItem(FUP_PREF_KEY) !== "0")) {
-        setTimeout(() => {
-          if (!ov.isConnected || fupMode) return;
-          captureHdUrl();
-          if (hdStreamUrl && vid.currentTime < 3) startFupAt(vid.currentTime || 0);
-        }, 900);
       }
 
       if (qBtn) {
@@ -1519,43 +1527,39 @@
           captureHdUrl();
           const curAbs = fupMode ? (fupBaseOffset + (vid.currentTime || 0)) : (vid.currentTime || 0);
           if (fupMode) {
+            pref = "0";
+            fupFailCount = 0;
             try { localStorage.setItem(FUP_PREF_KEY, "0"); } catch {}
             restoreHdAt(curAbs);
-          } else if (fupServerReady && hdStreamUrl) {
-            try { localStorage.setItem(FUP_PREF_KEY, "1"); } catch {}
-            startFupAt(curAbs);
           } else {
-            showFupToast(
-              si
-                ? "\u26a1 Stream Boost \u0dc3\u0d9a\u0dca\u200d\u0dbb\u0dd3\u0dba\u0dba\u0dd2 (360p \u0dc3\u0db3\u0dc4\u0dcf HF packages.txt \u0dc4\u0dd2 ffmpeg \u0d91\u0d9a\u0dca \u0d9a\u0dbb\u0db1\u0dca\u0db1)"
-                : "\u26a1 Stream Boost Active (Add ffmpeg to HF packages.txt for 360p)",
-              3200
-            );
+            pref = "1";
+            fupFailCount = 0;
+            try { localStorage.setItem(FUP_PREF_KEY, "1"); } catch {}
+            updateQBtn();
+            if (!startFupAt(curAbs, false)) {
+              showFupToast(si ? "\u26a1 360p \u0dc3\u0dd6\u0daf\u0dcf\u0db1\u0db8\u0dca \u0dc0\u0dd9\u0db8\u0dd2\u0 tid..." : "\u26a1 Preparing 360p...");
+            }
           }
         });
       }
 
-      // Support ?10s skip cleanly while in FUP 360p live transcode mode
       const backBtn = ov.querySelector("#hh-vp-back10");
       const fwdBtn = ov.querySelector("#hh-vp-fwd10");
       if (backBtn) {
         backBtn.addEventListener("click", (ev) => {
           if (!fupMode) return;
           ev.stopImmediatePropagation();
-          const target = Math.max(0, fupBaseOffset + (vid.currentTime || 0) - 10);
-          startFupAt(target);
+          startFupAt(Math.max(0, fupBaseOffset + (vid.currentTime || 0) - 10), true);
         }, true);
       }
       if (fwdBtn) {
         fwdBtn.addEventListener("click", (ev) => {
           if (!fupMode) return;
           ev.stopImmediatePropagation();
-          const target = Math.max(0, fupBaseOffset + (vid.currentTime || 0) + 10);
-          startFupAt(target);
+          startFupAt(Math.max(0, fupBaseOffset + (vid.currentTime || 0) + 10), true);
         }, true);
       }
 
-      // 3. Auto Stall Recovery Watchdog (recovers silently from FUP TCP drops)
       function clearWatchdog() {
         clearTimeout(stallTimer);
         clearTimeout(reconnectTimer);
@@ -1572,25 +1576,23 @@
           if (!ov.isConnected || vid.paused || vid.ended) return;
           if (Math.abs((vid.currentTime || 0) - frozenAt) < 0.15) {
             stallEvents += 1;
-            if (!fupMode && fupServerReady && stallEvents >= 2 && qBtn) {
+            if (!fupMode && fupServerReady && stallEvents >= 3 && qBtn) {
               qBtn.classList.add("is-suggest");
-              showFupToast(si ? "\u26a1 \u0dc0\u0dda\u0d9c\u0dba \u0d85\u0da9\u0dd4\u0daf? \u0d89\u0dc4\u0dc5 HD \u0d94\u0db6\u0dcf 360p FUP \u0daf\u0dcf\u0d9c\u0db1\u0dca\u0db1" : "\u26a1 Slow data? Tap HD above for 360p FUP", 3500);
             }
             if (!fupMode && vid.readyState >= 2) {
               try { vid.currentTime = Math.max(0, frozenAt + 0.05); } catch {}
               vid.play().catch(() => {});
             }
           }
-        }, 4500);
+        }, 5000);
 
         reconnectTimer = setTimeout(() => {
           if (!ov.isConnected || vid.paused || vid.ended) return;
           if (Math.abs((vid.currentTime || 0) - frozenAt) < 0.15 && retryCount < 3) {
             retryCount += 1;
             const resumeSec = fupMode ? (fupBaseOffset + frozenAt) : frozenAt;
-            showFupToast(si ? `\u26a1 \u0db4\u0dca\u200d\u0dbb\u0dc0\u0dcf\u0dc4\u0dba \u0db1\u0dd0\u0dc0\u0dad \u0dc3\u0db8\u0dca\u0db6\u0db1\u0dca\u0db0 \u0dc0\u0dd9\u0db8\u0dd2\u0db1\u0dca (${retryCount}/3)...` : `\u26a1 Reconnecting stream (${retryCount}/3)...`);
             if (fupMode) {
-              startFupAt(resumeSec);
+              startFupAt(resumeSec, true);
             } else {
               captureHdUrl();
               if (hdStreamUrl) {
@@ -1606,14 +1608,13 @@
               }
             }
           }
-        }, 9500);
+        }, 10000);
       }
 
       vid.addEventListener("loadedmetadata", () => {
         captureHdUrl();
-        if (!autoFupApplied && !fupMode && fupServerReady && localStorage.getItem(FUP_PREF_KEY) !== "0" && hdStreamUrl) {
-          autoFupApplied = true;
-          startFupAt(vid.currentTime || 0);
+        if (pref === "1" && fupServerReady && !fupMode && !fupSwitching && hdStreamUrl && (vid.currentTime || 0) < 2) {
+          startFupAt(0, true);
         }
       });
       vid.addEventListener("waiting", armWatchdog);
@@ -1623,18 +1624,37 @@
         if (Math.abs(nowT - lastLiveTime) > 0.25) {
           lastLiveTime = nowT;
           retryCount = 0;
+          fupFailCount = 0;
           clearWatchdog();
         }
       });
       vid.addEventListener("playing", clearWatchdog);
       vid.addEventListener("pause", clearWatchdog);
+
+      // Only fall back to HD if 360p actually errors twice in a row (never silently flip on transient load)
       vid.addEventListener("error", () => {
-        // If FUP transcode is busy (503) or dropped, fall back smoothly to HD
-        if (fupMode && hdStreamUrl) {
+        if (!fupMode || !hdStreamUrl) return;
+        fupFailCount += 1;
+        if (fupFailCount < 2) {
           const curAbs = fupBaseOffset + (vid.currentTime || 0);
-          showFupToast(si ? "HD \u0db4\u0dca\u200d\u0dbb\u0dc0\u0dcf\u0dc4\u0dba\u0da7 \u0db1\u0dd0\u0dc0\u0dad \u0db8\u0dcf\u0dbb\u0dd4 \u0dc0\u0dd2\u0dba" : "Falling back to HD stream");
-          restoreHdAt(curAbs);
+          setTimeout(() => {
+            if (ov.isConnected && pref === "1") startFupAt(curAbs, true);
+          }, 900);
+          return;
         }
+        const curAbs = fupBaseOffset + (vid.currentTime || 0);
+        fupMode = false;
+        fupSwitching = false;
+        updateQBtn();
+        showFupToast(si ? "360p \u0dc0\u0dd2\u0dc3\u0db1\u0dca\u0da0\u0dd2\u0dad\u0dba\u0d9a\u0dca \u2014 HD \u0dc0\u0dd0\u0da9" : "360p busy - using HD", 2800);
+        vid.src = hdStreamUrl;
+        vid.load();
+        const onMeta = () => {
+          vid.removeEventListener("loadedmetadata", onMeta);
+          try { if (curAbs > 1) vid.currentTime = curAbs; } catch {}
+          vid.play().catch(() => {});
+        };
+        vid.addEventListener("loadedmetadata", onMeta);
       });
     })();
 
