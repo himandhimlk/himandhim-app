@@ -1434,22 +1434,50 @@
         border-radius: 0 !important;
         box-shadow: none !important;
         object-fit: cover !important;
-        object-position: center center !important;
+        object-position: 50% 50%;
         display: block !important;
         background: #120b1d !important;
         transition: transform 0.45s ease;
       }
-      /* 16:9 landscape videos: zoom-fill right page edge-to-edge like a book page */
+      /* 16:9 landscape videos: full-bleed + slow smooth horizontal cinema pan */
       #hh-nvx-wall-section .hh-bk-right-slide.is-landscape .hh-nvx-video {
-        object-fit: cover !important;
-        object-position: center center !important;
+        object-position: 50% 50%;
         transform: scale(1.03);
+        will-change: object-position;
+        animation: hhBkCinemaPan 18s linear infinite;
+        animation-play-state: paused;
       }
-      /* 9:16 portrait videos: full-bleed page fill keeping faces framed cleanly */
+      #hh-nvx-wall-section .hh-bk-right-slide.is-shown.is-playing.is-landscape .hh-nvx-video {
+        animation-play-state: running;
+      }
+      @keyframes hhBkCinemaPan {
+        0% {
+          object-position: 50% 50%;
+          animation-timing-function: cubic-bezier(0.33, 0.66, 0.66, 1);
+        }
+        25% {
+          object-position: 84% 50%;
+          animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+        }
+        75% {
+          object-position: 16% 50%;
+          animation-timing-function: cubic-bezier(0.34, 0, 0.67, 0.34);
+        }
+        100% {
+          object-position: 50% 50%;
+        }
+      }
+      /* 9:16 portrait videos: full-bleed steady framing */
       #hh-nvx-wall-section .hh-bk-right-slide.is-portrait .hh-nvx-video {
-        object-fit: cover !important;
-        object-position: center 22% !important;
+        object-position: 50% 22%;
         transform: scale(1.01);
+        animation: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #hh-nvx-wall-section .hh-bk-right-slide.is-landscape .hh-nvx-video {
+          animation: none !important;
+          object-position: 50% 50%;
+        }
       }
       /* HH_BK_FULLBLEED_VID_END */
       .hh-bk-vid-top {
@@ -1992,12 +2020,14 @@
       const curlBtn = rSlide.querySelector(".hh-bk-corner-curl");
       const progFill = rSlide.querySelector(".hh-bk-prog-fill");
 
-      vid.addEventListener("loadedmetadata", () => {
+      const syncBookVidOrientation = () => {
         if (!vid.videoWidth || !vid.videoHeight) return;
         const isWide = vid.videoWidth > vid.videoHeight * 1.05;
         rSlide.classList.toggle("is-landscape", isWide);
         rSlide.classList.toggle("is-portrait", !isWide);
-      });
+      };
+      vid.addEventListener("loadedmetadata", syncBookVidOrientation);
+      vid.addEventListener("loadeddata", syncBookVidOrientation);
       vid.addEventListener("play", () => rSlide.classList.add("is-playing"));
       vid.addEventListener("pause", () => rSlide.classList.remove("is-playing"));
       vid.addEventListener("timeupdate", () => {
