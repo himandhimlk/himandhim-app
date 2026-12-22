@@ -51,6 +51,7 @@
     initialPainted: false,
     lastSeenMaxTs: 0,
     newWhileScrolled: 0,
+    pendingPhoto: null,
     sending: false
   };
 
@@ -559,6 +560,104 @@
         object-fit: cover;
         border: 1px solid rgba(255, 255, 255, 0.16);
       }
+      .hhvc-media-wrap {
+        position: relative;
+        display: inline-block;
+        margin: 5px 0;
+        border-radius: 11px;
+        overflow: hidden;
+        cursor: pointer;
+      }
+      .hhvc-media-wrap .hhvc-media-img { margin: 0; }
+      .hhvc-media-wrap.is-spoiler .hhvc-media-img {
+        filter: blur(18px) brightness(0.75);
+        transform: scale(1.08);
+        transition: filter 0.25s ease, transform 0.25s ease;
+      }
+      .hhvc-media-spoiler-lbl {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(12, 6, 26, 0.42);
+        color: #ffe29a;
+        font-size: 11.5px;
+        font-weight: 800;
+        text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+        pointer-events: none;
+      }
+      .hhvc-media-wrap.is-spoiler.revealed .hhvc-media-img {
+        filter: none;
+        transform: none;
+      }
+      .hhvc-media-wrap.is-spoiler.revealed .hhvc-media-spoiler-lbl {
+        display: none;
+      }
+      .hhvc-photo-preview {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 12px;
+        background: linear-gradient(90deg, rgba(238, 93, 183, 0.14), rgba(46, 230, 214, 0.14));
+        border-top: 1px solid rgba(46, 230, 214, 0.38);
+      }
+      .hhvc-photo-preview.show { display: flex; }
+      .hhvc-photo-prev-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+      .hhvc-photo-prev-thumb {
+        width: 44px;
+        height: 44px;
+        border-radius: 9px;
+        object-fit: cover;
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        flex-shrink: 0;
+      }
+      .hhvc-photo-prev-meta {
+        font-size: 11.5px;
+        color: #dffaf7;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #hh-vc-lightbox {
+        position: fixed;
+        inset: 0;
+        z-index: 99990;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        background: rgba(4, 2, 12, 0.94);
+        backdrop-filter: blur(10px);
+      }
+      #hh-vc-lightbox.open { display: flex; }
+      #hh-vc-lightbox img {
+        max-width: 96vw;
+        max-height: 86vh;
+        border-radius: 14px;
+        object-fit: contain;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.9);
+      }
+      #hh-vc-lightbox-close {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        background: rgba(20, 12, 38, 0.88);
+        color: #fff;
+        font-size: 18px;
+        cursor: pointer;
+      }
+
       .hhvc-spoiler {
         display: inline-block;
         padding: 1px 6px;
@@ -1016,8 +1115,11 @@
     const repHtml = (m.replyTo && m.replyTo.text)
       ? `<div class="hhvc-reply-quote"><b>${esc(m.replyTo.name || "VIP")}:</b> ${esc(m.replyTo.text)}</div>`
       : "";
-    const mediaHtml = (m.media && m.tgId)
-      ? `<img class="hhvc-media-img" src="${HF_BASE}/api/chat/media/${m.tgId}" loading="lazy" alt="" onerror="this.style.display='none'">`
+    const mediaSrc = m.localMediaUrl || ((m.media && m.tgId) ? `${HF_BASE}/api/chat/media/${m.tgId}` : "");
+    const mediaHtml = mediaSrc
+      ? (m.mediaSpoiler
+          ? `<div class="hhvc-media-wrap is-spoiler" data-media-src="${esc(mediaSrc)}"><img class="hhvc-media-img" src="${esc(mediaSrc)}" loading="lazy" alt="" onerror="this.parentElement.style.display='none'"><span class="hhvc-media-spoiler-lbl">\ud83d\ude48 ${isSi() ? "\u0db6\u0dd0\u0dbd\u0dd3\u0db8\u0da7 \u0d94\u0db6\u0db1\u0dca\u0db1" : "Tap to reveal photo"}</span></div>`
+          : `<div class="hhvc-media-wrap" data-media-src="${esc(mediaSrc)}"><img class="hhvc-media-img" src="${esc(mediaSrc)}" loading="lazy" alt="" onerror="this.parentElement.style.display='none'"></div>`)
       : "";
 
     const rxList = computeMergedReactions(m);
@@ -1317,22 +1419,137 @@
     return false;
   }
 
+  function openPhotoLightbox(srcUrl) {
+    if (!srcUrl) return;
+    let lb = document.getElementById("hh-vc-lightbox");
+    if (!lb) {
+      lb = document.createElement("div");
+      lb.id = "hh-vc-lightbox";
+      lb.innerHTML = `<button type="button" id="hh-vc-lightbox-close">\u2715</button><img id="hh-vc-lightbox-img" alt="">`;
+      lb.addEventListener("click", (ev) => {
+        if (ev.target === lb || ev.target.id === "hh-vc-lightbox-close") {
+          lb.classList.remove("open");
+        }
+      });
+      document.body.appendChild(lb);
+    }
+    const img = lb.querySelector("#hh-vc-lightbox-img");
+    if (img) img.src = srcUrl;
+    lb.classList.add("open");
+  }
+
+  function renderPhotoPreview() {
+    const bar = document.getElementById("hh-vc-photo-preview");
+    const btn = document.getElementById("hh-vc-photo-btn");
+    if (btn) btn.classList.toggle("on", Boolean(state.pendingPhoto));
+    if (!bar) return;
+    if (!state.pendingPhoto) {
+      bar.classList.remove("show");
+      bar.innerHTML = "";
+      return;
+    }
+    const p = state.pendingPhoto;
+    const spNote = state.spoilerMode ? " \u2022 \ud83d\ude48 Spoiler" : "";
+    const lbl = isSi()
+      ? `\ud83d\udcf7 \u0db4\u0dd2\u0db1\u0dca\u0dad\u0dd6\u0dbb\u0dba \u0dc3\u0dd6\u0daf\u0dcf\u0db1\u0db8\u0dca (${p.sizeKb} KB${spNote})`
+      : `\ud83d\udcf7 Photo ready (${p.sizeKb} KB${spNote})`;
+    bar.classList.add("show");
+    bar.innerHTML =
+      `<div class="hhvc-photo-prev-left">` +
+        `<img class="hhvc-photo-prev-thumb" src="${esc(p.dataUrl)}" alt="">` +
+        `<div class="hhvc-photo-prev-meta"><b>${lbl}</b><br><span style="opacity:.75;">${isSi() ? "\u0dc0\u0dd2\u0dc3\u0dca\u0dad\u0dbb\u0dba\u0d9a\u0dca \u0d91\u0d9a\u0dca \u0d9a\u0dbb \u0dc4\u0ddd \u0d91\u0dc3\u0dda\u0db8 \u0dba\u0dc0\u0db1\u0dca\u0db1" : "Add an optional caption or tap Send"}</span></div>` +
+      `</div>` +
+      `<button type="button" class="hhvc-act-btn" id="hh-vc-photo-clear">\u2715</button>`;
+    const clr = bar.querySelector("#hh-vc-photo-clear");
+    if (clr) clr.onclick = () => {
+      state.pendingPhoto = null;
+      const finp = document.getElementById("hh-vc-photo-file");
+      if (finp) finp.value = "";
+      renderPhotoPreview();
+    };
+  }
+
+  function compressImageFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type || !file.type.startsWith("image/")) {
+        reject(new Error("Please choose an image file."));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Could not read image."));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("Unsupported image file."));
+        img.onload = () => {
+          const maxDim = 1280;
+          let w = img.naturalWidth || img.width || 800;
+          let h = img.naturalHeight || img.height || 800;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.max(1, Math.round((h * maxDim) / w));
+              w = maxDim;
+            } else {
+              w = Math.max(1, Math.round((w * maxDim) / h));
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          let quality = 0.84;
+          let dataUrl = canvas.toDataURL("image/jpeg", quality);
+          while (dataUrl.length > 2600000 && quality > 0.45) {
+            quality -= 0.12;
+            dataUrl = canvas.toDataURL("image/jpeg", quality);
+          }
+          const base64 = dataUrl.split(",")[1] || "";
+          const sizeKb = Math.max(1, Math.round((base64.length * 3) / 4 / 1024));
+          resolve({ dataUrl, base64, mime: "image/jpeg", sizeKb });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handlePhotoSelection(file) {
+    if (!file) return;
+    try {
+      state.pendingPhoto = await compressImageFile(file);
+      renderPhotoPreview();
+      const inp = document.getElementById("hh-vc-input");
+      if (inp) inp.focus();
+    } catch (err) {
+      alert((err && err.message) || "Could not load that image.");
+    }
+  }
+
   async function sendMessage(textOverride) {
     const inp = document.getElementById("hh-vc-input");
     let text = (typeof textOverride === "string" ? textOverride : (inp ? inp.value : "")).trim();
-    if (!text || state.sending || !state.isVip) return;
-    if (state.spoilerMode && !text.includes("||")) {
+    const hasPhoto = Boolean(typeof textOverride !== "string" && state.pendingPhoto);
+    if ((!text && !hasPhoto) || state.sending || !state.isVip) return;
+
+    const spoilerOn = Boolean(state.spoilerMode);
+    if (!hasPhoto && spoilerOn && text && !text.includes("||")) {
       text = `||${text}||`;
     }
 
     state.sending = true;
+    const sendBtn = document.getElementById("hh-vc-send");
+    if (sendBtn) sendBtn.disabled = true;
     if (inp && typeof textOverride !== "string") inp.value = "";
     if (state.emojiTrayOpen) toggleEmojiTray();
 
     const tempId = "opt_" + Date.now();
     const repCopy = state.replyTo ? Object.assign({}, state.replyTo) : null;
     const epCopy = state.episodeRef ? Object.assign({}, state.episodeRef) : null;
-    const wireText = (epCopy && epCopy.title) ? `\ud83c\udfac [${epCopy.title}]\n${text}` : text;
+    const photoCopy = hasPhoto ? Object.assign({}, state.pendingPhoto) : null;
+    const wireText = (epCopy && epCopy.title)
+      ? (text ? `\ud83c\udfac [${epCopy.title}]\n${text}` : `\ud83c\udfac [${epCopy.title}]`)
+      : text;
 
     state.optimistic.push({
       id: tempId,
@@ -1341,6 +1558,9 @@
       role: state.role,
       source: "app",
       text: wireText,
+      media: photoCopy ? "photo" : "",
+      mediaSpoiler: Boolean(photoCopy && spoilerOn),
+      localMediaUrl: photoCopy ? photoCopy.dataUrl : "",
       replyTo: repCopy,
       episodeRef: epCopy,
       ts: Date.now(),
@@ -1348,20 +1568,39 @@
     });
     setReply(null);
     setEpisodeRef(null);
+    if (photoCopy) {
+      state.pendingPhoto = null;
+      const finp = document.getElementById("hh-vc-photo-file");
+      if (finp) finp.value = "";
+      renderPhotoPreview();
+    }
     if (state.spoilerMode) toggleSpoilerMode();
     patchFeedDom("bottom");
 
     try {
       const auth = getAuthPayload();
-      const payload = {
-        initData: auth.initData,
-        token: auth.token,
-        text: wireText,
-        replyToTgId: repCopy ? (repCopy.tgId || 0) : 0,
-        replyTo: repCopy,
-        episodeRef: epCopy
-      };
-      const r = await fetch(`${HF_BASE}/api/chat/send`, {
+      const endpoint = photoCopy ? `${HF_BASE}/api/chat/send_photo` : `${HF_BASE}/api/chat/send`;
+      const payload = photoCopy
+        ? {
+            initData: auth.initData,
+            token: auth.token,
+            image_b64: photoCopy.base64,
+            mime: photoCopy.mime,
+            caption: wireText,
+            spoiler: spoilerOn,
+            replyToTgId: repCopy ? (repCopy.tgId || 0) : 0,
+            replyTo: repCopy,
+            episodeRef: epCopy
+          }
+        : {
+            initData: auth.initData,
+            token: auth.token,
+            text: wireText,
+            replyToTgId: repCopy ? (repCopy.tgId || 0) : 0,
+            replyTo: repCopy,
+            episodeRef: epCopy
+          };
+      const r = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
@@ -1372,13 +1611,22 @@
         state.data.messages[d.message.id] = d.message;
         saveReadCheckpoint(d.message.ts);
       } else {
+        if (photoCopy) {
+          state.pendingPhoto = photoCopy;
+          renderPhotoPreview();
+        }
         alert((d && d.error) || "Could not send message. Make sure @himandhim_vip_bot is Admin in the Discussion Group.");
       }
     } catch {
       state.optimistic = state.optimistic.filter((x) => x.id !== tempId);
+      if (photoCopy) {
+        state.pendingPhoto = photoCopy;
+        renderPhotoPreview();
+      }
       alert("Network error sending message.");
     } finally {
       state.sending = false;
+      if (sendBtn) sendBtn.disabled = false;
       patchFeedDom("bottom");
     }
   }
@@ -1436,6 +1684,7 @@
     state.spoilerMode = !state.spoilerMode;
     const btn = document.getElementById("hh-vc-sp-btn");
     if (btn) btn.classList.toggle("on", state.spoilerMode);
+    if (state.pendingPhoto) renderPhotoPreview();
   }
 
   function toggleEmojiTray() {
@@ -1538,8 +1787,11 @@
         <div class="hhvc-chips-bar" id="hh-vc-chips">${chipsHtml}</div>
         <div class="hhvc-emoji-tray" id="hh-vc-emoji-tray">${emoTrayHtml}</div>
         <div class="hhvc-ep-banner" id="hh-vc-ep-bar"></div>
+        <div class="hhvc-photo-preview" id="hh-vc-photo-preview"></div>
         <div class="hhvc-reply-banner" id="hh-vc-reply-bar"></div>
         <div class="hhvc-composer">
+          <input type="file" id="hh-vc-photo-file" accept="image/*" style="display:none" />
+          <button type="button" class="hhvc-sp-btn" id="hh-vc-photo-btn" title="Send photo">\ud83d\udcf7</button>
           <button type="button" class="hhvc-sp-btn" id="hh-vc-emo-btn" title="Telegram emojis">\ud83d\ude0a</button>
           <button type="button" class="hhvc-sp-btn" id="hh-vc-sp-btn" title="Spoiler blur mode">\ud83d\ude48</button>
           <input type="text" class="hhvc-input" id="hh-vc-input" maxlength="950" placeholder="${isSi() ? "VIP \u0db4\u0dab\u0dd2\u0dc0\u0dd2\u0da9\u0dba\u0d9a\u0dca \u0dbd\u0dd2\u0dba\u0db1\u0dca\u0db1..." : "Message VIP Lounge..."}" />
@@ -1549,6 +1801,15 @@
 
       modal.querySelector("#hh-vc-close").onclick = closeLounge;
       modal.querySelector("#hh-vc-emo-btn").onclick = toggleEmojiTray;
+      const photoFileInp = modal.querySelector("#hh-vc-photo-file");
+      const photoBtn = modal.querySelector("#hh-vc-photo-btn");
+      if (photoBtn && photoFileInp) {
+        photoBtn.onclick = () => photoFileInp.click();
+        photoFileInp.addEventListener("change", () => {
+          const f = photoFileInp.files && photoFileInp.files[0];
+          if (f) handlePhotoSelection(f);
+        });
+      }
       modal.querySelector("#hh-vc-sp-btn").onclick = toggleSpoilerMode;
       modal.querySelector("#hh-vc-send").onclick = () => sendMessage();
 
@@ -1577,6 +1838,15 @@
       });
 
       feed.addEventListener("click", (e) => {
+        const medWrap = e.target.closest(".hhvc-media-wrap");
+        if (medWrap) {
+          if (medWrap.classList.contains("is-spoiler") && !medWrap.classList.contains("revealed")) {
+            medWrap.classList.add("revealed");
+          } else {
+            openPhotoLightbox(medWrap.dataset.mediaSrc || "");
+          }
+          return;
+        }
         const rxBtn = e.target.closest("[data-rx-msg]");
         if (rxBtn) {
           toggleReaction(rxBtn.dataset.rxMsg, rxBtn.dataset.rxEmo);
