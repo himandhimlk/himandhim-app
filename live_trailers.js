@@ -532,6 +532,199 @@
     modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
   }
 
+  function injectCinemaFxStyles() {
+    if (document.getElementById("hh-tw-cinema-fx-css")) return;
+    const st = document.createElement("style");
+    st.id = "hh-tw-cinema-fx-css";
+    st.textContent = `
+      #hh-trailer-wall-section .hh-tw-track {
+        position: relative !important;
+        display: grid !important;
+        grid-template-columns: 1fr !important;
+        place-items: center !important;
+        overflow: hidden !important;
+        scroll-snap-type: none !important;
+        gap: 0 !important;
+        padding: 4px 0 8px !important;
+        perspective: 1400px;
+        touch-action: pan-y;
+      }
+      #hh-trailer-wall-section .hh-tw-card {
+        grid-area: 1 / 1 !important;
+        flex: none !important;
+        scroll-snap-align: none !important;
+        margin: 0 auto !important;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        z-index: 1;
+        transform: scale(0.96);
+        will-change: transform, opacity, filter, clip-path;
+      }
+      #hh-trailer-wall-section .hh-tw-card.is-current {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        z-index: 3;
+        transform: none;
+      }
+      #hh-trailer-wall-section .hh-tw-card.hh-fx-out {
+        visibility: visible !important;
+        pointer-events: none !important;
+        z-index: 2 !important;
+      }
+      #hh-trailer-wall-section .hh-tw-card.hh-fx-in {
+        visibility: visible !important;
+        z-index: 4 !important;
+      }
+
+      /* FX 1: Cinema Cross-Zoom & Focus Pull */
+      #hh-trailer-wall-section .hh-tw-card.hh-fx-out.fx-zoom-next {
+        animation: hhTwZoomOutNext 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      #hh-trailer-wall-section .hh-tw-card.hh-fx-in.fx-zoom-next {
+        animation: hhTwZoomInNext 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      #hh-trailer-wall-section .hh-tw-card.hh-fx-out.fx-zoom-prev {
+        animation: hhTwZoomOutPrev 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      #hh-trailer-wall-section .hh-tw-card.hh-fx-in.fx-zoom-prev {
+        animation: hhTwZoomInPrev 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      @keyframes hhTwZoomOutNext {
+        0% { opacity: 1; transform: scale(1) translateX(0); filter: blur(0) brightness(1); }
+        100% { opacity: 0; transform: scale(0.90) translateX(-6%); filter: blur(8px) brightness(0.45); }
+      }
+      @keyframes hhTwZoomInNext {
+        0% { opacity: 0; transform: scale(1.08) translateX(6%); filter: blur(8px) brightness(1.25); }
+        100% { opacity: 1; transform: scale(1) translateX(0); filter: blur(0) brightness(1); }
+      }
+      @keyframes hhTwZoomOutPrev {
+        0% { opacity: 1; transform: scale(1) translateX(0); filter: blur(0) brightness(1); }
+        100% { opacity: 0; transform: scale(0.90) translateX(6%); filter: blur(8px) brightness(0.45); }
+      }
+      @keyframes hhTwZoomInPrev {
+        0% { opacity: 0; transform: scale(1.08) translateX(-6%); filter: blur(8px) brightness(1.25); }
+        100% { opacity: 1; transform: scale(1) translateX(0); filter: blur(0) brightness(1); }
+      }
+
+      /* FX 2: Diagonal Film Curtain Wipe */
+      #hh-trailer-wall-section .hh-tw-card.hh-fx-out.fx-wipe-next,
+      #hh-trailer-wall-section .hh-tw-card.hh-fx-out.fx-wipe-prev {
+        animation: hhTwWipeOut 0.68s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+      }
+      #hh-trailer-wall-section .hh-tw-card.hh-fx-in.fx-wipe-next {
+        animation: hhTwWipeInNext 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      #hh-trailer-wall-section .hh-tw-card.hh-fx-in.fx-wipe-prev {
+        animation: hhTwWipeInPrev 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      @keyframes hhTwWipeOut {
+        0% { opacity: 1; transform: scale(1); filter: brightness(1); }
+        100% { opacity: 0.12; transform: scale(0.94); filter: brightness(0.4) blur(3px); }
+      }
+      @keyframes hhTwWipeInNext {
+        0% { opacity: 0.7; clip-path: polygon(105% 0%, 130% 0%, 115% 100%, 95% 100%); transform: scale(1.04); }
+        100% { opacity: 1; clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%); transform: scale(1); }
+      }
+      @keyframes hhTwWipeInPrev {
+        0% { opacity: 0.7; clip-path: polygon(-25% 0%, 5% 0%, -5% 100%, -30% 100%); transform: scale(1.04); }
+        100% { opacity: 1; clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%); transform: scale(1); }
+      }
+
+      /* FX 3: Aperture Iris Reveal */
+      #hh-trailer-wall-section .hh-tw-card.hh-fx-out.fx-iris-next,
+      #hh-trailer-wall-section .hh-tw-card.hh-fx-out.fx-iris-prev {
+        animation: hhTwIrisOut 0.68s ease-out forwards;
+      }
+      #hh-trailer-wall-section .hh-tw-card.hh-fx-in.fx-iris-next,
+      #hh-trailer-wall-section .hh-tw-card.hh-fx-in.fx-iris-prev {
+        animation: hhTwIrisIn 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      @keyframes hhTwIrisOut {
+        0% { opacity: 1; transform: scale(1); filter: brightness(1); }
+        100% { opacity: 0; transform: scale(1.05); filter: blur(6px) brightness(0.35); }
+      }
+      @keyframes hhTwIrisIn {
+        0% { opacity: 0.4; clip-path: circle(6% at 50% 44%); transform: scale(1.06); }
+        100% { opacity: 1; clip-path: circle(96% at 50% 44%); transform: scale(1); }
+      }
+
+      /* FX 4: 3D Cinema Prism Glide */
+      #hh-trailer-wall-section .hh-tw-card.hh-fx-out.fx-prism-next {
+        animation: hhTwPrismOutNext 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      #hh-trailer-wall-section .hh-tw-card.hh-fx-in.fx-prism-next {
+        animation: hhTwPrismInNext 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      #hh-trailer-wall-section .hh-tw-card.hh-fx-out.fx-prism-prev {
+        animation: hhTwPrismOutPrev 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      #hh-trailer-wall-section .hh-tw-card.hh-fx-in.fx-prism-prev {
+        animation: hhTwPrismInPrev 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      @keyframes hhTwPrismOutNext {
+        0% { opacity: 1; transform: translateX(0) rotateY(0deg) scale(1); }
+        100% { opacity: 0; transform: translateX(-16%) rotateY(14deg) scale(0.90); filter: brightness(0.5); }
+      }
+      @keyframes hhTwPrismInNext {
+        0% { opacity: 0; transform: translateX(18%) rotateY(-14deg) scale(0.92); filter: brightness(1.2); }
+        100% { opacity: 1; transform: translateX(0) rotateY(0deg) scale(1); filter: brightness(1); }
+      }
+      @keyframes hhTwPrismOutPrev {
+        0% { opacity: 1; transform: translateX(0) rotateY(0deg) scale(1); }
+        100% { opacity: 0; transform: translateX(16%) rotateY(-14deg) scale(0.90); filter: brightness(0.5); }
+      }
+      @keyframes hhTwPrismInPrev {
+        0% { opacity: 0; transform: translateX(-18%) rotateY(14deg) scale(0.92); filter: brightness(1.2); }
+        100% { opacity: 1; transform: translateX(0) rotateY(0deg) scale(1); filter: brightness(1); }
+      }
+
+      /* Subtle Cinema Lens-Flare Sweep */
+      #hh-trailer-wall-section .hh-tw-flare {
+        position: absolute;
+        inset: 0;
+        z-index: 6;
+        pointer-events: none;
+        opacity: 0;
+        background: linear-gradient(
+          108deg,
+          transparent 20%,
+          rgba(244, 114, 182, 0.16) 44%,
+          rgba(255, 255, 255, 0.28) 50%,
+          rgba(46, 230, 214, 0.16) 56%,
+          transparent 80%
+        );
+      }
+      #hh-trailer-wall-section .hh-tw-flare.sweep-next {
+        animation: hhTwFlareNext 0.64s ease-out forwards;
+      }
+      #hh-trailer-wall-section .hh-tw-flare.sweep-prev {
+        animation: hhTwFlarePrev 0.64s ease-out forwards;
+      }
+      @keyframes hhTwFlareNext {
+        0% { opacity: 0; transform: translateX(85%); }
+        35% { opacity: 1; }
+        100% { opacity: 0; transform: translateX(-85%); }
+      }
+      @keyframes hhTwFlarePrev {
+        0% { opacity: 0; transform: translateX(-85%); }
+        35% { opacity: 1; }
+        100% { opacity: 0; transform: translateX(85%); }
+      }
+
+      /* Fullscreen Modal Smooth Pop */
+      #hh-tw-lightbox .hh-tw-modal-box {
+        animation: hhTwModalPop 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      @keyframes hhTwModalPop {
+        0% { opacity: 0; transform: scale(0.92) translateY(14px); }
+        100% { opacity: 1; transform: scale(1) translateY(0); }
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
   function renderWall() {
     const visible = trailersData.filter((x) => x && x.msgId && x.visible !== false && (!x.placement || x.placement === "home_drama"));
     const existing = document.getElementById("hh-trailer-wall-section");
@@ -544,6 +737,7 @@
     if (!anchor) return;
 
     injectStyles();
+    injectCinemaFxStyles();
     if (sectionObserver) { sectionObserver.disconnect(); sectionObserver = null; }
     if (cardObserver) { cardObserver.disconnect(); cardObserver = null; }
     if (existing) existing.remove();
@@ -647,15 +841,66 @@
       }
     };
 
+    let fxTimer = null;
+    let fxCycle = 0;
+    const FX_MODES = ["zoom", "wipe", "iris", "prism"];
+    const ALL_FX_CLASSES = [
+      "hh-fx-out", "hh-fx-in",
+      "fx-zoom-next", "fx-zoom-prev",
+      "fx-wipe-next", "fx-wipe-prev",
+      "fx-iris-next", "fx-iris-prev",
+      "fx-prism-next", "fx-prism-prev"
+    ];
+
+    const clearFxClasses = () => {
+      cards.forEach((c) => c.classList.remove(...ALL_FX_CLASSES));
+    };
+
+    const triggerCinemaFlare = (isNext) => {
+      let flare = track.querySelector(".hh-tw-flare");
+      if (!flare) {
+        flare = document.createElement("div");
+        flare.className = "hh-tw-flare";
+        flare.setAttribute("aria-hidden", "true");
+        track.appendChild(flare);
+      }
+      flare.classList.remove("sweep-next", "sweep-prev");
+      void flare.offsetWidth;
+      flare.classList.add(isNext ? "sweep-next" : "sweep-prev");
+    };
+
     const goToSlide = (targetIdx, smooth = true) => {
       const n = visible.length;
+      const prevIdx = currentIdx;
       const idx = ((targetIdx % n) + n) % n;
-      const card = cards[idx];
-      if (!card) return;
+      const inCard = cards[idx];
+      if (!inCard) return;
       programmaticScrollUntil = Date.now() + 750;
-      const left = card.offsetLeft - (track.clientWidth - card.clientWidth) / 2;
-      track.scrollTo({ left: Math.max(0, left), behavior: smooth ? "smooth" : "auto" });
+
+      if (!smooth || prevIdx === idx || !cards[prevIdx]) {
+        clearTimeout(fxTimer);
+        clearFxClasses();
+        playSlide(idx, true);
+        return;
+      }
+
+      const outCard = cards[prevIdx];
+      const isNext = targetIdx >= prevIdx;
+      const mode = FX_MODES[fxCycle % FX_MODES.length];
+      fxCycle += 1;
+      const clsName = `fx-${mode}-${isNext ? "next" : "prev"}`;
+
+      clearTimeout(fxTimer);
+      clearFxClasses();
       playSlide(idx, true);
+
+      outCard.classList.add("hh-fx-out", clsName);
+      inCard.classList.add("hh-fx-in", clsName);
+      triggerCinemaFlare(isNext);
+
+      fxTimer = setTimeout(() => {
+        clearFxClasses();
+      }, 720);
     };
 
     resumeActiveHandler = (restart) => playSlide(currentIdx, !!restart);
@@ -750,6 +995,25 @@
 
     if (prevBtn) prevBtn.onclick = () => goToSlide(currentIdx - 1, true);
     if (nextBtn) nextBtn.onclick = () => goToSlide(currentIdx + 1, true);
+    if (multi) {
+      let twTouchX = 0;
+      let twTouchY = 0;
+      track.addEventListener("touchstart", (ev) => {
+        const pt = ev.touches && ev.touches[0];
+        if (!pt) return;
+        twTouchX = pt.clientX;
+        twTouchY = pt.clientY;
+      }, { passive: true });
+      track.addEventListener("touchend", (ev) => {
+        const pt = ev.changedTouches && ev.changedTouches[0];
+        if (!pt) return;
+        const dx = pt.clientX - twTouchX;
+        const dy = pt.clientY - twTouchY;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+          goToSlide(dx < 0 ? currentIdx + 1 : currentIdx - 1, true);
+        }
+      }, { passive: true });
+    }
 
     if (anchor.mode === "inside") anchor.el.appendChild(section);
     else if (anchor.mode === "after") anchor.el.insertAdjacentElement("afterend", section);
@@ -786,7 +1050,7 @@
         },
         { root: track, threshold: 0.65 }
       );
-      cards.forEach((c) => cardObserver.observe(c));
+      cards.forEach((c) => void(c));
     }
   }
 
