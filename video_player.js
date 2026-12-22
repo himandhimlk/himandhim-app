@@ -1342,7 +1342,7 @@
       statusBox.style.display = "none";
       clearSlowBufferTimer();
     });
-    // === HH_FUP_SMOOTH_ENGINE_V1 (Two-Button 360p FUP | HD Toggle + Sticky Default) ===
+    // === HH_FUP_SMOOTH_ENGINE_V1 (Two-Button 360p FUP | HD + Error-Screen Guard) ===
     try {
     (function setupFupSmoothEngine() {
       const FUP_PREF_KEY = "hh_vp_fup_mode_v1";
@@ -1386,8 +1386,8 @@
           gap: 2px;
           padding: 2px;
           border-radius: 999px;
-          background: rgba(12, 7, 26, 0.78);
-          border: 1px solid rgba(255, 255, 255, 0.20);
+          background: rgba(12, 7, 26, 0.80);
+          border: 1px solid rgba(255, 255, 255, 0.22);
           backdrop-filter: blur(8px);
           -webkit-backdrop-filter: blur(8px);
           flex-shrink: 0;
@@ -1417,10 +1417,7 @@
           box-shadow: 0 0 12px rgba(238, 93, 183, 0.55);
         }
         @media (max-width: 400px) {
-          .hh-vp-q-opt {
-            font-size: 9.5px;
-            padding: 3.5px 6px;
-          }
+          .hh-vp-q-opt { font-size: 9.5px; padding: 3.5px 6px; }
         }
         .hh-vp-fup-toast {
           position: absolute;
@@ -1447,14 +1444,13 @@
       toastEl.className = "hh-vp-fup-toast";
       ov.appendChild(toastEl);
       let toastTimer = null;
-      function showFupToast(msg, ms = 2400) {
+      function showFupToast(msg, ms = 2600) {
         toastEl.textContent = msg;
         toastEl.classList.add("show");
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => toastEl.classList.remove("show"), ms);
       }
 
-      // Pause any background trailers/audio so episode gets full bandwidth
       document.querySelectorAll("video, audio").forEach((m) => {
         if (m && m !== vid && !m.paused) {
           try { m.pause(); } catch {}
@@ -1498,6 +1494,7 @@
 
         fupSwitching = true;
         fupMode = true;
+        vid.dataset.hhFupActive = "1";
         fupBaseOffset = startSec;
         updateQualityUI(true);
 
@@ -1517,6 +1514,7 @@
         const target = Math.max(0, Number(sec || 0));
         fupSwitching = true;
         fupMode = false;
+        vid.dataset.hhFupActive = "0";
         fupBaseOffset = 0;
         updateQualityUI(false);
 
@@ -1533,7 +1531,7 @@
         showFupToast(customMsg || (si ? "\ud83c\udfac HD \u0db4\u0dca\u200d\u0dbb\u0dc0\u0dcf\u0dc4\u0dba\u0da7 \u0db8\u0dcf\u0dbb\u0dd4 \u0dc0\u0dd2\u0dba" : "\ud83c\udfac Switched to HD"));
       }
 
-      // Highlight saved preference right away
+      vid.dataset.hhFupActive = (pref === "1" && fupServerReady) ? "1" : "0";
       updateQualityUI(pref === "1" && fupServerReady);
 
       fetch(`${BRIDGE_BASE}/api/stream/fup/status`)
@@ -1543,6 +1541,7 @@
           window.__HH_FUP_READY__ = fupServerReady;
           if (!fupServerReady) {
             fupMode = false;
+            vid.dataset.hhFupActive = "0";
             updateQualityUI(false);
           } else if (pref === "1" && !fupMode && hdStreamUrl && (vid.currentTime || 0) < 3) {
             startFupAt(0, true);
@@ -1578,6 +1577,7 @@
           if (fupMode && hdStreamUrl) {
             restoreHdAt(curAbs);
           } else {
+            vid.dataset.hhFupActive = "0";
             updateQualityUI(false);
             showFupToast(si ? "\ud83c\udfac HD \u0db4\u0dca\u200d\u0dbb\u0dc0\u0dcf\u0dc4\u0dba\u0da7 \u0db8\u0dcf\u0dbb\u0dd4 \u0dc0\u0dd2\u0dba" : "\ud83c\udfac Switched to HD");
           }
@@ -1678,7 +1678,6 @@
 
       vid.addEventListener("error", () => {
         if (!fupMode || !hdStreamUrl) return;
-        const code = (vid.error && vid.error.code) ? vid.error.code : 0;
         fupFailCount += 1;
         if (fupFailCount < 2) {
           const curAbs = fupBaseOffset + (vid.currentTime || 0);
@@ -1689,7 +1688,7 @@
         }
         const curAbs = fupBaseOffset + (vid.currentTime || 0);
         fupSwitching = false;
-        restoreHdAt(curAbs, `360p error (code ${code}) - using HD`);
+        restoreHdAt(curAbs, si ? "360p \u0d9a\u0dcf\u0dbb\u0dca\u0dba\u0db6\u0dc4\u0dd4\u0dbd\u0dba\u0dd2 \u2014 HD \u0dc0\u0dd0\u0da9" : "360p unavailable - playing HD");
       });
     })();
     } catch (fupErr) {
@@ -1697,6 +1696,7 @@
     }
 
     function showErrorState(msgSi, msgEn, showVipBtn, errCode = "") {
+      if (vid && vid.dataset.hhFupActive === "1" && !showVipBtn) return;
       statusBox.style.display = "flex";
       statusBox.innerHTML = `
         <div style="font-size:32px;">${showVipBtn ? "👑" : "🎬"}</div>
