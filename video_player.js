@@ -1575,6 +1575,7 @@
           if (HlsLib && typeof HlsLib.isSupported === "function" && HlsLib.isSupported()) {
             const hls = new HlsLib({
               lowLatencyMode: false,
+              startPosition: 0,
               enableWorker: true,
               maxBufferLength: 24,
               maxMaxBufferLength: 45,
