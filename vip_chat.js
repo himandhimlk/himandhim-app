@@ -560,6 +560,32 @@
         object-fit: cover;
         border: 1px solid rgba(255, 255, 255, 0.16);
       }
+      .hhvc-sticker-wrap {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin: 4px 0;
+        background: transparent;
+      }
+      .hhvc-tgs-box,
+      .hhvc-sticker-img,
+      .hhvc-sticker-vid {
+        width: 148px;
+        height: 148px;
+        display: block;
+        object-fit: contain;
+        background: transparent;
+      }
+      .hhvc-gif-vid {
+        display: block;
+        max-width: 220px;
+        max-height: 220px;
+        border-radius: 11px;
+        margin: 5px 0;
+        object-fit: cover;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+      }
+
       .hhvc-media-wrap {
         position: relative;
         display: inline-block;
@@ -1104,6 +1130,72 @@
     renderEpisodeBanner();
   }
 
+  const _tgsJsonCache = new Map();
+  let _lottieLoaderPromise = null;
+
+  function ensureLottieLib() {
+    if (window.lottie && typeof window.lottie.loadAnimation === "function") {
+      return Promise.resolve(window.lottie);
+    }
+    if (_lottieLoaderPromise) return _lottieLoaderPromise;
+    _lottieLoaderPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://cdnjs.cloudflare.com/ajax/libs/bodymovin/5.12.2/lottie.min.js";
+      s.async = true;
+      s.onload = () => (window.lottie ? resolve(window.lottie) : reject(new Error("Lottie unavailable")));
+      s.onerror = () => reject(new Error("Failed to load Lottie"));
+      document.head.appendChild(s);
+    }).catch((err) => {
+      _lottieLoaderPromise = null;
+      throw err;
+    });
+    return _lottieLoaderPromise;
+  }
+
+  function hydrateAnimatedStickers(rootEl) {
+    if (!rootEl) return;
+    const boxes = rootEl.querySelectorAll(".hhvc-tgs-box[data-tgs-id]:not([data-tgs-init])");
+    if (!boxes.length) return;
+
+    boxes.forEach((box) => {
+      box.dataset.tgsInit = "1";
+      const tgId = box.dataset.tgsId;
+      if (!tgId) return;
+
+      const fallbackToThumb = () => {
+        box.innerHTML = `<img class="hhvc-sticker-img" src="${HF_BASE}/api/chat/media/${esc(tgId)}" loading="lazy" alt="Sticker" onerror="this.style.display='none'">`;
+      };
+
+      const fetchJson = _tgsJsonCache.has(tgId)
+        ? Promise.resolve(_tgsJsonCache.get(tgId))
+        : fetch(`${HF_BASE}/api/chat/media/${encodeURIComponent(tgId)}?raw=1`)
+            .then((r) => {
+              if (!r.ok) throw new Error("TGS HTTP " + r.status);
+              return r.json();
+            })
+            .then((data) => {
+              _tgsJsonCache.set(tgId, data);
+              return data;
+            });
+
+      Promise.all([ensureLottieLib(), fetchJson])
+        .then(([lottieLib, animData]) => {
+          if (!box.isConnected) return;
+          box.innerHTML = "";
+          lottieLib.loadAnimation({
+            container: box,
+            renderer: "svg",
+            loop: true,
+            autoplay: true,
+            animationData: JSON.parse(JSON.stringify(animData))
+          });
+        })
+        .catch(() => {
+          if (box.isConnected) fallbackToThumb();
+        });
+    });
+  }
+
   function buildMessageRowElement(m, animate) {
     const isMe = Boolean(m.isPending || (state.uid && Number(m.uid || 0) === state.uid));
     const role = m.role || "vip";
@@ -1115,12 +1207,24 @@
     const repHtml = (m.replyTo && m.replyTo.text)
       ? `<div class="hhvc-reply-quote"><b>${esc(m.replyTo.name || "VIP")}:</b> ${esc(m.replyTo.text)}</div>`
       : "";
-    const mediaSrc = m.localMediaUrl || ((m.media && m.tgId) ? `${HF_BASE}/api/chat/media/${m.tgId}` : "");
-    const mediaHtml = mediaSrc
-      ? (m.mediaSpoiler
+    let mediaHtml = "";
+    if (m.media === "tgs" && m.tgId) {
+      mediaHtml = `<div class="hhvc-sticker-wrap"><div class="hhvc-tgs-box" data-tgs-id="${esc(m.tgId)}"><img class="hhvc-sticker-img" src="${HF_BASE}/api/chat/media/${esc(m.tgId)}" loading="lazy" alt="" onerror="this.style.display='none'"></div></div>`;
+    } else if ((m.media === "vsticker" || m.media === "gif") && m.tgId) {
+      const cls = m.media === "gif" ? "hhvc-gif-vid" : "hhvc-sticker-vid";
+      const thumbUrl = `${HF_BASE}/api/chat/media/${esc(m.tgId)}`;
+      const rawUrl = `${thumbUrl}?raw=1`;
+      mediaHtml = `<div class="hhvc-sticker-wrap"><video class="${cls}" src="${rawUrl}" poster="${thumbUrl}" autoplay loop muted playsinline preload="metadata" onerror="this.outerHTML='<img class=\\'hhvc-sticker-img\\' src=\\'${thumbUrl}\\' alt=\\'\\'>'"></video></div>`;
+    } else if (m.media === "sticker" && m.tgId) {
+      mediaHtml = `<div class="hhvc-sticker-wrap"><img class="hhvc-sticker-img" src="${HF_BASE}/api/chat/media/${esc(m.tgId)}" loading="lazy" alt="" onerror="this.parentElement.style.display='none'"></div>`;
+    } else {
+      const mediaSrc = m.localMediaUrl || ((m.media && m.tgId) ? `${HF_BASE}/api/chat/media/${m.tgId}` : "");
+      if (mediaSrc) {
+        mediaHtml = m.mediaSpoiler
           ? `<div class="hhvc-media-wrap is-spoiler" data-media-src="${esc(mediaSrc)}"><img class="hhvc-media-img" src="${esc(mediaSrc)}" loading="lazy" alt="" onerror="this.parentElement.style.display='none'"><span class="hhvc-media-spoiler-lbl">\ud83d\ude48 ${isSi() ? "\u0db6\u0dd0\u0dbd\u0dd3\u0db8\u0da7 \u0d94\u0db6\u0db1\u0dca\u0db1" : "Tap to reveal photo"}</span></div>`
-          : `<div class="hhvc-media-wrap" data-media-src="${esc(mediaSrc)}"><img class="hhvc-media-img" src="${esc(mediaSrc)}" loading="lazy" alt="" onerror="this.parentElement.style.display='none'"></div>`)
-      : "";
+          : `<div class="hhvc-media-wrap" data-media-src="${esc(mediaSrc)}"><img class="hhvc-media-img" src="${esc(mediaSrc)}" loading="lazy" alt="" onerror="this.parentElement.style.display='none'"></div>`;
+      }
+    }
 
     const rxList = computeMergedReactions(m);
     const rxHtml = renderReactionsHtml(m.id, rxList);
@@ -1290,6 +1394,8 @@
         }
       }
     }
+
+    hydrateAnimatedStickers(feed);
 
     state.initialPainted = true;
 
