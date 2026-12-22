@@ -1,0 +1,395 @@
+/* ==========================================================================
+   Him & Him - Professional Desktop / PC WebView Layout (Mobile <820px Untouched)
+   ========================================================================== */
+
+@media (min-width: 820px) {
+  /* 1. Sleek Dark Desktop Scrollbars */
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(238, 93, 183, 0.45) #0b0714;
+  }
+  ::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #090611;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, rgba(238, 93, 183, 0.52), rgba(46, 230, 214, 0.42));
+    border-radius: 999px;
+    border: 2px solid #090611;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(180deg, rgba(238, 93, 183, 0.85), rgba(46, 230, 214, 0.72));
+  }
+
+  body {
+    background-image:
+      radial-gradient(ellipse 75% 42% at 50% -6%, rgba(147, 51, 234, 0.20), transparent 70%),
+      radial-gradient(ellipse 45% 35% at 88% 18%, rgba(238, 93, 183, 0.10), transparent 70%);
+    background-attachment: fixed;
+  }
+
+  /* 2. Full-Width Glass Top Navbar Aligned to 1240px Content Grid */
+  .navbar {
+    padding: 12px max(28px, calc((100vw - 1240px) / 2)) !important;
+    min-height: 68px;
+    backdrop-filter: blur(18px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+  .nav-right {
+    gap: 12px !important;
+  }
+
+  /* 3. Centered Widescreen App Shell */
+  #home-view,
+  #detail-view {
+    width: 100%;
+    max-width: 1296px;
+    margin: 0 auto !important;
+    padding: 10px 28px 34px !important;
+    box-sizing: border-box;
+  }
+
+  .tg-notice-text {
+    border-radius: 12px !important;
+    padding: 10px 18px !important;
+    font-size: 13px !important;
+    margin-bottom: 14px !important;
+  }
+
+  /* 4. Netflix-Style Widescreen Hero Banner */
+  .hero-wrapper {
+    padding: 6px 0 24px !important;
+  }
+  .hero-card {
+    min-height: 430px !important;
+    max-height: 500px !important;
+    border-radius: 24px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-end !important;
+    align-items: flex-start !important;
+    box-shadow: 0 24px 54px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(238, 93, 183, 0.25) !important;
+  }
+  .hero-bg-layer {
+    background-position: center 22% !important;
+  }
+  .hero-overlay {
+    background:
+      linear-gradient(
+        90deg,
+        rgba(6, 4, 12, 0.94) 0%,
+        rgba(6, 4, 12, 0.78) 38%,
+        rgba(6, 4, 12, 0.28) 68%,
+        rgba(6, 4, 12, 0.42) 100%
+      ),
+      linear-gradient(
+        to top,
+        #050309 6%,
+        rgba(5, 3, 9, 0.45) 40%,
+        transparent 78%
+      ) !important;
+  }
+  .hero-top-badges {
+    top: 20px !important;
+    left: 28px !important;
+    right: 28px !important;
+  }
+  .hero-content {
+    text-align: left !important;
+    max-width: 590px !important;
+    padding: 28px 36px 34px !important;
+    margin: 0 !important;
+  }
+  .series-tag {
+    font-size: 12px !important;
+    letter-spacing: 0.1em;
+    margin-bottom: 6px;
+  }
+  .hero-title {
+    font-size: 38px !important;
+    line-height: 1.12 !important;
+    margin-bottom: 10px !important;
+  }
+  .hero-desc-preview {
+    font-size: 14px !important;
+    line-height: 1.58 !important;
+    -webkit-line-clamp: 3 !important;
+    margin-bottom: 20px !important;
+    max-width: 520px;
+  }
+  .hero-actions {
+    display: inline-flex !important;
+    grid-template-columns: none !important;
+    align-items: center;
+    gap: 12px !important;
+    width: auto !important;
+  }
+  .hero-actions > * {
+    min-width: 170px;
+    padding-left: 22px !important;
+    padding-right: 22px !important;
+    min-height: 46px;
+    font-size: 14px !important;
+  }
+
+  /* 5. VIP Club Promo Card & Search Bar */
+  #home-view > *:has(#vip-card-title) {
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    border-radius: 20px !important;
+  }
+  .search-wrapper {
+    padding: 4px 0 24px !important;
+    max-width: 680px;
+    margin: 0 auto !important;
+  }
+  .search-box {
+    border-radius: 16px !important;
+    min-height: 48px;
+  }
+
+  /* 6. Sections & Multi-Column Drama Grid (4 cols at 820px, 5 cols at 1160px) */
+  .section {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    margin-top: 26px !important;
+  }
+  .section-header-row {
+    margin-bottom: 18px !important;
+  }
+  .section-heading {
+    font-size: 21px !important;
+    letter-spacing: -0.01em;
+  }
+  .drama-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 18px !important;
+  }
+  .poster-card {
+    border-radius: 18px !important;
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease, border-color 0.26s ease !important;
+  }
+  .poster-card:hover {
+    transform: translateY(-6px) scale(1.02) !important;
+    z-index: 4;
+  }
+  
+  /* Auto-detected Novel/Song/Catalog 2-col grids -> 3-4 cols on PC */
+  body .hh-dux-mood-grid,
+  body .hh-blw-vault-grid,
+  body .hh-blw-team-grid,
+  body .hh-ex-gal-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 18px !important;
+  }
+
+  /* 7. Drama Detail View & Multi-Column Episode Grid */
+  .detail-hero {
+    height: 380px !important;
+    border-radius: 24px !important;
+    margin-top: 10px !important;
+    overflow: hidden !important;
+    padding: 28px 36px !important;
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.65);
+  }
+  .detail-title {
+    font-size: 34px !important;
+    line-height: 1.15 !important;
+  }
+  .detail-desc {
+    max-width: 840px;
+    font-size: 14.5px !important;
+    line-height: 1.65 !important;
+  }
+  .episodes-bar {
+    margin-top: 22px !important;
+    margin-bottom: 16px !important;
+  }
+  .ep-list {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+  }
+  .ep-row {
+    margin: 0 !important;
+    transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease !important;
+  }
+  .ep-row:hover {
+    transform: translateY(-2px);
+    border-color: rgba(238, 93, 183, 0.55) !important;
+  }
+
+  /* 8. Trailer Video Wall & Open-Book Novel Wall Proportions */
+  body #hh-trailer-wall-section {
+    max-width: 980px !important;
+    margin: 26px auto !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+  body #hh-trailer-wall-section .hh-tw-card {
+    width: 100% !important;
+    max-width: 780px !important;
+  }
+  body #hh-trailer-wall-section .hh-tw-card.is-portrait {
+    max-width: 340px !important;
+  }
+  body #hh-trailer-wall-section .hh-tw-media,
+  body #hh-trailer-wall-section .hh-tw-video {
+    max-height: 450px !important;
+  }
+  body #hh-tw-lightbox .hh-tw-modal-box {
+    max-width: 880px !important;
+    width: 88vw !important;
+    border-radius: 22px !important;
+    padding: 18px 22px !important;
+  }
+  body #hh-tw-lightbox .hh-tw-modal-video {
+    max-height: 70vh !important;
+  }
+
+  body #hh-nvx-wall-section .hh-bk-desk {
+    max-width: 860px !important;
+  }
+  body #hh-nvx-wall-section .hh-bk-page {
+    max-height: 480px !important;
+  }
+
+  /* 9. Engagement Hub, Sunday Billboard & Short Dramas */
+  body #hh-engagement-hub,
+  body #hh-sunday-billboard-section,
+  body #hh-short-dramas-section,
+  body #hh-novels-section {
+    max-width: 100% !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+
+  /* 10. Desktop Right-Docked Panels for VIP Live Chat & Hima Assistant */
+  body #hh-vc-modal {
+    justify-content: flex-end !important;
+    align-items: flex-end !important;
+    padding: 22px !important;
+    backdrop-filter: blur(8px);
+  }
+  body #hh-vc-modal > div:first-child {
+    width: min(460px, 92vw) !important;
+    max-width: 460px !important;
+    height: min(86vh, 760px) !important;
+    max-height: 86vh !important;
+    border-radius: 22px !important;
+    border: 1px solid rgba(238, 93, 183, 0.35) !important;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78) !important;
+    overflow: hidden !important;
+  }
+
+  body #hh-hima-backdrop {
+    justify-content: flex-end !important;
+    align-items: flex-end !important;
+    padding: 22px !important;
+    backdrop-filter: blur(6px);
+  }
+  body #hh-hima-backdrop > div:first-child {
+    width: min(450px, 92vw) !important;
+    max-width: 450px !important;
+    height: min(84vh, 720px) !important;
+    max-height: 84vh !important;
+    border-radius: 22px !important;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78) !important;
+  }
+  body #hh-hima-fab {
+    right: 26px !important;
+    bottom: 26px !important;
+    transition: transform 0.22s ease, box-shadow 0.22s ease !important;
+  }
+  body #hh-hima-fab:hover {
+    transform: translateY(-3px) scale(1.04) !important;
+  }
+
+  /* 11. Cinema Video Player Framing on Large Monitors */
+  body #hh-vp-overlay {
+    background: #04020a !important;
+  }
+  body #hh-vp-video {
+    max-width: 100vw !important;
+    max-height: 100vh !important;
+    object-fit: contain !important;
+  }
+  body #hh-vp-overlay .hh-vp-topbar {
+    max-width: 1220px;
+    left: 0 !important;
+    right: 0 !important;
+    margin: 0 auto !important;
+    padding-left: 24px !important;
+    padding-right: 24px !important;
+  }
+
+  /* 12. Age Gate, Login Modals & Novel Reader Comfort Width */
+  .age-gate-card {
+    max-width: 480px !important;
+    padding: 28px 28px !important;
+    border-radius: 24px !important;
+  }
+  body #hh-easy-tg-login-modal > div,
+  body #hh-archive-pass-required-modal > div {
+    max-width: 460px !important;
+    border-radius: 22px !important;
+  }
+  body .hh-nr-shell,
+  body .hh-nr-modal-box,
+  body .hh-nr-reader-wrap {
+    max-width: 920px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+
+  /* 13. Structured Desktop Footer */
+  .app-footer {
+    max-width: 1240px !important;
+    margin: 48px auto 0 !important;
+    border-radius: 24px 24px 0 0 !important;
+    padding: 30px 36px 36px !important;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: none;
+  }
+  .footer-ai-box {
+    max-width: 720px;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+  .footer-legal {
+    max-width: 720px !important;
+    font-size: 11.5px !important;
+  }
+}
+
+@media (min-width: 1160px) {
+  .drama-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 20px !important;
+  }
+  .ep-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 16px !important;
+  }
+  .hero-card {
+    min-height: 470px !important;
+    max-height: 530px !important;
+  }
+  .hero-title {
+    font-size: 44px !important;
+  }
+  
+  body .hh-dux-mood-grid,
+  body .hh-blw-vault-grid,
+  body .hh-blw-team-grid,
+  body .hh-ex-gal-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 20px !important;
+  }
+}
