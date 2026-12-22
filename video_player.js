@@ -1342,10 +1342,11 @@
       statusBox.style.display = "none";
       clearSlowBufferTimer();
     });
-    // === HH_FUP_SMOOTH_ENGINE_V1 (Two-Button 360p FUP | HD + Error-Screen Guard) ===
+    // === HH_FUP_SMOOTH_ENGINE_V1 (HLS .m3u8 + .ts 360p FUP + Two-Button Switch) ===
     try {
     (function setupFupSmoothEngine() {
       const FUP_PREF_KEY = "hh_vp_fup_mode_v1";
+      const HLS_CDN = "https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js";
       const btn360 = ov.querySelector("#hh-vp-q-360");
       const btnHd = ov.querySelector("#hh-vp-q-hd");
       const subEl = ov.querySelector(".hh-vp-sub");
@@ -1364,14 +1365,16 @@
 
       let hdStreamUrl = "";
       let fupMode = false;
+      let fupStarting = false;
       let fupBaseOffset = 0;
-      let fupSwitching = false;
-      let fupFailCount = 0;
+      let fupSessionId = "";
+      let hlsInstance = null;
+      let switchSeq = 0;
       let stallTimer = null;
       let reconnectTimer = null;
       let retryCount = 0;
       let lastLiveTime = 0;
-      let fupServerReady = window.__HH_FUP_READY__ !== false;
+      let fupServerReady = window.__HH_FUP_HLS_READY__ !== false;
 
       let st = document.getElementById("hh-vp-fup-css");
       if (!st) {
@@ -1386,7 +1389,7 @@
           gap: 2px;
           padding: 2px;
           border-radius: 999px;
-          background: rgba(12, 7, 26, 0.80);
+          background: rgba(12, 7, 26, 0.82);
           border: 1px solid rgba(255, 255, 255, 0.22);
           backdrop-filter: blur(8px);
           -webkit-backdrop-filter: blur(8px);
@@ -1444,18 +1447,54 @@
       toastEl.className = "hh-vp-fup-toast";
       ov.appendChild(toastEl);
       let toastTimer = null;
-      function showFupToast(msg, ms = 2600) {
+      function showFupToast(msg, ms = 2500) {
         toastEl.textContent = msg;
         toastEl.classList.add("show");
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => toastEl.classList.remove("show"), ms);
       }
 
+      // Bandwidth guard: pause any background trailer or song player
       document.querySelectorAll("video, audio").forEach((m) => {
         if (m && m !== vid && !m.paused) {
           try { m.pause(); } catch {}
         }
       });
+
+      function ensureHlsLib() {
+        if (window.Hls) return Promise.resolve(window.Hls);
+        if (window.__HH_HLS_PROMISE__) return window.__HH_HLS_PROMISE__;
+        window.__HH_HLS_PROMISE__ = new Promise((resolve) => {
+          const s = document.createElement("script");
+          s.src = HLS_CDN;
+          s.async = true;
+          s.onload = () => resolve(window.Hls || null);
+          s.onerror = () => resolve(null);
+          document.head.appendChild(s);
+        });
+        return window.__HH_HLS_PROMISE__;
+      }
+
+      function destroyHlsOnly() {
+        if (hlsInstance) {
+          try { hlsInstance.destroy(); } catch {}
+          hlsInstance = null;
+        }
+      }
+
+      function stopRemoteHlsSession(sidToStop) {
+        const sid = sidToStop || fupSessionId;
+        if (!sid) return;
+        if (sid === fupSessionId) fupSessionId = "";
+        const stopUrl = `${BRIDGE_BASE}/api/stream/fup/hls/stop?sid=${encodeURIComponent(sid)}`;
+        try {
+          if (navigator.sendBeacon) {
+            navigator.sendBeacon(stopUrl);
+            return;
+          }
+        } catch {}
+        fetch(stopUrl, { method: "POST", keepalive: true }).catch(() => {});
+      }
 
       function toRelativeStreamPath(urlStr) {
         try {
@@ -1478,44 +1517,140 @@
       }
 
       function captureHdUrl() {
-        const cur = vid.currentSrc || vid.getAttribute("src") || "";
+        const cur = vid.getAttribute("src") || vid.currentSrc || "";
         if (cur && !cur.includes("/api/stream/fup") && cur.includes("/api/stream/")) {
           hdStreamUrl = cur;
         }
       }
 
-      function startFupAt(sec, silent) {
+      async function startHlsAt(sec, silent) {
         captureHdUrl();
         const rel = toRelativeStreamPath(hdStreamUrl);
-        if (!rel || fupSwitching) return false;
-        const startSec = Math.max(0, Number(sec || 0));
-        const targetUrl = `${BRIDGE_BASE}/api/stream/fup?src=${encodeURIComponent(rel)}&t=${startSec.toFixed(1)}&q=360`;
-        if (fupMode && (vid.getAttribute("src") || "") === targetUrl) return true;
+        if (!rel) return false;
 
-        fupSwitching = true;
+        const mySeq = ++switchSeq;
+        const startSec = Math.max(0, Number(sec || 0));
+        const prevSid = fupSessionId;
+
+        fupStarting = true;
         fupMode = true;
-        vid.dataset.hhFupActive = "1";
         fupBaseOffset = startSec;
+        vid.dataset.hhFupActive = "1";
         updateQualityUI(true);
 
-        vid.src = targetUrl;
-        vid.load();
-        vid.play().catch(() => {});
-        setTimeout(() => { fupSwitching = false; }, 650);
-
+        destroyHlsOnly();
+        try { vid.pause(); } catch {}
+        if (statusBox) statusBox.style.display = "flex";
         if (!silent) {
-          showFupToast(si ? "\u26a1 360p FUP \u0dc3\u0d9a\u0dca\u200d\u0dbb\u0dd3\u0dba\u0dba\u0dd2" : "\u26a1 360p FUP Active");
+          showFupToast(si ? "\u26a1 360p FUP \u0dc3\u0dd6\u0daf\u0dcf\u0db1\u0db8\u0dca \u0dc0\u0dd9\u0db8\u0dd2\u0db1\u0dca..." : "\u26a1 Starting 360p FUP...", 3000);
         }
-        return true;
+
+        try {
+          const startUrl = `${BRIDGE_BASE}/api/stream/fup/hls/start?src=${encodeURIComponent(rel)}&t=${startSec.toFixed(1)}&q=360&prev=${encodeURIComponent(prevSid)}`;
+          const [resp, HlsLib] = await Promise.all([
+            fetch(startUrl),
+            ensureHlsLib()
+          ]);
+          const data = await resp.json().catch(() => ({}));
+
+          if (mySeq !== switchSeq || !ov.isConnected || pref !== "1") {
+            if (data && data.sid) stopRemoteHlsSession(data.sid);
+            fupStarting = false;
+            return false;
+          }
+
+          if (!resp.ok || !data || !data.ok || !data.playlistUrl) {
+            fupStarting = false;
+            const errNote = (data && data.error) ? String(data.error).slice(0, 42) : `HTTP ${resp.status}`;
+            console.warn("[HH FUP-HLS] start failed:", errNote);
+            restoreHdAt(startSec, si ? "360p \u0d9a\u0dcf\u0dbb\u0dca\u0dba\u0db6\u0dc4\u0dd4\u0dbd\u0dba\u0dd2 \u2014 HD \u0dc0\u0dd0\u0da9" : `360p busy (${errNote}) - HD`);
+            return false;
+          }
+
+          fupSessionId = data.sid || "";
+          const fullPlUrl = data.playlistUrl.startsWith("http")
+            ? data.playlistUrl
+            : `${BRIDGE_BASE}${data.playlistUrl}`;
+
+          if (HlsLib && typeof HlsLib.isSupported === "function" && HlsLib.isSupported()) {
+            const hls = new HlsLib({
+              lowLatencyMode: false,
+              enableWorker: true,
+              maxBufferLength: 24,
+              maxMaxBufferLength: 45,
+              backBufferLength: 20,
+              manifestLoadingTimeOut: 15000,
+              manifestLoadingMaxRetry: 6,
+              manifestLoadingRetryDelay: 1000,
+              fragLoadingTimeOut: 20000,
+              fragLoadingMaxRetry: 6,
+              fragLoadingRetryDelay: 1000
+            });
+            hlsInstance = hls;
+            let netRetries = 0;
+            let medRetries = 0;
+
+            hls.on(HlsLib.Events.MANIFEST_PARSED, () => {
+              if (mySeq !== switchSeq || !ov.isConnected) return;
+              fupStarting = false;
+              vid.play().catch(() => {});
+              if (!silent) {
+                showFupToast(si ? "\u26a1 360p FUP \u0dc3\u0d9a\u0dca\u200d\u0dbb\u0dd3\u0dba\u0dba\u0dd2" : "\u26a1 360p FUP Active");
+              }
+            });
+
+            hls.on(HlsLib.Events.ERROR, (ev, errData) => {
+              if (mySeq !== switchSeq || !errData || !errData.fatal) return;
+              if (errData.type === HlsLib.ErrorTypes.NETWORK_ERROR && netRetries < 4) {
+                netRetries += 1;
+                hls.startLoad();
+              } else if (errData.type === HlsLib.ErrorTypes.MEDIA_ERROR && medRetries < 2) {
+                medRetries += 1;
+                hls.recoverMediaError();
+              } else {
+                const curAbs = fupBaseOffset + (vid.currentTime || 0);
+                restoreHdAt(curAbs, si ? "360p \u0d9a\u0dcf\u0dbb\u0dca\u0dba\u0db6\u0dc4\u0dd4\u0dbd\u0dba\u0dd2 \u2014 HD \u0dc0\u0dd0\u0da9" : "360p error - playing HD");
+              }
+            });
+
+            hls.loadSource(fullPlUrl);
+            hls.attachMedia(vid);
+            return true;
+          }
+
+          if (vid.canPlayType("application/vnd.apple.mpegurl")) {
+            vid.src = fullPlUrl;
+            vid.load();
+            fupStarting = false;
+            vid.play().catch(() => {});
+            if (!silent) {
+              showFupToast(si ? "\u26a1 360p FUP \u0dc3\u0d9a\u0dca\u200d\u0dbb\u0dd3\u0dba\u0dba\u0dd2" : "\u26a1 360p FUP Active");
+            }
+            return true;
+          }
+
+          fupStarting = false;
+          restoreHdAt(startSec, "HLS unsupported - playing HD");
+          return false;
+        } catch (err) {
+          fupStarting = false;
+          if (mySeq === switchSeq && ov.isConnected) {
+            restoreHdAt(startSec, si ? "360p \u0d9a\u0dcf\u0dbb\u0dca\u0dba\u0db6\u0dc4\u0dd4\u0dbd\u0dba\u0dd2 \u2014 HD \u0dc0\u0dd0\u0da9" : "360p unavailable - HD");
+          }
+          return false;
+        }
       }
 
       function restoreHdAt(sec, customMsg) {
-        if (!hdStreamUrl || fupSwitching) return;
+        if (!hdStreamUrl) return;
         const target = Math.max(0, Number(sec || 0));
-        fupSwitching = true;
+        switchSeq += 1;
+        fupStarting = false;
         fupMode = false;
-        vid.dataset.hhFupActive = "0";
         fupBaseOffset = 0;
+        vid.dataset.hhFupActive = "0";
+        destroyHlsOnly();
+        stopRemoteHlsSession();
         updateQualityUI(false);
 
         vid.src = hdStreamUrl;
@@ -1524,10 +1659,8 @@
           vid.removeEventListener("loadedmetadata", onMeta);
           try { if (target > 1) vid.currentTime = target; } catch {}
           vid.play().catch(() => {});
-          fupSwitching = false;
         };
         vid.addEventListener("loadedmetadata", onMeta);
-        setTimeout(() => { fupSwitching = false; }, 1200);
         showFupToast(customMsg || (si ? "\ud83c\udfac HD \u0db4\u0dca\u200d\u0dbb\u0dc0\u0dcf\u0dc4\u0dba\u0da7 \u0db8\u0dcf\u0dbb\u0dd4 \u0dc0\u0dd2\u0dba" : "\ud83c\udfac Switched to HD"));
       }
 
@@ -1537,14 +1670,14 @@
       fetch(`${BRIDGE_BASE}/api/stream/fup/status`)
         .then((r) => r.json())
         .then((d) => {
-          fupServerReady = Boolean(d && d.available);
-          window.__HH_FUP_READY__ = fupServerReady;
+          fupServerReady = Boolean(d && d.available && d.mode === "hls");
+          window.__HH_FUP_HLS_READY__ = fupServerReady;
           if (!fupServerReady) {
             fupMode = false;
             vid.dataset.hhFupActive = "0";
             updateQualityUI(false);
-          } else if (pref === "1" && !fupMode && hdStreamUrl && (vid.currentTime || 0) < 3) {
-            startFupAt(0, true);
+          } else if (pref === "1" && !fupMode && !fupStarting && hdStreamUrl && (vid.currentTime || 0) < 3) {
+            startHlsAt(0, true);
           }
         })
         .catch(() => {});
@@ -1553,14 +1686,12 @@
         btn360.addEventListener("click", (ev) => {
           ev.stopPropagation();
           captureHdUrl();
-          if (fupMode) return;
+          if (fupMode || fupStarting) return;
           pref = "1";
-          fupFailCount = 0;
           try { localStorage.setItem(FUP_PREF_KEY, "1"); } catch {}
-          updateQualityUI(true);
           const curAbs = vid.currentTime || 0;
-          if (!startFupAt(curAbs, false)) {
-            showFupToast(si ? "\u26a1 360p \u0dc3\u0dd6\u0daf\u0dcf\u0db1\u0db8\u0dca \u0dc0\u0dd9\u0db8\u0dd2\u0db1\u0dca..." : "\u26a1 Preparing 360p FUP...");
+          if (!startHlsAt(curAbs, false)) {
+            showFupToast(si ? "\u26a1 360p FUP \u0dc3\u0dd6\u0daf\u0dcf\u0db1\u0db8\u0dca \u0dc0\u0dd9\u0db8\u0dd2\u0db1\u0dca..." : "\u26a1 Preparing 360p FUP...");
           }
         });
       }
@@ -1569,12 +1700,11 @@
         btnHd.addEventListener("click", (ev) => {
           ev.stopPropagation();
           captureHdUrl();
-          if (!fupMode && pref === "0") return;
+          if (!fupMode && !fupStarting && pref === "0") return;
           pref = "0";
-          fupFailCount = 0;
           try { localStorage.setItem(FUP_PREF_KEY, "0"); } catch {}
           const curAbs = fupMode ? (fupBaseOffset + (vid.currentTime || 0)) : (vid.currentTime || 0);
-          if (fupMode && hdStreamUrl) {
+          if ((fupMode || fupStarting) && hdStreamUrl) {
             restoreHdAt(curAbs);
           } else {
             vid.dataset.hhFupActive = "0";
@@ -1584,20 +1714,32 @@
         });
       }
 
+      // Smart ?10s skip in HLS: seek instantly inside buffered segments, or re-anchor if beyond
       const backBtn = ov.querySelector("#hh-vp-back10");
       const fwdBtn = ov.querySelector("#hh-vp-fwd10");
       if (backBtn) {
         backBtn.addEventListener("click", (ev) => {
           if (!fupMode) return;
           ev.stopImmediatePropagation();
-          startFupAt(Math.max(0, fupBaseOffset + (vid.currentTime || 0) - 10), true);
+          const localT = vid.currentTime || 0;
+          if (localT >= 10 || fupBaseOffset <= 0) {
+            try { vid.currentTime = Math.max(0, localT - 10); } catch {}
+          } else {
+            startHlsAt(Math.max(0, fupBaseOffset + localT - 10), true);
+          }
         }, true);
       }
       if (fwdBtn) {
         fwdBtn.addEventListener("click", (ev) => {
           if (!fupMode) return;
           ev.stopImmediatePropagation();
-          startFupAt(Math.max(0, fupBaseOffset + (vid.currentTime || 0) + 10), true);
+          const localT = vid.currentTime || 0;
+          const dur = Number.isFinite(vid.duration) ? vid.duration : 0;
+          if (dur > localT + 12) {
+            try { vid.currentTime = localT + 10; } catch {}
+          } else {
+            startHlsAt(fupBaseOffset + localT + 10, true);
+          }
         }, true);
       }
 
@@ -1609,25 +1751,29 @@
       }
 
       function armWatchdog() {
-        if (!ov.isConnected || vid.paused || vid.ended) return;
+        if (!ov.isConnected || vid.paused || vid.ended || fupStarting) return;
         clearWatchdog();
         const frozenAt = vid.currentTime || 0;
 
         stallTimer = setTimeout(() => {
-          if (!ov.isConnected || vid.paused || vid.ended) return;
-          if (Math.abs((vid.currentTime || 0) - frozenAt) < 0.15 && !fupMode && vid.readyState >= 2) {
-            try { vid.currentTime = Math.max(0, frozenAt + 0.05); } catch {}
-            vid.play().catch(() => {});
+          if (!ov.isConnected || vid.paused || vid.ended || fupStarting) return;
+          if (Math.abs((vid.currentTime || 0) - frozenAt) < 0.15) {
+            if (fupMode && hlsInstance) {
+              try { hlsInstance.startLoad(); } catch {}
+            } else if (!fupMode && vid.readyState >= 2) {
+              try { vid.currentTime = Math.max(0, frozenAt + 0.05); } catch {}
+              vid.play().catch(() => {});
+            }
           }
-        }, 5000);
+        }, 5500);
 
         reconnectTimer = setTimeout(() => {
-          if (!ov.isConnected || vid.paused || vid.ended) return;
+          if (!ov.isConnected || vid.paused || vid.ended || fupStarting) return;
           if (Math.abs((vid.currentTime || 0) - frozenAt) < 0.15 && retryCount < 3) {
             retryCount += 1;
             const resumeSec = fupMode ? (fupBaseOffset + frozenAt) : frozenAt;
             if (fupMode) {
-              startFupAt(resumeSec, true);
+              startHlsAt(resumeSec, true);
             } else {
               captureHdUrl();
               if (hdStreamUrl) {
@@ -1643,20 +1789,20 @@
               }
             }
           }
-        }, 10000);
+        }, 12000);
       }
 
       vid.addEventListener("loadstart", () => {
         captureHdUrl();
-        if (pref === "1" && fupServerReady && !fupMode && !fupSwitching && hdStreamUrl && (vid.currentTime || 0) < 2) {
-          startFupAt(0, true);
+        if (pref === "1" && fupServerReady && !fupMode && !fupStarting && hdStreamUrl && (vid.currentTime || 0) < 2) {
+          startHlsAt(0, true);
         }
       });
 
       vid.addEventListener("loadedmetadata", () => {
         captureHdUrl();
-        if (pref === "1" && fupServerReady && !fupMode && !fupSwitching && hdStreamUrl && (vid.currentTime || 0) < 2) {
-          startFupAt(0, true);
+        if (pref === "1" && fupServerReady && !fupMode && !fupStarting && hdStreamUrl && (vid.currentTime || 0) < 2) {
+          startHlsAt(0, true);
         } else {
           updateQualityUI(fupMode);
         }
@@ -1669,7 +1815,6 @@
         if (Math.abs(nowT - lastLiveTime) > 0.25) {
           lastLiveTime = nowT;
           retryCount = 0;
-          fupFailCount = 0;
           clearWatchdog();
         }
       });
@@ -1677,22 +1822,30 @@
       vid.addEventListener("pause", clearWatchdog);
 
       vid.addEventListener("error", () => {
-        if (!fupMode || !hdStreamUrl) return;
-        fupFailCount += 1;
-        if (fupFailCount < 2) {
-          const curAbs = fupBaseOffset + (vid.currentTime || 0);
-          setTimeout(() => {
-            if (ov.isConnected && pref === "1") startFupAt(curAbs, true);
-          }, 900);
-          return;
-        }
+        if (!fupMode || fupStarting || !hdStreamUrl) return;
         const curAbs = fupBaseOffset + (vid.currentTime || 0);
-        fupSwitching = false;
-        restoreHdAt(curAbs, si ? "360p \u0d9a\u0dcf\u0dbb\u0dca\u0dba\u0db6\u0dc4\u0dd4\u0dbd\u0dba\u0dd2 \u2014 HD \u0dc0\u0dd0\u0da9" : "360p unavailable - playing HD");
+        restoreHdAt(curAbs, si ? "360p \u0d9a\u0dcf\u0dbb\u0dca\u0dba\u0db6\u0dc4\u0dd4\u0dbd\u0dba\u0dd2 \u2014 HD \u0dc0\u0dd0\u0da9" : "360p error - playing HD");
       });
+
+      // Clean up FFmpeg session immediately when player overlay is closed
+      function cleanupFupPlayer() {
+        switchSeq += 1;
+        clearWatchdog();
+        destroyHlsOnly();
+        stopRemoteHlsSession();
+      }
+      const closeBtn = ov.querySelector("#hh-vp-close");
+      if (closeBtn) closeBtn.addEventListener("click", cleanupFupPlayer);
+      const rmObs = new MutationObserver(() => {
+        if (!ov.isConnected) {
+          cleanupFupPlayer();
+          rmObs.disconnect();
+        }
+      });
+      if (document.body) rmObs.observe(document.body, { childList: true });
     })();
     } catch (fupErr) {
-      console.warn("[HH FUP Engine]", fupErr);
+      console.warn("[HH FUP-HLS Engine]", fupErr);
     }
 
     function showErrorState(msgSi, msgEn, showVipBtn, errCode = "") {
