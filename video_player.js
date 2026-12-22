@@ -1352,6 +1352,7 @@
       let stallEvents = 0;
       let lastLiveTime = 0;
       let fupServerReady = Boolean(window.__HH_FUP_READY__);
+      let autoFupApplied = false;
 
       // 1. Style quality button & recovery toast once
       if (!document.getElementById("hh-vp-fup-css")) {
@@ -1459,6 +1460,7 @@
         const rel = toRelativeStreamPath(hdStreamUrl);
         if (!rel) return false;
         fupMode = true;
+        autoFupApplied = true;
         fupBaseOffset = Math.max(0, Number(sec || 0));
         updateQBtn();
         qBtn && qBtn.classList.remove("is-suggest");
@@ -1494,7 +1496,7 @@
           .then((d) => {
             fupServerReady = Boolean(d && d.available);
             window.__HH_FUP_READY__ = fupServerReady;
-            if (fupServerReady && (localStorage.getItem(FUP_PREF_KEY) === "1" || isSlowNetwork())) {
+            if (fupServerReady && (localStorage.getItem(FUP_PREF_KEY) !== "0")) {
               setTimeout(() => {
                 if (!ov.isConnected || fupMode) return;
                 captureHdUrl();
@@ -1503,7 +1505,7 @@
             }
           })
           .catch(() => {});
-      } else if (fupServerReady && (localStorage.getItem(FUP_PREF_KEY) === "1" || isSlowNetwork())) {
+      } else if (fupServerReady && (localStorage.getItem(FUP_PREF_KEY) !== "0")) {
         setTimeout(() => {
           if (!ov.isConnected || fupMode) return;
           captureHdUrl();
@@ -1607,7 +1609,13 @@
         }, 9500);
       }
 
-      vid.addEventListener("loadedmetadata", captureHdUrl);
+      vid.addEventListener("loadedmetadata", () => {
+        captureHdUrl();
+        if (!autoFupApplied && !fupMode && fupServerReady && localStorage.getItem(FUP_PREF_KEY) !== "0" && hdStreamUrl) {
+          autoFupApplied = true;
+          startFupAt(vid.currentTime || 0);
+        }
+      });
       vid.addEventListener("waiting", armWatchdog);
       vid.addEventListener("stalled", armWatchdog);
       vid.addEventListener("timeupdate", () => {
