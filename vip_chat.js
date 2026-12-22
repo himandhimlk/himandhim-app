@@ -95,23 +95,24 @@
       #hh-vc-fab {
         position: fixed;
         left: 12px;
-        bottom: calc(74px + env(safe-area-inset-bottom, 0px));
-        z-index: 8800;
+        bottom: calc(118px + env(safe-area-inset-bottom, 0px));
+        z-index: 8850;
         display: inline-flex;
         align-items: center;
-        gap: 7px;
-        padding: 9px 13px;
+        gap: 6px;
+        padding: 7px 11px;
         border-radius: 999px;
         border: 1px solid rgba(238, 93, 183, 0.55);
         background: linear-gradient(135deg, rgba(22, 11, 42, 0.94), rgba(10, 22, 34, 0.94));
         color: #ffffff;
-        font-size: 12px;
+        font-size: 11.5px;
         font-weight: 800;
+        line-height: 1.2;
         cursor: pointer;
-        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72), 0 0 18px rgba(238, 93, 183, 0.32);
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.72), 0 0 16px rgba(238, 93, 183, 0.30);
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
-        transition: transform 0.16s ease, box-shadow 0.2s ease;
+        transition: transform 0.16s ease, bottom 0.2s ease, box-shadow 0.2s ease;
       }
       #hh-vc-fab:active { transform: scale(0.95); }
       .hhvc-live-dot {
@@ -1058,15 +1059,59 @@
     updateFabBadge();
   }
 
+  function positionFabSafely() {
+    const fab = document.getElementById("hh-vc-fab");
+    if (!fab) return;
+    const vh = window.innerHeight || 0;
+    if (!vh) return;
+    let minTop = Infinity;
+
+    const nodes = document.querySelectorAll("button, a, div");
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (!el || el === fab || el.id === "hh-vc-modal" || el.closest("#hh-vc-modal")) continue;
+      const st = window.getComputedStyle(el);
+      if (!st || st.position !== "fixed" || st.display === "none" || st.visibility === "hidden") continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+
+      // Detect floating pills in bottom-left corner (e.g., BL World pill)
+      const isLeftPill = r.left < 120 && r.width >= 40 && r.width <= 260 && r.height >= 20 && r.height <= 90 && r.bottom > vh - 220 && r.top > vh * 0.5;
+      // Also clear the Spotify mini-player dock if it is open
+      const isMiniPlayer = el.id === "hh-spotify-miniplayer" && r.height > 20;
+      if (isLeftPill || isMiniPlayer) {
+        if (r.top < minTop) minTop = r.top;
+      }
+    }
+
+    if (Number.isFinite(minTop)) {
+      const targetBottom = Math.max(74, Math.round(vh - minTop + 10));
+      fab.style.bottom = targetBottom + "px";
+    }
+  }
+
   function mountFab() {
     injectStyles();
-    if (document.getElementById("hh-vc-fab")) return;
+    if (document.getElementById("hh-vc-fab")) {
+      positionFabSafely();
+      return;
+    }
     const fab = document.createElement("button");
     fab.type = "button";
     fab.id = "hh-vc-fab";
     fab.innerHTML = `<span class="hhvc-live-dot"></span><span>\ud83d\udcac VIP Chat</span><span class="hhvc-fab-cnt"></span><span class="hhvc-unread-pill">0</span>`;
     fab.onclick = openLounge;
     document.body.appendChild(fab);
+
+    positionFabSafely();
+    setTimeout(positionFabSafely, 350);
+    setTimeout(positionFabSafely, 1200);
+    window.addEventListener("resize", positionFabSafely);
+    const obs = new MutationObserver(() => {
+      clearTimeout(window.__hhVcPosTimer);
+      window.__hhVcPosTimer = setTimeout(positionFabSafely, 120);
+    });
+    obs.observe(document.body, { childList: true });
   }
 
   window.openVipChatLounge = openLounge;
