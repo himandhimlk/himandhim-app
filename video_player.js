@@ -844,7 +844,10 @@
           </div>
           <div class="hh-vp-top-actions">
             <button type="button" class="hh-vp-icon-btn" id="hh-vp-lock" title="Lock screen">🔓</button>
-            <button type="button" class="hh-vp-icon-btn" id="hh-vp-quality" title="Switch HD / FUP 360p Data Saver">HD</button>
+            <div class="hh-vp-q-switch" id="hh-vp-q-switch" role="group" aria-label="Video quality">
+              <button type="button" class="hh-vp-q-opt" id="hh-vp-q-360" title="Data Saver 360p FUP">⚡ 360p FUP</button>
+              <button type="button" class="hh-vp-q-opt" id="hh-vp-q-hd" title="Full HD Stream">• HD</button>
+            </div>
             <button type="button" class="hh-vp-icon-btn" id="hh-vp-tg-fallback" title="Open in Telegram">↗️ TG</button>
             <button type="button" class="hh-vp-icon-btn" id="hh-vp-close" title="Close">✕</button>
           </div>
@@ -1339,11 +1342,12 @@
       statusBox.style.display = "none";
       clearSlowBufferTimer();
     });
-    // === HH_FUP_SMOOTH_ENGINE_V1 (Verified Sticky 360p/HD + Live Quality Status) ===
+    // === HH_FUP_SMOOTH_ENGINE_V1 (Two-Button 360p FUP | HD Toggle + Sticky Default) ===
     try {
     (function setupFupSmoothEngine() {
       const FUP_PREF_KEY = "hh_vp_fup_mode_v1";
-      const qBtn = ov.querySelector("#hh-vp-quality");
+      const btn360 = ov.querySelector("#hh-vp-q-360");
+      const btnHd = ov.querySelector("#hh-vp-q-hd");
       const subEl = ov.querySelector(".hh-vp-sub");
       const baseSubText = subEl ? subEl.textContent.trim() : "";
 
@@ -1369,59 +1373,88 @@
       let lastLiveTime = 0;
       let fupServerReady = window.__HH_FUP_READY__ !== false;
 
-      if (!document.getElementById("hh-vp-fup-css")) {
-        const st = document.createElement("style");
+      let st = document.getElementById("hh-vp-fup-css");
+      if (!st) {
+        st = document.createElement("style");
         st.id = "hh-vp-fup-css";
-        st.textContent = `
-          #hh-vp-quality {
-            font-size: 11px !important;
-            font-weight: 900 !important;
-            letter-spacing: 0.03em;
-            padding: 0 9px !important;
-            width: auto !important;
-            min-width: 48px;
-            border-radius: 999px !important;
-          }
-          #hh-vp-quality.is-fup {
-            background: linear-gradient(135deg, rgba(46, 230, 214, 0.28), rgba(238, 93, 183, 0.28)) !important;
-            border-color: #2ee6d6 !important;
-            color: #9ff8ef !important;
-          }
-          .hh-vp-fup-toast {
-            position: absolute;
-            left: 50%;
-            top: 64px;
-            transform: translateX(-50%);
-            z-index: 45;
-            padding: 6px 13px;
-            border-radius: 999px;
-            background: rgba(12, 7, 26, 0.90);
-            border: 1px solid rgba(46, 230, 214, 0.55);
-            color: #dffaf7;
-            font-size: 11.5px;
-            font-weight: 800;
-            white-space: nowrap;
-            pointer-events: none;
-            opacity: 0;
-            transition: opacity 0.22s ease;
-          }
-          .hh-vp-fup-toast.show { opacity: 1; }
-        `;
         document.head.appendChild(st);
       }
+      st.textContent = `
+        .hh-vp-q-switch {
+          display: inline-flex;
+          align-items: center;
+          gap: 2px;
+          padding: 2px;
+          border-radius: 999px;
+          background: rgba(12, 7, 26, 0.78);
+          border: 1px solid rgba(255, 255, 255, 0.20);
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
+          flex-shrink: 0;
+        }
+        .hh-vp-q-opt {
+          border: none;
+          background: transparent;
+          color: rgba(255, 255, 255, 0.62);
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 0.02em;
+          padding: 4px 7px;
+          border-radius: 999px;
+          cursor: pointer;
+          white-space: nowrap;
+          line-height: 1.1;
+          transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+        }
+        #hh-vp-q-360.is-active {
+          background: linear-gradient(135deg, #1fd1c3, #2b82f6);
+          color: #04131c;
+          box-shadow: 0 0 12px rgba(46, 230, 214, 0.55);
+        }
+        #hh-vp-q-hd.is-active {
+          background: linear-gradient(135deg, #ee5db7, #ff6d00);
+          color: #ffffff;
+          box-shadow: 0 0 12px rgba(238, 93, 183, 0.55);
+        }
+        @media (max-width: 400px) {
+          .hh-vp-q-opt {
+            font-size: 9.5px;
+            padding: 3.5px 6px;
+          }
+        }
+        .hh-vp-fup-toast {
+          position: absolute;
+          left: 50%;
+          top: 64px;
+          transform: translateX(-50%);
+          z-index: 45;
+          padding: 6px 13px;
+          border-radius: 999px;
+          background: rgba(12, 7, 26, 0.90);
+          border: 1px solid rgba(46, 230, 214, 0.55);
+          color: #dffaf7;
+          font-size: 11.5px;
+          font-weight: 800;
+          white-space: nowrap;
+          pointer-events: none;
+          opacity: 0;
+          transition: opacity 0.22s ease;
+        }
+        .hh-vp-fup-toast.show { opacity: 1; }
+      `;
 
       const toastEl = document.createElement("div");
       toastEl.className = "hh-vp-fup-toast";
       ov.appendChild(toastEl);
       let toastTimer = null;
-      function showFupToast(msg, ms = 2600) {
+      function showFupToast(msg, ms = 2400) {
         toastEl.textContent = msg;
         toastEl.classList.add("show");
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => toastEl.classList.remove("show"), ms);
       }
 
-      // Bandwidth guard: pause any background trailer/audio while watching
+      // Pause any background trailers/audio so episode gets full bandwidth
       document.querySelectorAll("video, audio").forEach((m) => {
         if (m && m !== vid && !m.paused) {
           try { m.pause(); } catch {}
@@ -1438,14 +1471,12 @@
         return "";
       }
 
-      function updateQualityUI() {
-        const is360 = Boolean(fupMode);
-        if (qBtn) {
-          qBtn.classList.toggle("is-fup", is360);
-          qBtn.textContent = is360 ? "\u26a1 360p" : "HD";
-        }
+      function updateQualityUI(force360) {
+        const is360 = typeof force360 === "boolean" ? force360 : Boolean(fupMode);
+        if (btn360) btn360.classList.toggle("is-active", is360);
+        if (btnHd) btnHd.classList.toggle("is-active", !is360);
         if (subEl) {
-          const qTag = is360 ? "\u26a1 360p FUP" : "HD";
+          const qTag = is360 ? "\u26a1 360p FUP" : "\u2022 HD";
           subEl.textContent = baseSubText ? `${baseSubText} \u2022 ${qTag}` : qTag;
         }
       }
@@ -1468,7 +1499,7 @@
         fupSwitching = true;
         fupMode = true;
         fupBaseOffset = startSec;
-        updateQualityUI();
+        updateQualityUI(true);
 
         vid.src = targetUrl;
         vid.load();
@@ -1487,7 +1518,7 @@
         fupSwitching = true;
         fupMode = false;
         fupBaseOffset = 0;
-        updateQualityUI();
+        updateQualityUI(false);
 
         vid.src = hdStreamUrl;
         vid.load();
@@ -1502,15 +1533,8 @@
         showFupToast(customMsg || (si ? "\ud83c\udfac HD \u0db4\u0dca\u200d\u0dbb\u0dc0\u0dcf\u0dc4\u0dba\u0da7 \u0db8\u0dcf\u0dbb\u0dd4 \u0dc0\u0dd2\u0dba" : "\ud83c\udfac Switched to HD"));
       }
 
-      // Reflect initial preference cleanly before stream arrives
-      if (qBtn) {
-        qBtn.classList.toggle("is-fup", pref === "1" && fupServerReady);
-        qBtn.textContent = (pref === "1" && fupServerReady) ? "\u26a1 360p" : "HD";
-      }
-      if (subEl) {
-        const initTag = (pref === "1" && fupServerReady) ? "\u26a1 360p FUP" : "HD";
-        subEl.textContent = baseSubText ? `${baseSubText} \u2022 ${initTag}` : initTag;
-      }
+      // Highlight saved preference right away
+      updateQualityUI(pref === "1" && fupServerReady);
 
       fetch(`${BRIDGE_BASE}/api/stream/fup/status`)
         .then((r) => r.json())
@@ -1519,30 +1543,43 @@
           window.__HH_FUP_READY__ = fupServerReady;
           if (!fupServerReady) {
             fupMode = false;
-            updateQualityUI();
+            updateQualityUI(false);
           } else if (pref === "1" && !fupMode && hdStreamUrl && (vid.currentTime || 0) < 3) {
             startFupAt(0, true);
           }
         })
         .catch(() => {});
 
-      if (qBtn) {
-        qBtn.addEventListener("click", (ev) => {
+      if (btn360) {
+        btn360.addEventListener("click", (ev) => {
           ev.stopPropagation();
           captureHdUrl();
+          if (fupMode) return;
+          pref = "1";
+          fupFailCount = 0;
+          try { localStorage.setItem(FUP_PREF_KEY, "1"); } catch {}
+          updateQualityUI(true);
+          const curAbs = vid.currentTime || 0;
+          if (!startFupAt(curAbs, false)) {
+            showFupToast(si ? "\u26a1 360p \u0dc3\u0dd6\u0daf\u0dcf\u0db1\u0db8\u0dca \u0dc0\u0dd9\u0db8\u0dd2\u0db1\u0dca..." : "\u26a1 Preparing 360p FUP...");
+          }
+        });
+      }
+
+      if (btnHd) {
+        btnHd.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          captureHdUrl();
+          if (!fupMode && pref === "0") return;
+          pref = "0";
+          fupFailCount = 0;
+          try { localStorage.setItem(FUP_PREF_KEY, "0"); } catch {}
           const curAbs = fupMode ? (fupBaseOffset + (vid.currentTime || 0)) : (vid.currentTime || 0);
-          if (fupMode) {
-            pref = "0";
-            fupFailCount = 0;
-            try { localStorage.setItem(FUP_PREF_KEY, "0"); } catch {}
+          if (fupMode && hdStreamUrl) {
             restoreHdAt(curAbs);
           } else {
-            pref = "1";
-            fupFailCount = 0;
-            try { localStorage.setItem(FUP_PREF_KEY, "1"); } catch {}
-            if (!startFupAt(curAbs, false)) {
-              showFupToast(si ? "\u26a1 360p \u0dc3\u0dd6\u0daf\u0dcf\u0db1\u0db8\u0dca \u0dc0\u0dd9\u0db8\u0dd2\u0db1\u0dca..." : "\u26a1 Preparing 360p...");
-            }
+            updateQualityUI(false);
+            showFupToast(si ? "\ud83c\udfac HD \u0db4\u0dca\u200d\u0dbb\u0dc0\u0dcf\u0dc4\u0dba\u0da7 \u0db8\u0dcf\u0dbb\u0dd4 \u0dc0\u0dd2\u0dba" : "\ud83c\udfac Switched to HD");
           }
         });
       }
@@ -1621,7 +1658,7 @@
         if (pref === "1" && fupServerReady && !fupMode && !fupSwitching && hdStreamUrl && (vid.currentTime || 0) < 2) {
           startFupAt(0, true);
         } else {
-          updateQualityUI();
+          updateQualityUI(fupMode);
         }
       });
 
