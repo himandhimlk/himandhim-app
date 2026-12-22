@@ -92,29 +92,50 @@
     const st = document.createElement("style");
     st.id = "hh-vip-chat-styles";
     st.textContent = `
-      #hh-vc-fab {
-        position: fixed;
-        left: 12px;
-        bottom: calc(118px + env(safe-area-inset-bottom, 0px));
-        z-index: 8850;
+      #hh-vc-fab { display: none !important; }
+      #hh-bottom-nav.hhvc-has-chat {
+        grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+        padding-left: 3px !important;
+        padding-right: 3px !important;
+      }
+      #hh-bottom-nav.hhvc-has-chat .hh-bnav-item {
+        font-size: 9px !important;
+        padding: 3px 1px !important;
+        min-width: 0 !important;
+        white-space: nowrap !important;
+      }
+      #hh-vc-nav-btn .hhvc-nav-ico-wrap {
+        position: relative;
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        padding: 7px 11px;
-        border-radius: 999px;
-        border: 1px solid rgba(238, 93, 183, 0.55);
-        background: linear-gradient(135deg, rgba(22, 11, 42, 0.94), rgba(10, 22, 34, 0.94));
-        color: #ffffff;
-        font-size: 11.5px;
-        font-weight: 800;
-        line-height: 1.2;
-        cursor: pointer;
-        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.72), 0 0 16px rgba(238, 93, 183, 0.30);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        transition: transform 0.16s ease, bottom 0.2s ease, box-shadow 0.2s ease;
+        justify-content: center;
       }
-      #hh-vc-fab:active { transform: scale(0.95); }
+      #hh-vc-nav-btn .hhvc-nav-dot {
+        position: absolute;
+        left: -4px;
+        bottom: 0;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #2ee6d6;
+        box-shadow: 0 0 8px #2ee6d6;
+        display: none;
+      }
+      #hh-vc-nav-btn .hhvc-nav-dot.on {
+        display: block;
+        animation: hhvcPulse 1.5s infinite;
+      }
+      #hh-vc-nav-btn .hhvc-unread-pill {
+        position: absolute;
+        top: -5px;
+        right: -11px;
+        min-width: 15px;
+        height: 15px;
+        padding: 0 4px;
+        font-size: 9px;
+        line-height: 15px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.72);
+      }
       .hhvc-live-dot {
         width: 8px;
         height: 8px;
@@ -572,23 +593,24 @@
   }
 
   function updateFabBadge() {
-    const fab = document.getElementById("hh-vc-fab");
-    if (!fab) return;
-    const dotLbl = fab.querySelector(".hhvc-fab-cnt");
+    const btn = document.getElementById("hh-vc-nav-btn");
+    if (!btn) return;
     const online = countOnline();
-    if (dotLbl) {
-      dotLbl.textContent = online > 0 ? `(${online})` : "";
-    }
+    const dot = btn.querySelector(".hhvc-nav-dot");
+    if (dot) dot.classList.toggle("on", online > 0 || state.isVip);
+
     const msgs = Object.values(state.data.messages || {});
     const unread = state.open
       ? 0
       : msgs.filter((m) => m && Number(m.ts || 0) > state.lastReadTs && Number(m.uid || 0) !== state.uid).length;
     state.unread = unread;
-    const pill = fab.querySelector(".hhvc-unread-pill");
+
+    const pill = btn.querySelector(".hhvc-unread-pill");
     if (pill) {
       pill.textContent = unread > 99 ? "99+" : String(unread);
       pill.classList.toggle("show", unread > 0);
     }
+    btn.classList.toggle("is-active", Boolean(state.open));
   }
 
   function renderTyping() {
@@ -1059,59 +1081,54 @@
     updateFabBadge();
   }
 
-  function positionFabSafely() {
-    const fab = document.getElementById("hh-vc-fab");
-    if (!fab) return;
-    const vh = window.innerHeight || 0;
-    if (!vh) return;
-    let minTop = Infinity;
+  function ensureNavButton() {
+    const stray = document.getElementById("hh-vc-fab");
+    if (stray) stray.remove();
 
-    const nodes = document.querySelectorAll("button, a, div");
-    for (let i = 0; i < nodes.length; i++) {
-      const el = nodes[i];
-      if (!el || el === fab || el.id === "hh-vc-modal" || el.closest("#hh-vc-modal")) continue;
-      const st = window.getComputedStyle(el);
-      if (!st || st.position !== "fixed" || st.display === "none" || st.visibility === "hidden") continue;
-      const r = el.getBoundingClientRect();
-      if (r.width <= 0 || r.height <= 0) continue;
+    const nav = document.getElementById("hh-bottom-nav");
+    if (!nav) return false;
 
-      // Detect floating pills in bottom-left corner (e.g., BL World pill)
-      const isLeftPill = r.left < 120 && r.width >= 40 && r.width <= 260 && r.height >= 20 && r.height <= 90 && r.bottom > vh - 220 && r.top > vh * 0.5;
-      // Also clear the Spotify mini-player dock if it is open
-      const isMiniPlayer = el.id === "hh-spotify-miniplayer" && r.height > 20;
-      if (isLeftPill || isMiniPlayer) {
-        if (r.top < minTop) minTop = r.top;
-      }
+    nav.classList.add("hhvc-has-chat");
+    let btn = document.getElementById("hh-vc-nav-btn");
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "hh-vc-nav-btn";
+      btn.className = "hh-bnav-item";
+      btn.setAttribute("data-nav", "vipchat");
+      btn.innerHTML =
+        `<span class="hh-bnav-ico hhvc-nav-ico-wrap">` +
+          `\ud83d\udcac` +
+          `<span class="hhvc-nav-dot"></span>` +
+          `<span class="hhvc-unread-pill">0</span>` +
+        `</span>` +
+        `<span>VIP Chat</span>`;
+      btn.onclick = () => {
+        openLounge().then(() => updateFabBadge());
+      };
+
+      const vipTab = nav.querySelector('[data-nav="vip"]');
+      if (vipTab) nav.insertBefore(btn, vipTab);
+      else nav.appendChild(btn);
     }
-
-    if (Number.isFinite(minTop)) {
-      const targetBottom = Math.max(74, Math.round(vh - minTop + 10));
-      fab.style.bottom = targetBottom + "px";
-    }
+    updateFabBadge();
+    return true;
   }
 
   function mountFab() {
     injectStyles();
-    if (document.getElementById("hh-vc-fab")) {
-      positionFabSafely();
-      return;
-    }
-    const fab = document.createElement("button");
-    fab.type = "button";
-    fab.id = "hh-vc-fab";
-    fab.innerHTML = `<span class="hhvc-live-dot"></span><span>\ud83d\udcac VIP Chat</span><span class="hhvc-fab-cnt"></span><span class="hhvc-unread-pill">0</span>`;
-    fab.onclick = openLounge;
-    document.body.appendChild(fab);
+    ensureNavButton();
+    setTimeout(ensureNavButton, 300);
+    setTimeout(ensureNavButton, 900);
 
-    positionFabSafely();
-    setTimeout(positionFabSafely, 350);
-    setTimeout(positionFabSafely, 1200);
-    window.addEventListener("resize", positionFabSafely);
-    const obs = new MutationObserver(() => {
-      clearTimeout(window.__hhVcPosTimer);
-      window.__hhVcPosTimer = setTimeout(positionFabSafely, 120);
-    });
-    obs.observe(document.body, { childList: true });
+    if (!window.__hhVcNavObs) {
+      window.__hhVcNavObs = new MutationObserver(() => {
+        if (!document.getElementById("hh-vc-nav-btn") && document.getElementById("hh-bottom-nav")) {
+          ensureNavButton();
+        }
+      });
+      window.__hhVcNavObs.observe(document.body, { childList: true, subtree: true });
+    }
   }
 
   window.openVipChatLounge = openLounge;
