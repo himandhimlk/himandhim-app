@@ -1,7 +1,7 @@
-// === HH_VIP_LIVE_CHAT_UI_V1 ? Him & Him VIP Lounge ===
+// === HH_VIP_LIVE_CHAT_UI_V2 ? Him & Him VIP Lounge (Bottom Nav + Episode Discuss + Scroll-to-Bottom) ===
 (function initHHVipLiveChat() {
-  if (typeof window === "undefined" || window.__HH_VIP_CHAT_V1__) return;
-  window.__HH_VIP_CHAT_V1__ = true;
+  if (typeof window === "undefined" || window.__HH_VIP_CHAT_V2__) return;
+  window.__HH_VIP_CHAT_V2__ = true;
 
   const HF_BASE = "https://pixilondesign-hima-voice.hf.space";
   const FB_CHAT_URL = "https://himandhim-novels-default-rtdb.asia-southeast1.firebasedatabase.app/blworld/vip_chat";
@@ -26,13 +26,15 @@
     data: { messages: {}, online: {}, typing: {}, pinned: null },
     optimistic: [],
     replyTo: null,
+    episodeRef: null,
     spoilerMode: false,
     es: null,
     presenceTimer: null,
-    typingTimer: null,
     lastTypingSent: 0,
     unread: 0,
     lastReadTs: Number(localStorage.getItem(LAST_READ_KEY) || "0") || 0,
+    lastSeenMaxTs: 0,
+    newWhileScrolled: 0,
     sending: false
   };
 
@@ -87,10 +89,24 @@
     }).join("");
   }
 
+  function extractWireEpisode(m) {
+    let epTitle = (m && m.episodeRef && m.episodeRef.title) ? String(m.episodeRef.title) : "";
+    let cleanText = String((m && m.text) || "");
+    const lead = cleanText.match(/^\ud83c\udfac\s*\[([^\]]{1,90})\]\s*\n?([\s\S]*)$/);
+    if (lead) {
+      if (!epTitle) epTitle = lead[1].trim();
+      cleanText = lead[2] || "";
+    }
+    return { epTitle, cleanText };
+  }
+
   function injectStyles() {
-    if (document.getElementById("hh-vip-chat-styles")) return;
-    const st = document.createElement("style");
-    st.id = "hh-vip-chat-styles";
+    let st = document.getElementById("hh-vip-chat-styles");
+    if (!st) {
+      st = document.createElement("style");
+      st.id = "hh-vip-chat-styles";
+      document.head.appendChild(st);
+    }
     st.textContent = `
       #hh-vc-fab { display: none !important; }
       #hh-bottom-nav.hhvc-has-chat {
@@ -162,6 +178,32 @@
         justify-content: center;
       }
       .hhvc-unread-pill.show { display: inline-flex; }
+
+      /* Episode Discuss Button */
+      .hhvc-discuss-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        border: 1px solid rgba(46, 230, 214, 0.45);
+        background: linear-gradient(135deg, rgba(46, 230, 214, 0.16), rgba(238, 93, 183, 0.16));
+        color: #9ff8ef;
+        font-size: 10.5px;
+        font-weight: 800;
+        line-height: 1.25;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: transform 0.14s ease, border-color 0.2s ease, background 0.2s ease;
+      }
+      .hhvc-discuss-btn:hover {
+        border-color: #ee5db7;
+        color: #ffffff;
+        background: linear-gradient(135deg, rgba(238, 93, 183, 0.30), rgba(46, 230, 214, 0.24));
+      }
+      .hhvc-discuss-btn:active { transform: scale(0.94); }
+      .ep-info .hhvc-discuss-btn { margin-top: 6px; }
 
       #hh-vc-modal {
         position: fixed;
@@ -241,6 +283,14 @@
       }
       .hhvc-pin-bar.show { display: flex; }
 
+      /* Feed Wrapper + Telegram-style Scroll-to-Bottom Button */
+      .hhvc-feed-wrap {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
       .hhvc-feed {
         flex: 1;
         overflow-y: auto;
@@ -248,8 +298,60 @@
         display: flex;
         flex-direction: column;
         gap: 11px;
-        scroll-behavior: smooth;
       }
+      #hh-vc-scroll-btn {
+        position: absolute;
+        right: 14px;
+        bottom: 14px;
+        z-index: 30;
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        border: 1.5px solid rgba(46, 230, 214, 0.65);
+        background: linear-gradient(145deg, rgba(22, 12, 44, 0.95), rgba(10, 18, 34, 0.95));
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.78), 0 0 18px rgba(46, 230, 214, 0.30);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(12px) scale(0.88);
+        transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+      }
+      #hh-vc-scroll-btn.show {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateY(0) scale(1);
+      }
+      #hh-vc-scroll-btn:hover {
+        border-color: #ee5db7;
+      }
+      #hh-vc-scroll-btn:active {
+        transform: scale(0.92);
+      }
+      .hhvc-scroll-badge {
+        position: absolute;
+        top: -7px;
+        left: 50%;
+        transform: translateX(-50%);
+        min-width: 19px;
+        height: 19px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #ee5db7, #ff6d00);
+        color: #ffffff;
+        font-size: 10px;
+        font-weight: 900;
+        line-height: 19px;
+        text-align: center;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.72);
+        display: none;
+      }
+      .hhvc-scroll-badge.show { display: block; }
 
       .hhvc-msg-row {
         display: flex;
@@ -459,6 +561,19 @@
         cursor: pointer;
       }
 
+      .hhvc-ep-banner {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 7px 12px;
+        background: linear-gradient(90deg, rgba(46, 230, 214, 0.16), rgba(238, 93, 183, 0.14));
+        border-top: 1px solid rgba(46, 230, 214, 0.42);
+        font-size: 11.5px;
+        color: #9ff8ef;
+      }
+      .hhvc-ep-banner.show { display: flex; }
+
       .hhvc-reply-banner {
         display: none;
         align-items: center;
@@ -554,7 +669,6 @@
         cursor: pointer;
       }
     `;
-    document.head.appendChild(st);
   }
 
   function applyFbDelta(root, path, val, isPatch) {
@@ -613,6 +727,34 @@
     btn.classList.toggle("is-active", Boolean(state.open));
   }
 
+  function updateScrollBottomBtn() {
+    const feed = document.getElementById("hh-vc-feed");
+    const btn = document.getElementById("hh-vc-scroll-btn");
+    if (!feed || !btn) return;
+    const dist = feed.scrollHeight - feed.scrollTop - feed.clientHeight;
+    const show = dist > 130;
+    if (!show) state.newWhileScrolled = 0;
+    btn.classList.toggle("show", show);
+    const badge = btn.querySelector(".hhvc-scroll-badge");
+    if (badge) {
+      badge.textContent = state.newWhileScrolled > 99 ? "99+" : String(state.newWhileScrolled);
+      badge.classList.toggle("show", show && state.newWhileScrolled > 0);
+    }
+  }
+
+  function scrollFeedToBottom(smooth) {
+    const feed = document.getElementById("hh-vc-feed");
+    if (!feed) return;
+    state.newWhileScrolled = 0;
+    if (smooth && typeof feed.scrollTo === "function") {
+      feed.scrollTo({ top: feed.scrollHeight, behavior: "smooth" });
+      setTimeout(updateScrollBottomBtn, 320);
+    } else {
+      feed.scrollTop = feed.scrollHeight;
+      updateScrollBottomBtn();
+    }
+  }
+
   function renderTyping() {
     const bar = document.getElementById("hh-vc-typing");
     if (!bar) return;
@@ -644,12 +786,49 @@
     }
   }
 
+  function renderEpisodeBanner() {
+    const bar = document.getElementById("hh-vc-ep-bar");
+    if (!bar) return;
+    if (state.episodeRef && state.episodeRef.title) {
+      bar.classList.add("show");
+      const lbl = isSi() ? "\u0dc3\u0dcf\u0d9a\u0da0\u0dca\u0da1\u0dcf \u0d9a\u0dbb\u0db1\u0dca\u0db1\u0dda:" : "Discussing:";
+      bar.innerHTML =
+        `<span>\ud83c\udfac ${lbl} <b>${esc(state.episodeRef.title)}</b></span>` +
+        `<button type="button" class="hhvc-act-btn" id="hh-vc-ep-cancel">\u2715</button>`;
+      const cancel = bar.querySelector("#hh-vc-ep-cancel");
+      if (cancel) cancel.onclick = () => setEpisodeRef(null);
+    } else {
+      bar.classList.remove("show");
+      bar.innerHTML = "";
+    }
+  }
+
+  function setEpisodeRef(epRef) {
+    state.episodeRef = (epRef && epRef.title)
+      ? { tgId: Number(epRef.tgId || 0), title: String(epRef.title).slice(0, 70) }
+      : null;
+    renderEpisodeBanner();
+  }
+
   function renderMessages(forceScroll) {
     const feed = document.getElementById("hh-vc-feed");
     if (!feed || !state.isVip) return;
 
-    const nearBottom = forceScroll || (feed.scrollHeight - feed.scrollTop - feed.clientHeight) < 120;
+    const prevScrollTop = feed.scrollTop;
+    const prevDist = feed.scrollHeight - feed.scrollTop - feed.clientHeight;
+    const nearBottom = Boolean(forceScroll || prevDist < 130);
+
     const serverMsgs = Object.values(state.data.messages || {}).filter((m) => m && m.id);
+    const maxTs = serverMsgs.length ? Math.max(...serverMsgs.map((x) => Number(x.ts || 0))) : 0;
+
+    if (!nearBottom && state.lastSeenMaxTs > 0 && maxTs > state.lastSeenMaxTs) {
+      const newlyArrived = serverMsgs.filter(
+        (m) => Number(m.ts || 0) > state.lastSeenMaxTs && Number(m.uid || 0) !== state.uid
+      ).length;
+      state.newWhileScrolled += newlyArrived;
+    }
+    if (maxTs > state.lastSeenMaxTs) state.lastSeenMaxTs = maxTs;
+
     const allMsgs = serverMsgs.concat(state.optimistic).sort((a, b) => Number(a.ts || 0) - Number(b.ts || 0));
 
     const presEl = document.getElementById("hh-vc-presence-txt");
@@ -664,6 +843,7 @@
       feed.innerHTML = `<div style="margin:auto;text-align:center;color:#b7add0;font-size:13px;padding:30px 14px;">
         \u2728 ${isSi() ? "\u0db4\u0dc5\u0db8\u0dd4 VIP \u0db4\u0dab\u0dd2\u0dc0\u0dd2\u0da9\u0dba \u0dba\u0dc0\u0dcf \u0d9a\u0dad\u0dcf\u0db6\u0dc4 \u0d86\u0dbb\u0db8\u0dca\u0db7 \u0d9a\u0dbb\u0db1\u0dca\u0db1!" : "Start the VIP conversation! Messages sync live with Telegram."}
       </div>`;
+      updateScrollBottomBtn();
       return;
     }
 
@@ -673,9 +853,8 @@
       const badgeTxt = role === "admin" ? "\ud83d\udc51 CREATOR" : (role === "archive" ? "\ud83d\udc8e ARCHIVE VIP" : "\u2728 VIP");
       const srcTag = m.source === "app" ? "APP" : "TG";
       const initial = esc(String(m.name || "V").trim().charAt(0).toUpperCase() || "V");
-      const epHtml = (m.episodeRef && m.episodeRef.title)
-        ? `<div class="hhvc-ep-ref">\ud83c\udfac ${esc(m.episodeRef.title)}</div>`
-        : "";
+      const { epTitle, cleanText } = extractWireEpisode(m);
+      const epHtml = epTitle ? `<div class="hhvc-ep-ref">\ud83c\udfac ${esc(epTitle)}</div>` : "";
       const repHtml = (m.replyTo && m.replyTo.text)
         ? `<div class="hhvc-reply-quote"><b>${esc(m.replyTo.name || "VIP")}:</b> ${esc(m.replyTo.text)}</div>`
         : "";
@@ -712,7 +891,7 @@
             ${epHtml}
             ${repHtml}
             ${mediaHtml}
-            ${m.text ? `<div class="hhvc-text">${renderTextWithSpoilers(m.text)}</div>` : ""}
+            ${cleanText ? `<div class="hhvc-text">${renderTextWithSpoilers(cleanText)}</div>` : ""}
             ${rxPills ? `<div class="hhvc-rx-row">${rxPills}</div>` : ""}
             <div class="hhvc-rx-picker" id="hhvc-rxp-${esc(m.id)}">
               ${REACTIONS.map((e) => `<button type="button" class="hhvc-rx-pick-btn" data-rx-msg="${esc(m.id)}" data-rx-emo="${esc(e)}">${e}</button>`).join("")}
@@ -728,16 +907,17 @@
 
     if (nearBottom) {
       feed.scrollTop = feed.scrollHeight;
+      state.newWhileScrolled = 0;
+    } else {
+      feed.scrollTop = prevScrollTop;
     }
 
-    if (state.open && serverMsgs.length) {
-      const latestTs = Math.max(...serverMsgs.map((x) => Number(x.ts || 0)));
-      if (latestTs > state.lastReadTs) {
-        state.lastReadTs = latestTs;
-        try { localStorage.setItem(LAST_READ_KEY, String(latestTs)); } catch {}
-      }
+    if (state.open && maxTs > state.lastReadTs) {
+      state.lastReadTs = maxTs;
+      try { localStorage.setItem(LAST_READ_KEY, String(maxTs)); } catch {}
     }
     updateFabBadge();
+    updateScrollBottomBtn();
   }
 
   function startFirebaseStream() {
@@ -836,18 +1016,23 @@
 
     const tempId = "opt_" + Date.now();
     const repCopy = state.replyTo ? Object.assign({}, state.replyTo) : null;
+    const epCopy = state.episodeRef ? Object.assign({}, state.episodeRef) : null;
+    const wireText = (epCopy && epCopy.title) ? `\ud83c\udfac [${epCopy.title}]\n${text}` : text;
+
     state.optimistic.push({
       id: tempId,
       uid: state.uid,
       name: state.name,
       role: state.role,
       source: "app",
-      text,
+      text: wireText,
       replyTo: repCopy,
+      episodeRef: epCopy,
       ts: Date.now(),
       isPending: true
     });
     setReply(null);
+    setEpisodeRef(null);
     if (state.spoilerMode) toggleSpoilerMode();
     renderMessages(true);
 
@@ -856,9 +1041,10 @@
       const payload = {
         initData: auth.initData,
         token: auth.token,
-        text,
+        text: wireText,
         replyToTgId: repCopy ? (repCopy.tgId || 0) : 0,
-        replyTo: repCopy
+        replyTo: repCopy,
+        episodeRef: epCopy
       };
       const r = await fetch(`${HF_BASE}/api/chat/send`, {
         method: "POST",
@@ -912,8 +1098,9 @@
   }
 
   function setReply(msg) {
+    const clean = msg ? extractWireEpisode(msg).cleanText : "";
     state.replyTo = msg
-      ? { id: msg.id, tgId: msg.tgId || 0, name: msg.name || "VIP", text: (msg.text || "[Media]").slice(0, 75) }
+      ? { id: msg.id, tgId: msg.tgId || 0, name: msg.name || "VIP", text: (clean || "[Media]").slice(0, 75) }
       : null;
     const bar = document.getElementById("hh-vc-reply-bar");
     if (!bar) return;
@@ -991,9 +1178,18 @@
         <span class="hhvc-sync-pill">\u26a1 TG + APP SYNC</span>
       </div>
       <div class="hhvc-pin-bar" id="hh-vc-pin-bar"></div>
-      <div class="hhvc-feed" id="hh-vc-feed"></div>
+      <div class="hhvc-feed-wrap">
+        <div class="hhvc-feed" id="hh-vc-feed"></div>
+        <button type="button" id="hh-vc-scroll-btn" aria-label="Scroll to latest messages" title="Jump to bottom">
+          <span class="hhvc-scroll-badge">0</span>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+      </div>
       <div class="hhvc-typing-bar" id="hh-vc-typing"></div>
       <div class="hhvc-chips-bar" id="hh-vc-chips">${chipsHtml}</div>
+      <div class="hhvc-ep-banner" id="hh-vc-ep-bar"></div>
       <div class="hhvc-reply-banner" id="hh-vc-reply-bar"></div>
       <div class="hhvc-composer">
         <button type="button" class="hhvc-sp-btn" id="hh-vc-sp-btn" title="Spoiler blur mode">\ud83d\ude48</button>
@@ -1005,6 +1201,15 @@
     modal.querySelector("#hh-vc-close").onclick = closeLounge;
     modal.querySelector("#hh-vc-sp-btn").onclick = toggleSpoilerMode;
     modal.querySelector("#hh-vc-send").onclick = () => sendMessage();
+
+    const feed = modal.querySelector("#hh-vc-feed");
+    const scrollBtn = modal.querySelector("#hh-vc-scroll-btn");
+    if (feed) {
+      feed.addEventListener("scroll", updateScrollBottomBtn, { passive: true });
+    }
+    if (scrollBtn) {
+      scrollBtn.onclick = () => scrollFeedToBottom(true);
+    }
 
     const inp = modal.querySelector("#hh-vc-input");
     inp.addEventListener("input", pulseTyping);
@@ -1020,7 +1225,7 @@
       if (btn && btn.dataset.chip) sendMessage(btn.dataset.chip);
     });
 
-    modal.querySelector("#hh-vc-feed").addEventListener("click", (e) => {
+    feed.addEventListener("click", (e) => {
       const rxBtn = e.target.closest("[data-rx-msg]");
       if (rxBtn) {
         toggleReaction(rxBtn.dataset.rxMsg, rxBtn.dataset.rxEmo);
@@ -1044,18 +1249,24 @@
           deleteMessage(mid);
         }
       } else if (actBtn.dataset.act === "pin") {
-        pinMessage(msg.text || "Pinned Message");
+        const { cleanText } = extractWireEpisode(msg);
+        pinMessage(cleanText || msg.text || "Pinned Message");
       }
     });
 
     renderPinned();
     renderTyping();
+    renderEpisodeBanner();
     renderMessages(true);
   }
 
-  async function openLounge() {
+  async function openLounge(epRef) {
     injectStyles();
+    if (epRef && epRef.title) {
+      state.episodeRef = { tgId: Number(epRef.tgId || 0), title: String(epRef.title).slice(0, 70) };
+    }
     state.open = true;
+    state.newWhileScrolled = 0;
     if (!state.isVip) {
       await verifyVipSession();
     }
@@ -1066,7 +1277,15 @@
       heartbeatPresence(true);
       if (state.presenceTimer) clearInterval(state.presenceTimer);
       state.presenceTimer = setInterval(() => heartbeatPresence(true), 25000);
+      setTimeout(() => {
+        scrollFeedToBottom(false);
+        if (state.episodeRef) {
+          const inp = document.getElementById("hh-vc-input");
+          if (inp) inp.focus();
+        }
+      }, 60);
     }
+    updateFabBadge();
   }
 
   function closeLounge() {
@@ -1081,6 +1300,84 @@
     updateFabBadge();
   }
 
+  /* === EPISODE DISCUSS BUTTON INJECTOR (Detail View + Fantasy Modal) === */
+  function buildEpisodeLabel(dramaName, seasonNum, epText, epNum) {
+    const cleanDrama = String(dramaName || "Drama").replace(/\s+/g, " ").trim();
+    const sTag = seasonNum ? `S${seasonNum}` : "S1";
+    let eTag = "";
+    if (epNum && /^\d+$/.test(String(epNum))) {
+      eTag = `Ep ${String(epNum).padStart(2, "0")}`;
+    } else {
+      const mNum = String(epText || "").match(/(?:^|\b)(?:ep(?:isode)?\s*)?0*(\d+)/i);
+      eTag = mNum ? `Ep ${String(mNum[1]).padStart(2, "0")}` : String(epText || "Episode").slice(0, 26);
+    }
+    return `${cleanDrama} \u2022 ${sTag} ${eTag}`.slice(0, 70);
+  }
+
+  function injectDiscussButtons() {
+    const btnText = isSi() ? "\ud83d\udcac \u0d9a\u0dad\u0dcf \u0d9a\u0dbb\u0db1\u0dca\u0db1" : "\ud83d\udcac Discuss";
+
+    // 1. Main Detail View (#ep-list)
+    const epList = document.getElementById("ep-list");
+    if (epList) {
+      const dTitleEl = document.getElementById("detail-title");
+      const selEl = document.getElementById("season-select");
+      const rawDrama = dTitleEl ? dTitleEl.textContent.trim() : "";
+      const sNum = selEl ? (selEl.selectedIndex + 1) : 1;
+
+      const rows = epList.querySelectorAll(".ep-row");
+      const targets = rows.length ? Array.from(rows) : Array.from(epList.children);
+      targets.forEach((row, idx) => {
+        if (!row || row.nodeType !== 1) return;
+        const epNameEl = row.querySelector(".ep-name, .hh-ep-title, h4, h3");
+        const epTxt = epNameEl ? epNameEl.textContent.trim() : `Ep ${idx + 1}`;
+        const label = buildEpisodeLabel(rawDrama, sNum, epTxt, row.dataset.epnum || row.dataset.ep || "");
+
+        let btn = row.querySelector(".hhvc-discuss-btn");
+        if (!btn) {
+          btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "hhvc-discuss-btn";
+          const host =
+            row.querySelector(".hh-dux-ep-actions, .hh-ep-actions, .hh-ep-stats, .ep-info") || row;
+          host.appendChild(btn);
+        }
+        btn.setAttribute("data-ep-title", label);
+        if (btn.textContent !== btnText) btn.textContent = btnText;
+      });
+    }
+
+    // 2. Fantasy Drama Modal (#hh-fantasy-modal)
+    const fModal = document.getElementById("hh-fantasy-modal");
+    if (fModal) {
+      const siEl = fModal.querySelector(".hh-fm-title-si");
+      const enEl = fModal.querySelector(".hh-fm-title-en");
+      const rawEn = enEl ? enEl.textContent.split("\u2022")[0].trim() : "";
+      const rawSi = siEl ? siEl.textContent.trim() : "";
+      const dramaLabel = isSi() ? (rawSi || rawEn) : (rawEn || rawSi);
+      const activeTab = fModal.querySelector(".hh-fm-season-tab.is-active");
+      const sNum = activeTab ? ((parseInt(activeTab.dataset.sidx, 10) || 0) + 1) : 1;
+
+      fModal.querySelectorAll(".hh-fm-ep-row").forEach((row) => {
+        const epNum = row.dataset.epnum || "";
+        const epTitleEl = row.querySelector(".hh-fm-ep-title");
+        const label = buildEpisodeLabel(dramaLabel, sNum, epTitleEl ? epTitleEl.textContent : "", epNum);
+
+        let btn = row.querySelector(".hhvc-discuss-btn");
+        if (!btn) {
+          btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "hhvc-discuss-btn";
+          const host = row.querySelector(".hh-fm-ep-reacts") || row.querySelector(".hh-fm-ep-info") || row;
+          host.appendChild(btn);
+        }
+        btn.setAttribute("data-ep-title", label);
+        if (btn.textContent !== btnText) btn.textContent = btnText;
+      });
+    }
+  }
+
+  /* === BOTTOM NAV MOUNT === */
   function ensureNavButton() {
     const stray = document.getElementById("hh-vc-fab");
     if (stray) stray.remove();
@@ -1103,9 +1400,7 @@
           `<span class="hhvc-unread-pill">0</span>` +
         `</span>` +
         `<span>VIP Chat</span>`;
-      btn.onclick = () => {
-        openLounge().then(() => updateFabBadge());
-      };
+      btn.onclick = () => openLounge(null);
 
       const vipTab = nav.querySelector('[data-nav="vip"]');
       if (vipTab) nav.insertBefore(btn, vipTab);
@@ -1115,17 +1410,38 @@
     return true;
   }
 
-  function mountFab() {
+  function mountUiHooks() {
     injectStyles();
     ensureNavButton();
-    setTimeout(ensureNavButton, 300);
-    setTimeout(ensureNavButton, 900);
+    injectDiscussButtons();
+    setTimeout(() => { ensureNavButton(); injectDiscussButtons(); }, 350);
+    setTimeout(() => { ensureNavButton(); injectDiscussButtons(); }, 1000);
+
+    // Capture-phase click handler so Discuss never launches the episode player
+    if (!window.__hhVcDiscussClickBound) {
+      window.__hhVcDiscussClickBound = true;
+      document.addEventListener("click", (e) => {
+        const dBtn = e.target && typeof e.target.closest === "function"
+          ? e.target.closest(".hhvc-discuss-btn")
+          : null;
+        if (!dBtn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+        const title = dBtn.getAttribute("data-ep-title") || "";
+        openLounge(title ? { tgId: 0, title } : null);
+      }, true);
+    }
 
     if (!window.__hhVcNavObs) {
       window.__hhVcNavObs = new MutationObserver(() => {
-        if (!document.getElementById("hh-vc-nav-btn") && document.getElementById("hh-bottom-nav")) {
-          ensureNavButton();
-        }
+        clearTimeout(window.__hhVcDomTimer);
+        window.__hhVcDomTimer = setTimeout(() => {
+          if (!document.getElementById("hh-vc-nav-btn") && document.getElementById("hh-bottom-nav")) {
+            ensureNavButton();
+          }
+          injectDiscussButtons();
+        }, 90);
       });
       window.__hhVcNavObs.observe(document.body, { childList: true, subtree: true });
     }
@@ -1134,7 +1450,7 @@
   window.openVipChatLounge = openLounge;
 
   function boot() {
-    mountFab();
+    mountUiHooks();
     setTimeout(() => verifyVipSession(), 900);
     window.addEventListener("hh-vip-state-updated", () => verifyVipSession());
     document.addEventListener("visibilitychange", () => {
