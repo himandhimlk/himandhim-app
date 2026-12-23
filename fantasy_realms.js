@@ -412,6 +412,10 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
+    if (window.HHAppTabs && typeof window.HHAppTabs.switchTab === "function") {
+      window.HHAppTabs.switchTab(key);
+      return;
+    }
     const cfg = REALMS[key];
     if (!cfg) return;
     const divEl = document.getElementById(cfg.divId);
@@ -585,6 +589,7 @@
         }
       </style>
       <div class="rail-dock" role="navigation" aria-label="Section Quick Rail">
+        <button type="button" class="ibtn" data-k="home" aria-label="${si ? "\u0db8\u0dd4\u0dbd\u0dca \u0db4\u0dd2\u0da7\u0dd4\u0dc0" : "Home"}" style="--r-acc:#c084fc;--r-glow:rgba(192,132,252,0.32);--r-bg:rgba(192,132,252,0.22);--r-bd:rgba(192,132,252,0.58);"><span>\ud83c\udfe0</span><span class="tip">${si ? "\u0db8\u0dd4\u0dbd\u0dca \u0db4\u0dd2\u0da7\u0dd4\u0dc0" : "Home"}</span></button>
         ${keys.map((k) => {
           const r = REALMS[k];
           const lbl = si ? r.si.short : r.en.short;
@@ -664,6 +669,15 @@
       return;
     }
 
+    const tabNow = (window.HHAppTabs && typeof window.HHAppTabs.getActiveTab === "function") ? window.HHAppTabs.getActiveTab() : "";
+    if (tabNow) {
+      host.classList.toggle("is-shown", window.scrollY >= 80 || tabNow !== "home");
+      if (tabNow !== activeRealm) {
+        activeRealm = tabNow;
+        applyActiveRealmVisuals(activeRealm);
+      }
+      return;
+    }
     const showThreshold = Math.max(160, items[0].top - navH - 140);
     host.classList.toggle("is-shown", window.scrollY >= showThreshold);
 
@@ -702,6 +716,7 @@
     window.addEventListener("scroll", onScrollThrottled, { passive: true });
     window.addEventListener("resize", onScrollThrottled, { passive: true });
     window.addEventListener("storage", syncLanguageIfChanged);
+    window.addEventListener("hh:tab-changed", () => { mountRealms(); updateActiveRealmOnScroll(); });
 
     document.addEventListener("click", () => {
       setTimeout(syncLanguageIfChanged, 60);
