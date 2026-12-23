@@ -6,7 +6,7 @@
   window.__HH_DESKTOP_NAV_INIT__ = true;
 
   const SONG_IDS = [];
-  const NOVEL_IDS = ["hh-novels-section", "hh-nvx-entrance-overlay", "hh-nvx-spot-x", "hh-nvx-enter-now", "hh-nvx-book-stage", "hh-nvx-lb-x", "hh-nvx-lb-read", "hh-nvx-wall-section", "hh-nvx-counter", "hh-nvx-prev", "hh-nvx-dots", "hh-nvx-next"];
+  const NOVEL_IDS = ["hh-realm-div-novels", "hh-novels-section", "hh-nvx-entrance-overlay", "hh-nvx-spot-x", "hh-nvx-enter-now", "hh-nvx-book-stage", "hh-nvx-lb-x", "hh-nvx-lb-read", "hh-nvx-wall-section", "hh-nvx-counter", "hh-nvx-prev", "hh-nvx-dots", "hh-nvx-next"];
 
   const LABELS = {
     en: {
@@ -66,6 +66,8 @@
 
   function findTargetEl(key) {
     if (key === "dramas") {
+      const rDiv = document.getElementById("hh-realm-div-dramas");
+      if (rDiv && isVisibleEl(rDiv)) return rDiv;
       const grid = document.getElementById("drama-grid");
       if (grid) return grid.closest(".section") || grid;
       return document.querySelector("#home-view .section");
@@ -92,6 +94,9 @@
 
     if (key === "songs") {
       const candidates = [
+        "hh-realm-div-songs",
+        "hh-song-top5-wrap",
+        "hh-audio-albums-section",
         "hh-songs-section",
         "hh-music-section",
         "songs-section",
