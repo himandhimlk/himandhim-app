@@ -1,11 +1,11 @@
 /* ==========================================================================
-   Him & Him - BL Fantasy World Realm Separators & Live Scroll Compass
-   Visually distinguishes Dramas (Rose-Violet), Songs (Cyan-Indigo), and
-   Novels (Enchanted Gold-Plum) using Shadow-DOM-isolated portal banners
-   and a live color-morphing "Now Viewing" floating realm pill.
+   Him & Him - BL Fantasy World Realm Separators & Calm Icon Side Rail (V2)
+   - Full Bilingual SI/EN support (reads lexical currentLang + live watcher)
+   - Distraction-free vertical icon-only sidebar docked in side space on scroll
    ========================================================================== */
 (function initHHFantasyRealms() {
-  if (typeof window === "undefined" || window.__HH_FANTASY_REALMS_V1__) return;
+  if (typeof window === "undefined" || window.__HH_FANTASY_REALMS_V2__) return;
+  window.__HH_FANTASY_REALMS_V2__ = true;
   window.__HH_FANTASY_REALMS_V1__ = true;
 
   const REALMS = {
@@ -15,9 +15,7 @@
       icon: "\ud83c\udfac",
       accent: "#ee5db7",
       accent2: "#a855f7",
-      glow: "rgba(238, 93, 183, 0.34)",
-      pillBg: "linear-gradient(135deg, rgba(238, 93, 183, 0.36), rgba(168, 85, 247, 0.34))",
-      pillBorder: "rgba(244, 114, 182, 0.78)",
+      glow: "rgba(238, 93, 183, 0.32)",
       si: {
         tag: "REALM I \u2022 BL CINEMA",
         title: "\u0db1\u0dcf\u0da7\u0dca\u200d\u0dba \u0dbd\u0ddd\u0d9a\u0dba",
@@ -37,9 +35,7 @@
       icon: "\ud83c\udfa7",
       accent: "#2ee6d6",
       accent2: "#6366f1",
-      glow: "rgba(46, 230, 214, 0.34)",
-      pillBg: "linear-gradient(135deg, rgba(46, 230, 214, 0.32), rgba(99, 102, 241, 0.34))",
-      pillBorder: "rgba(46, 230, 214, 0.78)",
+      glow: "rgba(46, 230, 214, 0.32)",
       si: {
         tag: "REALM II \u2022 SOUNDTRACK",
         title: "\u0d9c\u0dd3\u0dad \u0dbd\u0ddd\u0d9a\u0dba",
@@ -59,9 +55,7 @@
       icon: "\ud83d\udcd6",
       accent: "#fbbf24",
       accent2: "#fb923c",
-      glow: "rgba(251, 191, 36, 0.34)",
-      pillBg: "linear-gradient(135deg, rgba(251, 191, 36, 0.32), rgba(251, 146, 60, 0.32))",
-      pillBorder: "rgba(253, 224, 71, 0.80)",
+      glow: "rgba(251, 191, 36, 0.32)",
       si: {
         tag: "REALM III \u2022 FANTASY LIBRARY",
         title: "\u0db1\u0dc0\u0d9a\u0dad\u0dcf \u0dbd\u0ddd\u0d9a\u0dba",
@@ -83,13 +77,28 @@
   let lastLangKey = "";
 
   function isSi() {
-    const lang = String(
-      window.currentLang ||
-      localStorage.getItem("hh_lang") ||
+    try {
+      if (typeof currentLang === "string" && currentLang.trim()) {
+        return !currentLang.trim().toLowerCase().startsWith("en");
+      }
+    } catch (e) {}
+    if (typeof window.currentLang === "string" && window.currentLang.trim()) {
+      return !window.currentLang.trim().toLowerCase().startsWith("en");
+    }
+    try {
+      for (const k of ["hh_lang", "lang", "app_lang", "bl_lang"]) {
+        const v = localStorage.getItem(k);
+        if (v && String(v).trim()) return !String(v).trim().toLowerCase().startsWith("en");
+      }
+    } catch (e) {}
+    const dl = String(
       document.documentElement.lang ||
-      "si"
+      (document.body && document.body.dataset && document.body.dataset.lang) ||
+      ""
     ).toLowerCase();
-    return !lang.startsWith("en");
+    if (dl.startsWith("en")) return false;
+    if (dl.startsWith("si")) return true;
+    return true;
   }
 
   function escHtml(s) {
@@ -99,11 +108,14 @@
   }
 
   function injectRealmSectionStyles() {
-    if (document.getElementById("hh-fantasy-realms-css")) return;
+    const oldSt = document.getElementById("hh-fantasy-realms-css");
+    if (oldSt && oldSt.dataset.ver === "2") return;
+    if (oldSt) oldSt.remove();
+
     const st = document.createElement("style");
     st.id = "hh-fantasy-realms-css";
+    st.dataset.ver = "2";
     st.textContent = `
-      /* Portal Divider Host Reset */
       .hh-realm-divider-host {
         display: block !important;
         width: 100% !important;
@@ -116,25 +128,37 @@
         z-index: 2 !important;
       }
 
-      /* Floating Realm Compass Host */
+      /* Calm, Distraction-Free Right-Edge Vertical Icon Sidebar */
       #hh-realm-compass-host {
         position: fixed !important;
-        left: 50% !important;
-        top: var(--hh-compass-top, 68px) !important;
-        transform: translateX(-50%) translateY(-16px) !important;
-        z-index: 920 !important;
+        left: auto !important;
+        right: 4px !important;
+        top: 50% !important;
+        transform: translateY(-50%) translateX(22px) !important;
+        z-index: 910 !important;
         opacity: 0 !important;
         pointer-events: none !important;
-        transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
-        max-width: calc(100vw - 20px) !important;
+        transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
       }
       #hh-realm-compass-host.is-shown {
-        opacity: 1 !important;
-        transform: translateX(-50%) translateY(0) !important;
+        opacity: 0.76 !important;
+        transform: translateY(-50%) translateX(0) !important;
         pointer-events: auto !important;
       }
+      #hh-realm-compass-host.is-shown:hover,
+      #hh-realm-compass-host.is-shown:focus-within {
+        opacity: 1 !important;
+      }
+      @media (min-width: 820px) {
+        #hh-realm-compass-host {
+          right: 14px !important;
+        }
+        #hh-realm-compass-host.is-shown {
+          opacity: 0.68 !important;
+        }
+      }
 
-      /* Shared Subtle Realm Container Framing */
+      /* Subtle Realm Container Framing */
       .hh-realm-zone {
         position: relative !important;
         border-radius: 22px !important;
@@ -202,7 +226,7 @@
     if (!host.shadowRoot) host.attachShadow({ mode: "open" });
     const si = isSi();
     const copy = si ? cfg.si : cfg.en;
-    const sig = `${cfg.key}:${si ? "si" : "en"}`;
+    const sig = `v2:${cfg.key}:${si ? "si" : "en"}`;
     if (host.dataset.sig === sig && host.shadowRoot.children.length) return;
     host.dataset.sig = sig;
 
@@ -236,7 +260,6 @@
           flex: 1;
           height: 2px;
           border-radius: 99px;
-          position: relative;
         }
         .beam.left {
           background: linear-gradient(90deg, transparent 0%, ${cfg.accent2} 45%, ${cfg.accent} 100%);
@@ -380,11 +403,15 @@
       ensurePortalDivider(REALMS.novels, novelsSec);
     }
 
-    ensureFloatingCompass();
+    ensureSideIconRail();
     updateActiveRealmOnScroll();
   }
 
   function jumpToRealm(key) {
+    if (key === "top") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     const cfg = REALMS[key];
     if (!cfg) return;
     const divEl = document.getElementById(cfg.divId);
@@ -393,12 +420,12 @@
     if (!target) return;
 
     const navBar = document.querySelector(".navbar");
-    const navH = navBar ? navBar.getBoundingClientRect().height : 60;
-    const top = Math.max(0, window.scrollY + target.getBoundingClientRect().top - navH - 46);
+    const navH = navBar ? navBar.getBoundingClientRect().height : 58;
+    const top = Math.max(0, window.scrollY + target.getBoundingClientRect().top - navH - 12);
     window.scrollTo({ top, behavior: "smooth" });
   }
 
-  function ensureFloatingCompass() {
+  function ensureSideIconRail() {
     let host = document.getElementById("hh-realm-compass-host");
     if (!host) {
       host = document.createElement("div");
@@ -409,94 +436,166 @@
 
     const si = isSi();
     const langKey = si ? "si" : "en";
-    if (lastLangKey === langKey && host.shadowRoot.querySelector(".compass")) return host;
+    if (lastLangKey === langKey && host.shadowRoot.querySelector(".rail-dock")) return host;
     lastLangKey = langKey;
 
     const keys = ["dramas", "songs", "novels"];
+    const topTip = si ? "\u0d89\u0dc4\u0dc5\u0da7" : "Top";
+
     host.shadowRoot.innerHTML = `
       <style>
         :host { display: block; font-family: inherit; box-sizing: border-box; }
         * { box-sizing: border-box; }
-        .compass {
-          display: inline-flex;
+        .rail-dock {
+          display: flex;
+          flex-direction: column;
           align-items: center;
           gap: 5px;
-          padding: 4px 5px;
+          padding: 6px 4px;
           border-radius: 999px;
-          background: rgba(11, 7, 24, 0.86);
-          border: 1px solid rgba(255, 255, 255, 0.16);
-          box-shadow: 0 10px 28px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.10);
-          backdrop-filter: blur(14px);
-          -webkit-backdrop-filter: blur(14px);
+          background: rgba(11, 7, 24, 0.62);
+          border: 1px solid rgba(255, 255, 255, 0.11);
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
         }
-        .pill {
-          display: inline-flex;
-          align-items: center;
-          gap: 5px;
-          padding: 5px 11px;
-          border-radius: 999px;
+        .ibtn {
+          position: relative;
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
           border: 1px solid transparent;
           background: transparent;
-          color: rgba(226, 232, 240, 0.72);
+          color: rgba(226, 232, 240, 0.56);
           font-family: inherit;
-          font-size: 11px;
-          font-weight: 800;
-          line-height: 1.15;
+          font-size: 14px;
+          line-height: 1;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
           cursor: pointer;
-          white-space: nowrap;
-          transition: all 0.22s ease;
+          padding: 0;
+          transition: transform 0.2s ease, background 0.22s ease, border-color 0.22s ease, color 0.22s ease, opacity 0.22s ease;
+          opacity: 0.66;
         }
-        .pill:hover { color: #ffffff; background: rgba(255, 255, 255, 0.08); }
-        .dot {
-          width: 6px;
-          height: 6px;
-          border-radius: 50%;
-          display: none;
-          flex-shrink: 0;
-        }
-        .pill.active {
+        .ibtn:hover {
+          opacity: 1;
           color: #ffffff;
-          box-shadow: 0 0 14px var(--r-glow);
+          background: rgba(255, 255, 255, 0.09);
+          transform: scale(1.06);
+        }
+        .ibtn:active { transform: scale(0.92); }
+
+        /* Subtle vertical accent bar on right edge for active realm */
+        .ibtn::after {
+          content: "";
+          position: absolute;
+          right: -4px;
+          top: 50%;
+          transform: translateY(-50%) scaleY(0);
+          width: 2.5px;
+          height: 14px;
+          border-radius: 99px;
+          background: var(--r-acc, #ffffff);
+          box-shadow: 0 0 8px var(--r-acc, #ffffff);
+          transition: transform 0.22s ease;
+        }
+        .ibtn.active {
+          opacity: 1;
+          color: #ffffff;
           background: var(--r-bg);
           border-color: var(--r-bd);
+          box-shadow: 0 0 12px var(--r-glow);
         }
-        .pill.active .dot {
-          display: inline-block;
-          background: var(--r-acc);
-          box-shadow: 0 0 8px var(--r-acc);
+        .ibtn.active::after {
+          transform: translateY(-50%) scaleY(1);
         }
-        .pill[data-k="dramas"] {
+
+        .ibtn[data-k="dramas"] {
           --r-acc: #ee5db7;
-          --r-glow: rgba(238, 93, 183, 0.36);
-          --r-bg: linear-gradient(135deg, rgba(238, 93, 183, 0.36), rgba(168, 85, 247, 0.34));
-          --r-bd: rgba(244, 114, 182, 0.78);
+          --r-glow: rgba(238, 93, 183, 0.30);
+          --r-bg: rgba(238, 93, 183, 0.22);
+          --r-bd: rgba(244, 114, 182, 0.58);
         }
-        .pill[data-k="songs"] {
+        .ibtn[data-k="songs"] {
           --r-acc: #2ee6d6;
-          --r-glow: rgba(46, 230, 214, 0.36);
-          --r-bg: linear-gradient(135deg, rgba(46, 230, 214, 0.30), rgba(99, 102, 241, 0.34));
-          --r-bd: rgba(46, 230, 214, 0.78);
+          --r-glow: rgba(46, 230, 214, 0.30);
+          --r-bg: rgba(46, 230, 214, 0.20);
+          --r-bd: rgba(46, 230, 214, 0.58);
         }
-        .pill[data-k="novels"] {
+        .ibtn[data-k="novels"] {
           --r-acc: #fbbf24;
-          --r-glow: rgba(251, 191, 36, 0.36);
-          --r-bg: linear-gradient(135deg, rgba(251, 191, 36, 0.30), rgba(251, 146, 60, 0.32));
-          --r-bd: rgba(253, 224, 71, 0.80);
+          --r-glow: rgba(251, 191, 36, 0.30);
+          --r-bg: rgba(251, 191, 36, 0.20);
+          --r-bd: rgba(253, 224, 71, 0.60);
+        }
+
+        .sep {
+          width: 14px;
+          height: 1px;
+          background: rgba(255, 255, 255, 0.14);
+          margin: 1px 0;
+        }
+        .ibtn.top-btn {
+          font-size: 12px;
+          font-weight: 900;
+          color: rgba(226, 232, 240, 0.62);
+        }
+
+        /* Hover-only bilingual tooltip (appears cleanly to the left on PC) */
+        .tip {
+          position: absolute;
+          right: calc(100% + 10px);
+          top: 50%;
+          transform: translateY(-50%) translateX(6px);
+          padding: 5px 10px;
+          border-radius: 999px;
+          font-size: 11px;
+          font-weight: 800;
+          color: #ffffff;
+          background: rgba(12, 8, 26, 0.92);
+          border: 1px solid var(--r-bd, rgba(255, 255, 255, 0.22));
+          box-shadow: 0 6px 18px rgba(0, 0, 0, 0.50);
+          white-space: nowrap;
+          opacity: 0;
+          pointer-events: none;
+          transition: opacity 0.18s ease, transform 0.18s ease;
+        }
+        @media (hover: hover) and (pointer: fine) {
+          .ibtn:hover .tip,
+          .ibtn:focus-visible .tip {
+            opacity: 1;
+            transform: translateY(-50%) translateX(0);
+          }
         }
         @media (min-width: 820px) {
-          .pill { font-size: 12px; padding: 6px 14px; }
+          .rail-dock {
+            gap: 7px;
+            padding: 8px 6px;
+          }
+          .ibtn {
+            width: 34px;
+            height: 34px;
+            font-size: 16px;
+          }
+          .ibtn::after {
+            right: -6px;
+            height: 18px;
+          }
         }
       </style>
-      <div class="compass" role="navigation" aria-label="Realm Indicator">
+      <div class="rail-dock" role="navigation" aria-label="Section Quick Rail">
         ${keys.map((k) => {
           const r = REALMS[k];
           const lbl = si ? r.si.short : r.en.short;
-          return `<button type="button" class="pill" data-k="${k}"><span class="dot"></span><span>${r.icon}</span><span>${escHtml(lbl)}</span></button>`;
+          return `<button type="button" class="ibtn" data-k="${k}" aria-label="${escHtml(lbl)}"><span>${r.icon}</span><span class="tip">${escHtml(lbl)}</span></button>`;
         }).join("")}
+        <span class="sep" aria-hidden="true"></span>
+        <button type="button" class="ibtn top-btn" data-k="top" aria-label="${escHtml(topTip)}"><span>\u2191</span><span class="tip">${escHtml(topTip)}</span></button>
       </div>
     `;
 
-    host.shadowRoot.querySelectorAll(".pill").forEach((btn) => {
+    host.shadowRoot.querySelectorAll(".ibtn").forEach((btn) => {
       btn.addEventListener("click", () => jumpToRealm(btn.dataset.k));
     });
 
@@ -528,7 +627,7 @@
 
     const host = document.getElementById("hh-realm-compass-host");
     if (host && host.shadowRoot) {
-      host.shadowRoot.querySelectorAll(".pill").forEach((btn) => {
+      host.shadowRoot.querySelectorAll(".ibtn[data-k]").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.k === nextKey);
       });
     }
@@ -538,20 +637,19 @@
     const host = document.getElementById("hh-realm-compass-host");
     if (!host) return;
 
-    const navBar = document.querySelector(".navbar");
-    const navH = navBar ? Math.round(navBar.getBoundingClientRect().height) : 60;
-    host.style.setProperty("--hh-compass-top", `${navH + 8}px`);
-
     if (!isHomeActiveAndUnobstructed()) {
       host.classList.remove("is-shown");
       return;
     }
 
+    const navBar = document.querySelector(".navbar");
+    const navH = navBar ? Math.round(navBar.getBoundingClientRect().height) : 58;
+
     const dEl = document.getElementById(REALMS.dramas.divId) || document.getElementById("drama-grid");
     const sEl = document.getElementById(REALMS.songs.divId) || document.getElementById("hh-audio-albums-section");
     const nEl = document.getElementById(REALMS.novels.divId) || document.getElementById("hh-novels-section");
 
-    const probeY = window.scrollY + navH + Math.min(220, window.innerHeight * 0.34);
+    const probeY = window.scrollY + navH + Math.min(240, window.innerHeight * 0.36);
     const items = [
       { key: "dramas", el: dEl },
       { key: "songs", el: sEl },
@@ -566,10 +664,8 @@
       return;
     }
 
-    // Show floating compass once user scrolls into or near Realm I
-    const showThreshold = Math.max(180, items[0].top - navH - 140);
-    const shouldShow = window.scrollY >= showThreshold;
-    host.classList.toggle("is-shown", shouldShow);
+    const showThreshold = Math.max(160, items[0].top - navH - 140);
+    host.classList.toggle("is-shown", window.scrollY >= showThreshold);
 
     let chosen = items[0].key;
     for (const it of items) {
@@ -578,6 +674,13 @@
     if (chosen !== activeRealm) {
       activeRealm = chosen;
       applyActiveRealmVisuals(activeRealm);
+    }
+  }
+
+  function syncLanguageIfChanged() {
+    const nextLang = isSi() ? "si" : "en";
+    if (nextLang !== lastLangKey) {
+      mountRealms();
     }
   }
 
@@ -598,17 +701,16 @@
     mountRealms();
     window.addEventListener("scroll", onScrollThrottled, { passive: true });
     window.addEventListener("resize", onScrollThrottled, { passive: true });
+    window.addEventListener("storage", syncLanguageIfChanged);
 
-    document.addEventListener("click", (ev) => {
-      if (ev.target && ev.target.closest && ev.target.closest(".lang-switch, [id*='lang']")) {
-        setTimeout(() => {
-          mountRealms();
-        }, 90);
-      }
+    document.addEventListener("click", () => {
+      setTimeout(syncLanguageIfChanged, 60);
+      setTimeout(syncLanguageIfChanged, 220);
       setTimeout(updateActiveRealmOnScroll, 220);
     });
 
     const obs = new MutationObserver(() => {
+      syncLanguageIfChanged();
       const { dramasSec, songsAnchor, novelsSec } = findRealmTargets();
       const dDiv = document.getElementById(REALMS.dramas.divId);
       const sDiv = document.getElementById(REALMS.songs.divId);
@@ -623,6 +725,7 @@
       obs.observe(document.body, { childList: true, subtree: true });
     }
 
+    setInterval(syncLanguageIfChanged, 500);
     setTimeout(mountRealms, 900);
     setTimeout(mountRealms, 2400);
   }

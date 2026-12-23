@@ -33,13 +33,24 @@
   } catch {}
 
   function isSi() {
-    const lang = String(
-      window.currentLang ||
-      localStorage.getItem("hh_lang") ||
-      document.documentElement.lang ||
-      "si"
-    ).toLowerCase();
-    return !lang.startsWith("en");
+    try {
+      if (typeof currentLang === "string" && currentLang.trim()) {
+        return !currentLang.trim().toLowerCase().startsWith("en");
+      }
+    } catch (e) {}
+    if (typeof window.currentLang === "string" && window.currentLang.trim()) {
+      return !window.currentLang.trim().toLowerCase().startsWith("en");
+    }
+    try {
+      for (const k of ["hh_lang", "lang", "app_lang", "bl_lang"]) {
+        const v = localStorage.getItem(k);
+        if (v && String(v).trim()) return !String(v).trim().toLowerCase().startsWith("en");
+      }
+    } catch (e) {}
+    const dl = String(document.documentElement.lang || "").toLowerCase();
+    if (dl.startsWith("en")) return false;
+    if (dl.startsWith("si")) return true;
+    return true;
   }
 
   function escHtml(s) {
@@ -579,6 +590,8 @@
 
     // Re-check once after novel_social.js finishes decorating cards
     setTimeout(() => renderNovelTop5(false), 2200);
+    let __hhLangWatch = isSi();
+    setInterval(() => { const cur = isSi(); if (cur !== __hhLangWatch) { __hhLangWatch = cur; renderNovelTop5(true); } }, 500);
     setInterval(fetchLiveNovelStats, 5 * 60 * 1000);
   }
 
