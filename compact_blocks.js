@@ -1,11 +1,13 @@
 /* ==========================================================================
-   Him & Him - Compact Bounded Blocks + Novel Card UI Fix + Genre Filters (V2)
-   - Fixes Novel card 4-col squeeze, badge overlap, and floating stats pills
-   - Caps Dramas, Short Dramas, Album Tracks, and Novels cleanly
-   - Adds bilingual Genre Filter Chips synced with existing Novel toolbar
+   Him & Him - Compact Bounded Blocks + Unobstructed Novel Covers (V3)
+   - Moves Status, 18+, and VIP/Free labels OFF the cover art into the
+     side space next to the cover (mobile) & compact top strip (desktop)
+   - Keeps Dramas, Short Dramas, Album Tracks, and Novels cleanly capped
+   - Includes bilingual Genre Filter Chips synced with existing Novel toolbar
    ========================================================================== */
 (function initHHCompactBlocks() {
-  if (typeof window === "undefined" || window.__HH_COMPACT_BLOCKS_V2__) return;
+  if (typeof window === "undefined" || window.__HH_COMPACT_BLOCKS_V3__) return;
+  window.__HH_COMPACT_BLOCKS_V3__ = true;
   window.__HH_COMPACT_BLOCKS_V2__ = true;
   window.__HH_COMPACT_BLOCKS_V1__ = true;
 
@@ -100,19 +102,15 @@
 
   function injectStyles() {
     const oldSt = document.getElementById("hh-compact-blocks-css");
-    if (oldSt && oldSt.dataset.ver === "3") return;
+    if (oldSt && oldSt.dataset.ver === "4") return;
     if (oldSt) oldSt.remove();
 
     const st = document.createElement("style");
     st.id = "hh-compact-blocks-css";
-    st.dataset.ver = "3";
+    st.dataset.ver = "4";
     st.textContent = `
-      .hh-cb-hidden {
-        display: none !important;
-      }
-
       /* ====================================================================
-         NOVEL CARDS UI BUG FIXES (Desktop 3-col room, Badges, Stats Footer)
+         NOVEL CARDS: CLEAN UNOBSTRUCTED COVER + SIDE BADGE DOCK GRID
          ==================================================================== */
       #hh-novels-section .hh-nov-grid {
         display: grid !important;
@@ -122,95 +120,172 @@
       }
       @media (min-width: 720px) {
         #hh-novels-section .hh-nov-grid {
-          grid-template-columns: repeat(auto-fill, minmax(345px, 1fr)) !important;
+          grid-template-columns: repeat(auto-fill, minmax(355px, 1fr)) !important;
           gap: 16px !important;
         }
       }
 
+      /* Mobile Grid: Cover left + Side Labels right; Meta & Stats full-width below */
       #hh-novels-section .hh-nov-card-v2:not(.hh-cb-hidden) {
-        display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: wrap !important;
-        align-items: stretch !important;
-        align-content: flex-start !important;
-        gap: 12px !important;
+        display: grid !important;
+        grid-template-columns: 102px minmax(0, 1fr) !important;
+        grid-template-areas:
+          "cover badges"
+          "meta  meta"
+          "stats stats" !important;
+        column-gap: 12px !important;
+        row-gap: 10px !important;
+        align-items: start !important;
         padding: 13px !important;
         border-radius: 20px !important;
         box-sizing: border-box !important;
         overflow: hidden !important;
       }
 
-      #hh-novels-section .hh-nov-cover-wrap {
-        position: relative !important;
-        flex: 0 0 98px !important;
-        width: 98px !important;
-        height: 144px !important;
-        border-radius: 13px !important;
-        overflow: hidden !important;
-      }
+      /* Desktop Grid: Clean Cover spans left; Compact Badges + Meta stack on right */
       @media (min-width: 720px) {
-        #hh-novels-section .hh-nov-cover-wrap {
-          flex: 0 0 104px !important;
-          width: 104px !important;
-          height: 152px !important;
+        #hh-novels-section .hh-nov-card-v2:not(.hh-cb-hidden) {
+          grid-template-columns: 110px minmax(0, 1fr) !important;
+          grid-template-rows: auto 1fr auto !important;
+          grid-template-areas:
+            "cover badges"
+            "cover meta"
+            "stats stats" !important;
+          row-gap: 7px !important;
+          column-gap: 14px !important;
         }
       }
 
-      /* Fix Cover Badges Collision: Status Top-Left, 18+ Stacked Cleanly Below */
-      #hh-novels-section .hh-nov-lbl-status {
-        position: absolute !important;
-        top: 6px !important;
-        left: 6px !important;
-        right: auto !important;
-        max-width: calc(100% - 12px) !important;
-        padding: 2px 6px !important;
-        border-radius: 6px !important;
-        font-size: 8.5px !important;
-        font-weight: 900 !important;
-        line-height: 1.25 !important;
-        letter-spacing: 0.03em !important;
-        white-space: nowrap !important;
+      /* 100% Clean, Unobstructed Novel Cover Artwork */
+      #hh-novels-section .hh-nov-cover-wrap {
+        grid-area: cover !important;
+        position: relative !important;
+        width: 102px !important;
+        height: 148px !important;
+        border-radius: 13px !important;
         overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        z-index: 4 !important;
+        border: 1px solid rgba(251, 191, 36, 0.28) !important;
+        box-shadow: 0 10px 22px rgba(0, 0, 0, 0.65) !important;
+        align-self: start !important;
       }
-      #hh-novels-section .hh-nov-lbl-18 {
-        position: absolute !important;
-        top: 26px !important;
-        left: 6px !important;
-        right: auto !important;
-        padding: 2px 6px !important;
-        border-radius: 6px !important;
-        font-size: 8.5px !important;
-        font-weight: 900 !important;
-        line-height: 1.2 !important;
-        z-index: 4 !important;
-        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55) !important;
+      @media (min-width: 720px) {
+        #hh-novels-section .hh-nov-cover-wrap {
+          width: 110px !important;
+          height: 162px !important;
+        }
       }
-      #hh-novels-section .hh-nov-lbl-bottom {
-        position: absolute !important;
-        left: 4px !important;
-        right: 4px !important;
-        bottom: 5px !important;
-        text-align: center !important;
-        font-size: 8px !important;
-        font-weight: 900 !important;
-        padding: 3px 5px !important;
-        border-radius: 7px !important;
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        z-index: 4 !important;
+      #hh-novels-section .hh-nov-cover-wrap img {
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: cover !important;
+        object-position: center !important;
+        display: block !important;
       }
 
-      /* Right Meta Column: Never Crushed, Full Author Pill, Single-Line CTA */
+      /* Side Badge Dock (Fills side space next to cover on mobile; top row on PC) */
+      #hh-novels-section .hh-cb-badge-dock {
+        grid-area: badges !important;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        justify-content: center !important;
+        gap: 7px !important;
+        min-width: 0 !important;
+        align-self: stretch !important;
+        padding: 4px 2px !important;
+      }
+      #hh-novels-section .hh-cb-badge-top {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 6px !important;
+        width: 100% !important;
+      }
+      #hh-novels-section .hh-cb-badge-dock .hh-nov-lbl-status,
+      #hh-novels-section .hh-cb-badge-dock .hh-nov-lbl-18,
+      #hh-novels-section .hh-cb-badge-dock .hh-nov-lbl-bottom {
+        position: static !important;
+        inset: auto !important;
+        top: auto !important;
+        right: auto !important;
+        bottom: auto !important;
+        left: auto !important;
+        transform: none !important;
+        width: auto !important;
+        max-width: 100% !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 4px !important;
+        padding: 4px 9px !important;
+        border-radius: 999px !important;
+        font-size: 10px !important;
+        font-weight: 900 !important;
+        line-height: 1.2 !important;
+        letter-spacing: 0.03em !important;
+        white-space: nowrap !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+      }
+      #hh-novels-section .hh-cb-badge-dock .hh-nov-lbl-bottom {
+        background: linear-gradient(135deg, rgba(251, 191, 36, 0.16), rgba(245, 158, 11, 0.10)) !important;
+        border: 1px solid rgba(251, 191, 36, 0.48) !important;
+        color: #fde68a !important;
+      }
+      #hh-novels-section .hh-cb-side-genres {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        gap: 5px !important;
+        margin-top: 2px !important;
+      }
+      #hh-novels-section .hh-cb-side-tag {
+        display: inline-flex !important;
+        align-items: center !important;
+        padding: 2.5px 8px !important;
+        border-radius: 999px !important;
+        font-size: 9.5px !important;
+        font-weight: 800 !important;
+        color: rgba(245, 208, 254, 0.88) !important;
+        background: rgba(168, 85, 247, 0.14) !important;
+        border: 1px solid rgba(192, 132, 252, 0.28) !important;
+        white-space: nowrap !important;
+      }
+
+      /* Desktop Badge Dock: Compact Single Row Right Above Title */
+      @media (min-width: 720px) {
+        #hh-novels-section .hh-cb-badge-dock {
+          flex-direction: row !important;
+          flex-wrap: wrap !important;
+          align-items: center !important;
+          justify-content: flex-start !important;
+          align-self: start !important;
+          gap: 5px !important;
+          padding: 0 !important;
+        }
+        #hh-novels-section .hh-cb-badge-top {
+          display: contents !important;
+        }
+        #hh-novels-section .hh-cb-badge-dock .hh-nov-lbl-status,
+        #hh-novels-section .hh-cb-badge-dock .hh-nov-lbl-18,
+        #hh-novels-section .hh-cb-badge-dock .hh-nov-lbl-bottom {
+          padding: 3px 8px !important;
+          font-size: 9px !important;
+        }
+        #hh-novels-section .hh-cb-side-genres {
+          display: none !important;
+        }
+      }
+
+      /* Meta Area (Title, Author, Desc, Chapters + Read Book CTA) */
       #hh-novels-section .hh-nov-meta {
-        flex: 1 1 180px !important;
+        grid-area: meta !important;
         min-width: 0 !important;
         display: flex !important;
         flex-direction: column !important;
         justify-content: space-between !important;
         gap: 6px !important;
+        align-self: stretch !important;
       }
       #hh-novels-section .hh-nov-title-si {
         font-size: 14.5px !important;
@@ -281,15 +356,14 @@
         height: auto !important;
       }
 
-      /* Lock Social Stats Row (Views / Likes / Progress) to Full-Width Footer */
+      /* Full-Width Bottom Stats Footer (Views / Likes / Progress) */
       #hh-novels-section .hh-nov-card-v2 > .hh-cb-stats-foot,
       #hh-novels-section .hh-nov-card-v2 > .hh-ns-bar,
       #hh-novels-section .hh-nov-card-v2 > .hh-ns-card-stats {
+        grid-area: stats !important;
         position: static !important;
         inset: auto !important;
-        flex: 0 0 100% !important;
         width: 100% !important;
-        order: 10 !important;
         display: flex !important;
         flex-wrap: wrap !important;
         align-items: center !important;
@@ -444,7 +518,7 @@
         .hh-cb-btn:hover { transform: translateY(-2px); }
       }
 
-      /* High-specificity hide rule (strictly beats ID + class flex rules) */
+      /* High-specificity hide rule (always beats card grid/flex rules) */
       .hh-cb-hidden,
       #hh-novels-section .hh-nov-card-v2.hh-cb-hidden,
       #hh-novels-section .hh-novel-card.hh-cb-hidden,
@@ -694,19 +768,58 @@
   }
 
   // -------------------------------------------------------------------------
-  // 4. NOVELS BLOCK: Fix Card Stats Position + Genre Chips + Pagination
+  // 4. NOVELS BLOCK: Move Cover Labels to Side Dock + Stats Footer + Genres
   // -------------------------------------------------------------------------
-  function repairNovelCardStatsLayout(cards) {
+  function upgradeNovelCardsLayout(cards, byId) {
     cards.forEach((card) => {
       if (!card.classList.contains("hh-nov-card-v2")) return;
+
+      // 4a. Move cover labels OFF the artwork into .hh-cb-badge-dock beside the cover
+      const coverWrap = card.querySelector(".hh-nov-cover-wrap");
+      let dock = card.querySelector(":scope > .hh-cb-badge-dock");
+      if (coverWrap && !dock) {
+        dock = document.createElement("div");
+        dock.className = "hh-cb-badge-dock";
+
+        const topRow = document.createElement("div");
+        topRow.className = "hh-cb-badge-top";
+        const stLbl = coverWrap.querySelector(".hh-nov-lbl-status");
+        const ageLbl = coverWrap.querySelector(".hh-nov-lbl-18");
+        const botLbl = coverWrap.querySelector(".hh-nov-lbl-bottom");
+
+        if (stLbl) topRow.appendChild(stLbl);
+        if (ageLbl) topRow.appendChild(ageLbl);
+        if (topRow.children.length) dock.appendChild(topRow);
+        if (botLbl) dock.appendChild(botLbl);
+
+        // Add up to 2 subtle genre tags to balance the side space next to cover on mobile
+        const nid = card.getAttribute("data-novel-id") || "";
+        const novObj = byId.get(nid);
+        const rawTags = novObj && Array.isArray(novObj.genreTags) ? novObj.genreTags : [];
+        const cleanTags = rawTags
+          .map((g) => String(g || "").replace(/^#/, "").trim())
+          .filter((g) => g && g.length <= 22)
+          .slice(0, 2);
+        if (cleanTags.length) {
+          const gWrap = document.createElement("div");
+          gWrap.className = "hh-cb-side-genres";
+          gWrap.innerHTML = cleanTags.map((g) => `<span class="hh-cb-side-tag">#${escHtml(g)}</span>`).join("");
+          dock.appendChild(gWrap);
+        }
+
+        coverWrap.insertAdjacentElement("afterend", dock);
+      }
+
+      // 4b. Keep social stats bar (Views / Likes / Progress) cleanly on the full-width footer row
       const firstPill = card.querySelector(".hh-ns-pill");
-      if (!firstPill) return;
-      const statsWrap = firstPill.parentElement;
-      if (!statsWrap || statsWrap === card) return;
-      statsWrap.classList.add("hh-cb-stats-foot");
-      // If novel_social.js accidentally placed the stats bar inside .hh-nov-meta, dock it directly on the card footer
-      if (statsWrap.parentElement !== card) {
-        card.appendChild(statsWrap);
+      if (firstPill) {
+        const statsWrap = firstPill.parentElement;
+        if (statsWrap && statsWrap !== card) {
+          statsWrap.classList.add("hh-cb-stats-foot");
+          if (statsWrap.parentElement !== card) {
+            card.appendChild(statsWrap);
+          }
+        }
       }
     });
   }
@@ -782,17 +895,12 @@
     );
     if (!cards.length) return;
 
-    // 1. Repair every card's stats row so it never overlaps titles
-    repairNovelCardStatsLayout(cards);
+    upgradeNovelCardsLayout(cards, byId);
 
-    // 2. Remove duplicate search bar if native .hh-nov-search-input already exists
     const nativeSearchInp = novSec.querySelector(".hh-nov-search-input");
     const dupBar = document.getElementById("hh-cb-novels-bar");
-    if (nativeSearchInp && dupBar) {
-      dupBar.remove();
-    }
+    if (nativeSearchInp && dupBar) dupBar.remove();
 
-    // 3. Render Genre Filter Chips right below native toolbar
     ensureNovelGenreBar(novSec, catalog);
 
     const listWrap = cards[0].parentElement || novSec;
@@ -800,7 +908,6 @@
     const t = si ? TXT.si : TXT.en;
     const baseStep = window.innerWidth >= 820 ? NOVEL_STEP_PC : NOVEL_STEP_MOBILE;
 
-    // Only mount fallback search bar if native toolbar is absent
     if (!nativeSearchInp) {
       let bar = document.getElementById("hh-cb-novels-bar");
       if (!bar) {
@@ -846,7 +953,6 @@
       else c.classList.add("hh-cb-hidden");
     });
 
-    // Empty notice when a Genre + Status combination has 0 matches
     let emptyBox = document.getElementById("hh-cb-genre-empty");
     if (matched.length === 0 && activeGenre !== "all") {
       if (!emptyBox) {
