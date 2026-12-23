@@ -2506,7 +2506,525 @@
     } catch (e) {}
   }
 
+  // === HH_HIMA_FULL_APP_BRAIN_V1 ===
+  const HIMA_NOVEL_STATS_URLS = ["https://himandhim-novels-default-rtdb.asia-southeast1.firebasedatabase.app/novels.json", "https://himandhim-novels-default-rtdb.asia-southeast1.firebasedatabase.app/novel_social/novels.json", "https://himandhim-novels-default-rtdb.asia-southeast1.firebasedatabase.app/novels_social.json", "https://himandhim-novels-default-rtdb.asia-southeast1.firebasedatabase.app/novel_social.json"];
+  const HIMA_BLWORLD_FB = "https://himandhim-novels-default-rtdb.asia-southeast1.firebasedatabase.app/blworld";
+  let himaFullStatsFetchedAt = 0;
+  let himaFullStatsPromise = null;
+  let himaLiveMetrics = {
+    novelStats: {},
+    dramaWeekly: {},
+    dramaTotal: {},
+    dramaReminders: {},
+    trailers: []
+  };
+
+  try {
+    const cachedNov = JSON.parse(localStorage.getItem("hh_novel_top5_stats_v1") || "null");
+    if (cachedNov && typeof cachedNov === "object") himaLiveMetrics.novelStats = cachedNov;
+  } catch (e) {}
+
+  function _hbKey(raw) {
+    return String(raw || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[.#$\[\]\/]+/g, "_")
+      .replace(/\s+/g, "_")
+      .replace(/[^a-z0-9_\u0d80-\u0dff-]/g, "")
+      .replace(/_+/g, "_")
+      .replace(/^_|_$/g, "")
+      .slice(0, 96);
+  }
+
+  function _hbSlugDash(raw) {
+    return String(raw || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+  }
+
+  function _hbCompactKey(raw) {
+    return String(raw || "").toLowerCase().replace(/[^a-z0-9\u0d80-\u0dff]+/g, "");
+  }
+
+  function _hbIsoWeekKey() {
+    const slNow = new Date(Date.now() + 5.5 * 3600 * 1000);
+    const utc = new Date(Date.UTC(slNow.getUTCFullYear(), slNow.getUTCMonth(), slNow.getUTCDate()));
+    const dayNum = utc.getUTCDay() || 7;
+    utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil((((utc - yearStart) / 86400000) + 1) / 7);
+    return `${utc.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+  }
+
+  async function _hbFetchJson(url, timeoutMs = 4000) {
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const tid = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) {} }, timeoutMs);
+    try {
+      const res = await fetch(url, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
+      clearTimeout(tid);
+      if (!res.ok) return null;
+      return await res.json();
+    } catch (e) {
+      clearTimeout(tid);
+      return null;
+    }
+  }
+
+  async function refreshFullMiniAppStats(force = false) {
+    if (!force && Date.now() - himaFullStatsFetchedAt < 45000 && Object.keys(himaLiveMetrics.novelStats || {}).length) {
+      return himaLiveMetrics;
+    }
+    if (himaFullStatsPromise) return himaFullStatsPromise;
+
+    himaFullStatsPromise = (async () => {
+      try {
+        const ts = Date.now();
+        const wk = _hbIsoWeekKey();
+
+        const novelFetch = (async () => {
+          for (const u of HIMA_NOVEL_STATS_URLS) {
+            const d = await _hbFetchJson(`${u}?t=${ts}`, 3800);
+            if (d && typeof d === "object" && Object.keys(d).length > 0) {
+              return (d.novels && typeof d.novels === "object") ? d.novels : d;
+            }
+          }
+          return null;
+        })();
+
+        const [novData, drWk, drTot, drRem, trData] = await Promise.all([
+          novelFetch,
+          _hbFetchJson(`${HIMA_BLWORLD_FB}/trending_weekly/${encodeURIComponent(wk)}.json?t=${ts}`, 3500),
+          _hbFetchJson(`${HIMA_BLWORLD_FB}/trending_total.json?t=${ts}`, 3500),
+          _hbFetchJson(`${HIMA_BLWORLD_FB}/drama_reminders.json?t=${ts}`, 3500),
+          _hbFetchJson(`${HIMA_BLWORLD_FB}/trailers.json?t=${ts}`, 3500)
+        ]);
+
+        if (novData && typeof novData === "object") {
+          himaLiveMetrics.novelStats = novData;
+          try { localStorage.setItem("hh_novel_top5_stats_v1", JSON.stringify(novData)); } catch (e) {}
+        }
+        if (drWk && typeof drWk === "object") himaLiveMetrics.dramaWeekly = drWk;
+        if (drTot && typeof drTot === "object") himaLiveMetrics.dramaTotal = drTot;
+        if (drRem && typeof drRem === "object") himaLiveMetrics.dramaReminders = drRem;
+        if (trData && typeof trData === "object") {
+          const arr = Array.isArray(trData) ? trData : Object.values(trData);
+          himaLiveMetrics.trailers = arr.filter((x) => x && x.msgId && x.visible !== false);
+        }
+        himaFullStatsFetchedAt = Date.now();
+      } catch (e) {} finally {
+        himaFullStatsPromise = null;
+      }
+      return himaLiveMetrics;
+    })();
+
+    return himaFullStatsPromise;
+  }
+
+  function _hbComputeNovelNodeStats(node) {
+    if (!node || typeof node !== "object") return { reads: 0, likes: 0, comments: 0 };
+    let chapReads = 0;
+    let totalLikes = 0;
+    let totalComments = 0;
+    const chaps = node.chapters && typeof node.chapters === "object" ? node.chapters : {};
+    Object.values(chaps).forEach((ch) => {
+      if (!ch || typeof ch !== "object") return;
+      chapReads += Number(ch.reads || 0);
+      if (ch.likes && typeof ch.likes === "object") {
+        totalLikes += Object.values(ch.likes).filter((v) => v === true).length;
+      } else if (typeof ch.likes === "number") {
+        totalLikes += ch.likes;
+      }
+      if (ch.comments && typeof ch.comments === "object") {
+        totalComments += Object.keys(ch.comments).length;
+      } else if (typeof ch.comments === "number") {
+        totalComments += ch.comments;
+      }
+    });
+    const reads = Math.max(Number(node.totalReads || node.reads || 0), chapReads);
+    const likes = Math.max(Number(node.totalLikes || 0), totalLikes);
+    return { reads, likes, comments: totalComments };
+  }
+
+  function _hbReadDomNovelStats() {
+    const out = {};
+    const sec = document.getElementById("hh-novels-section");
+    if (!sec) return out;
+    sec.querySelectorAll("[data-novel-id], .hh-nov-card, .novel-card").forEach((card) => {
+      if (card.closest("#hh-nov-top5-wrap") || card.closest("#hh-nvx-wall-section")) return;
+      const pills = card.querySelectorAll(".hh-ns-pill");
+      if (!pills.length) return;
+      let reads = 0;
+      let likes = 0;
+      pills.forEach((p) => {
+        const txt = (p.textContent || "").trim();
+        const m = txt.match(/([\d.]+)\s*([KM]?)/i);
+        if (!m) return;
+        let v = parseFloat(m[1]) || 0;
+        if (m[2].toUpperCase() === "K") v *= 1000;
+        if (m[2].toUpperCase() === "M") v *= 1000000;
+        if (txt.includes("\ud83d\udc41")) reads = Math.max(reads, Math.round(v));
+        if (txt.includes("\u2764")) likes = Math.max(likes, Math.round(v));
+      });
+      if (reads > 0 || likes > 0) {
+        const nid = card.getAttribute("data-novel-id") || card.getAttribute("data-id") || "";
+        if (nid) out[_hbKey(nid)] = { reads, likes, comments: 0 };
+        const tEl = card.querySelector("h3, h4, .hh-nov-title, [class*='title']");
+        if (tEl) {
+          const tk = _hbKey(tEl.textContent || "");
+          if (tk) out[tk] = { reads, likes, comments: 0 };
+        }
+      }
+    });
+    return out;
+  }
+
+  function _hbLookupNovelStats(novel, domMap) {
+    const statsMap = himaLiveMetrics.novelStats || {};
+    const keys = [
+      novel.id,
+      _hbKey(novel.id),
+      _hbKey(novel.titleEn),
+      _hbKey(novel.titleSi),
+      String(novel.id || "").replace(/^novel_/, "")
+    ].filter(Boolean);
+
+    let best = { reads: 0, likes: 0, comments: 0 };
+    for (const k of keys) {
+      const node = statsMap[k];
+      if (node && typeof node === "object") {
+        const s = _hbComputeNovelNodeStats(node);
+        if (s.reads > best.reads || s.likes > best.likes || s.comments > best.comments) best = s;
+      }
+      const dm = domMap[k];
+      if (dm && (dm.reads > best.reads || dm.likes > best.likes)) {
+        best = {
+          reads: Math.max(best.reads, dm.reads),
+          likes: Math.max(best.likes, dm.likes),
+          comments: best.comments
+        };
+      }
+    }
+    return best;
+  }
+
+  function _hbLookupDramaCount(mapObj, drama) {
+    if (!mapObj || typeof mapObj !== "object") return 0;
+    const targets = new Set([
+      _hbKey(drama.slug || ""),
+      _hbKey(drama.id || ""),
+      _hbKey(drama.titleEn || ""),
+      _hbKey(drama.titleSi || ""),
+      _hbSlugDash(drama.titleEn || ""),
+      _hbCompactKey(drama.titleEn || ""),
+      _hbCompactKey(drama.titleSi || "")
+    ]);
+    targets.delete("");
+    let best = 0;
+    for (const [k, v] of Object.entries(mapObj)) {
+      const kn = _hbKey(k);
+      const kc = _hbCompactKey(k);
+      if (targets.has(k) || targets.has(kn) || targets.has(kc)) {
+        let num = 0;
+        if (typeof v === "number") num = v;
+        else if (v && typeof v === "object") {
+          num = typeof v.views === "number" ? v.views : (typeof v.count === "number" ? v.count : Object.keys(v).length);
+        }
+        if (num > best) best = num;
+      }
+    }
+    return best;
+  }
+
+  function buildFullMiniAppKnowledge() {
+    const domNovMap = _hbReadDomNovelStats();
+
+    // 1. Enriched Novels + Live Rankings
+    const rawNovels = (typeof getNovels === "function" ? getNovels() : (window.HH_CUSTOM_NOVELS || []))
+      .filter((n) => n && !n.hidden && (n.titleSi || n.titleEn));
+
+    const novels = rawNovels.map((n, idx) => {
+      const chs = Array.isArray(n.chapters) ? n.chapters : [];
+      const freeCh = chs.filter((c) => c && !c.vipOnly).length;
+      const st = _hbLookupNovelStats(n, domNovMap);
+      const score = (st.reads * 1) + (st.likes * 3) + (st.comments * 4);
+      return {
+        id: n.id || "",
+        titleSi: n.titleSi || "",
+        titleEn: n.titleEn || "",
+        author: n.author || "Him & Him Originals",
+        status: n.status || "ongoing",
+        isMature18: Boolean(n.isMature18),
+        genres: Array.isArray(n.genreTags) ? n.genreTags : (Array.isArray(n.genres) ? n.genres : []),
+        chapters: chs.length,
+        freeChapters: freeCh,
+        vipChapters: Math.max(0, chs.length - freeCh),
+        reads: st.reads,
+        likes: st.likes,
+        comments: st.comments,
+        popularityScore: score,
+        desc: String(n.descEn || n.descSi || "").slice(0, 120),
+        _idx: idx
+      };
+    });
+
+    const rankedNovels = [...novels].sort((a, b) => {
+      if (b.popularityScore !== a.popularityScore) return b.popularityScore - a.popularityScore;
+      if (b.reads !== a.reads) return b.reads - a.reads;
+      if (b.likes !== a.likes) return b.likes - a.likes;
+      if (b.chapters !== a.chapters) return b.chapters - a.chapters;
+      return a._idx - b._idx;
+    });
+
+    const top5Novels = rankedNovels.slice(0, 5).map((n, i) => ({
+      rank: i + 1,
+      id: n.id,
+      titleSi: n.titleSi,
+      titleEn: n.titleEn,
+      author: n.author,
+      reads: n.reads,
+      likes: n.likes,
+      comments: n.comments,
+      chapters: n.chapters,
+      status: n.status,
+      genres: n.genres
+    }));
+
+    const byReadsNov = [...novels].sort((a, b) => b.reads - a.reads)[0] || null;
+    const byLikesNov = [...novels].sort((a, b) => b.likes - a.likes)[0] || null;
+    const byCommentsNov = [...novels].sort((a, b) => b.comments - a.comments)[0] || null;
+
+    // 2. Enriched Dramas + Live Weekly/Total Rankings & Reminders
+    const rawDramas = (typeof getDramas === "function" ? getDramas() : [])
+      .filter((d) => d && !d.hidden && (d.titleSi || d.titleEn));
+
+    const dramas = rawDramas.map((d, idx) => {
+      const seasons = Array.isArray(d.seasons) ? d.seasons : [];
+      const eps = seasons.reduce((sum, s) => sum + ((s && Array.isArray(s.episodes)) ? s.episodes.length : 0), 0);
+      const wkViews = _hbLookupDramaCount(himaLiveMetrics.dramaWeekly, d);
+      const totViews = _hbLookupDramaCount(himaLiveMetrics.dramaTotal, d);
+      const rems = _hbLookupDramaCount(himaLiveMetrics.dramaReminders, d);
+      return {
+        titleSi: d.titleSi || "",
+        titleEn: d.titleEn || "",
+        status: d.status || "ongoing",
+        note: d.statusNoteEn || d.statusNoteSi || "",
+        seasons: seasons.length,
+        episodes: eps,
+        genres: Array.isArray(d.genres) ? d.genres : (Array.isArray(d.tags) ? d.tags : []),
+        weeklyViews: wkViews,
+        totalViews: totViews,
+        reminders: rems,
+        desc: String(d.descEn || d.descSi || "").slice(0, 120),
+        _idx: idx
+      };
+    });
+
+    const rankedDramas = [...dramas].sort((a, b) => {
+      if (b.weeklyViews !== a.weeklyViews) return b.weeklyViews - a.weeklyViews;
+      if (b.totalViews !== a.totalViews) return b.totalViews - a.totalViews;
+      if (b.episodes !== a.episodes) return b.episodes - a.episodes;
+      return a._idx - b._idx;
+    });
+
+    const top5Dramas = rankedDramas.slice(0, 5).map((d, i) => ({
+      rank: i + 1,
+      titleSi: d.titleSi,
+      titleEn: d.titleEn,
+      weeklyViews: d.weeklyViews,
+      totalViews: d.totalViews,
+      episodes: d.episodes,
+      status: d.status
+    }));
+
+    const topAllTimeDrama = [...dramas].sort((a, b) => b.totalViews - a.totalViews)[0] || null;
+    const mostAwaitedDrama = [...dramas]
+      .filter((d) => d.reminders > 0 || /soon|upcoming|season\s*2/i.test(`${d.status} ${d.note}`))
+      .sort((a, b) => b.reminders - a.reminders)[0] || null;
+
+    // 3. Songs / Audio Albums
+    const rawAlbums = (typeof getAudioAlbums === "function" ? getAudioAlbums() : []) || [];
+    let totalTracks = 0;
+    const songsCatalog = rawAlbums.slice(0, 20).map((al) => {
+      const tracks = Array.isArray(al && al.tracks) ? al.tracks : (Array.isArray(al && al.songs) ? al.songs : []);
+      totalTracks += tracks.length;
+      return {
+        albumSi: (al && (al.titleSi || al.nameSi || al.title)) || "",
+        albumEn: (al && (al.titleEn || al.nameEn || al.title)) || "",
+        trackCount: tracks.length,
+        tracks: tracks.slice(0, 10).map((tr) => (tr && (tr.titleSi || tr.titleEn || tr.title || tr.name)) || "").filter(Boolean)
+      };
+    });
+
+    // 4. Short Dramas
+    const rawShorts = (typeof getShortDramas === "function" ? getShortDramas() : []) || [];
+    const shortDramas = rawShorts.filter((s) => s && !s.hidden).slice(0, 20).map((s) => ({
+      titleSi: s.titleSi || s.title || "",
+      titleEn: s.titleEn || s.title || "",
+      status: s.status || "",
+      parts: Array.isArray(s.episodes) ? s.episodes.length : (Array.isArray(s.parts) ? s.parts.length : 0)
+    }));
+
+    // 5. Trailers & Novel Video Wall
+    const allTr = himaLiveMetrics.trailers || [];
+    const dramaTrailers = allTr.filter((x) => !x.placement || x.placement === "home_drama").map((x) => x.titleSi || x.titleEn).filter(Boolean);
+    const novelTrailers = allTr.filter((x) => x.placement && x.placement !== "home_drama").map((x) => x.titleSi || x.titleEn).filter(Boolean);
+
+    // 6. User Continue Watching & Novel Progress
+    const cwRaw = readJsonStorage("hh_cw_v1", {});
+    const continueWatching = Object.values(cwRaw || {})
+      .filter((x) => x && (x.titleSi || x.titleEn))
+      .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
+      .slice(0, 5)
+      .map((x) => ({
+        title: x.titleSi || x.titleEn,
+        ep: x.epNum || 1,
+        pct: Math.round(Number(x.pct || 0))
+      }));
+
+    // 7. Plain-English + Live Facts Summary for instant AI accuracy across all criteria
+    const topNov = top5Novels[0] || null;
+    const topDr = top5Dramas[0] || null;
+    const summaryLines = [
+      `LIVE_WEEK: ${_hbIsoWeekKey()}`,
+      topNov
+        ? `MOST_POPULAR_NOVEL_THIS_WEEK (#1): ${topNov.titleSi} (${topNov.titleEn}) by ${topNov.author} | Reads: ${topNov.reads}, Likes: ${topNov.likes}, Comments: ${topNov.comments}, Chapters: ${topNov.chapters}, Status: ${topNov.status}.`
+        : "No novels loaded.",
+      top5Novels.length
+        ? `TOP_5_NOVELS: ` + top5Novels.map((x) => `#${x.rank} ${x.titleSi} (${x.titleEn}) [${x.reads} reads, ${x.likes} likes, ${x.comments} comments]`).join(" | ")
+        : "",
+      topDr
+        ? `MOST_POPULAR_DRAMA_THIS_WEEK (#1): ${topDr.titleSi} (${topDr.titleEn}) | Weekly Views: ${topDr.weeklyViews}, Total Views: ${topDr.totalViews}, Episodes: ${topDr.episodes}, Status: ${topDr.status}.`
+        : "",
+      top5Dramas.length
+        ? `TOP_5_DRAMAS: ` + top5Dramas.map((x) => `#${x.rank} ${x.titleSi} (${x.titleEn}) [weekly:${x.weeklyViews}, total:${x.totalViews}, eps:${x.episodes}]`).join(" | ")
+        : "",
+      `CATALOG_TOTALS: ${dramas.length} Dramas, ${novels.length} Novels, ${songsCatalog.length} Song Albums (${totalTracks} tracks), ${shortDramas.length} Short Dramas, ${dramaTrailers.length} Drama Trailers, ${novelTrailers.length} Novel Wall Videos.`
+    ].filter(Boolean);
+
+    return {
+      _aiLiveFactsSummary: summaryLines.join("\n"),
+      _aiInstruction: "You have full live Mini App data in LIVE_APP_SNAPSHOT (including exact Firebase reads, likes, comments, Top 5 Novels, Top 5 Dramas, weekly/total drama views, reminders, songs, short dramas, trailers, continue watching, and app features). ALWAYS answer user questions about famous/popular/top/most-liked/most-read novels or dramas, counts, genres, authors, schedules, or features directly using these exact live numbers instead of saying data is unavailable.",
+      novels: novels.map(({ _idx, ...rest }) => rest),
+      dramas: dramas.map(({ _idx, ...rest }) => rest),
+      novelRankings: {
+        weekKey: _hbIsoWeekKey(),
+        mostPopularThisWeek: topNov,
+        mostRead: byReadsNov ? { titleSi: byReadsNov.titleSi, titleEn: byReadsNov.titleEn, reads: byReadsNov.reads } : null,
+        mostLiked: byLikesNov ? { titleSi: byLikesNov.titleSi, titleEn: byLikesNov.titleEn, likes: byLikesNov.likes } : null,
+        mostCommented: byCommentsNov ? { titleSi: byCommentsNov.titleSi, titleEn: byCommentsNov.titleEn, comments: byCommentsNov.comments } : null,
+        top5Novels,
+        totalNovels: novels.length,
+        completedNovels: novels.filter((n) => String(n.status).toLowerCase() === "completed").map((n) => n.titleSi || n.titleEn),
+        ongoingNovels: novels.filter((n) => String(n.status).toLowerCase() !== "completed").map((n) => n.titleSi || n.titleEn),
+        authors: [...new Set(novels.map((n) => n.author).filter(Boolean))],
+        genres: [...new Set(novels.flatMap((n) => n.genres || []).filter(Boolean))]
+      },
+      dramaRankings: {
+        weekKey: _hbIsoWeekKey(),
+        mostPopularThisWeek: topDr,
+        mostWatchedAllTime: topAllTimeDrama ? { titleSi: topAllTimeDrama.titleSi, titleEn: topAllTimeDrama.titleEn, totalViews: topAllTimeDrama.totalViews } : null,
+        mostAwaitedUpcoming: mostAwaitedDrama ? { titleSi: mostAwaitedDrama.titleSi, titleEn: mostAwaitedDrama.titleEn, reminders: mostAwaitedDrama.reminders } : null,
+        top5Dramas,
+        totalDramas: dramas.length,
+        completedDramas: dramas.filter((d) => String(d.status).toLowerCase() === "completed").map((d) => d.titleSi || d.titleEn),
+        ongoingDramas: dramas.filter((d) => String(d.status).toLowerCase() === "ongoing").map((d) => d.titleSi || d.titleEn),
+        upcomingDramas: dramas.filter((d) => /soon|upcoming/i.test(`${d.status} ${d.note}`)).map((d) => d.titleSi || d.titleEn)
+      },
+      songsCatalog: {
+        totalAlbums: songsCatalog.length,
+        totalTracks,
+        albums: songsCatalog
+      },
+      shortDramas,
+      videoWalls: {
+        dramaTrailersCount: dramaTrailers.length,
+        dramaTrailers: dramaTrailers.slice(0, 12),
+        novelBookWallCount: novelTrailers.length,
+        novelBookWall: novelTrailers.slice(0, 12)
+      },
+      userActivity: {
+        continueWatching
+      },
+      appFeatures: [
+        "Video Player has two visible quality buttons: 360p FUP (HLS data saver for smooth Sri Lankan mobile/FUP streaming) and HD.",
+        "Open-Book Novel Video Wall shows each novel cover on the left page and its synced promo video on the right page with 3D page-turn animations.",
+        "Top 5 Trending Novels shelf ranks novels live using Firebase reads, likes, and comments.",
+        "VIP Live Chat syncs in real time with the Telegram VIP group with photos, replies, spoilers, and emoji reactions.",
+        "Desktop/PC mode features a widescreen Netflix-style layout and a top quick-jump navbar (Dramas, Trailers, Novels, Songs, VIP Chat)."
+      ]
+    };
+  }
+
   function collectLiveAppSnapshot() {
+    let base = {};
+    try {
+      base = _origCollectLiveAppSnapshot() || {};
+    } catch (e) {}
+    try {
+      const full = buildFullMiniAppKnowledge();
+      return Object.assign({}, base, full);
+    } catch (e) {
+      return base;
+    }
+  }
+
+  // Offline / AI-timeout safety net: answers live ranking & catalog questions directly from Firebase stats
+  function answerFromLiveSnapshotOffline(rawText, lang) {
+    const q = String(rawText || "").toLowerCase();
+    const si = lang !== "en";
+    const isPopQ = /(famous|popular|trending|top\s*5|top\s*novel|top\s*drama|best|most\s*read|most\s*liked|most\s*watched|most\s*viewed|#1|no\.?\s*1|\u0da2\u0db1\u0db4\u0dca\u200d\u0dbb\u0dd2\u0dba|\u0db4\u0dca\u200d\u0dbb\u0dc3\u0dd2\u0daf\u0dca\u0db0|\u0dc4\u0ddc\u0db3\u0db8|\u0dc0\u0dd0\u0da9\u0dd2\u0db4\u0dd4\u0dbb|\u0d85\u0d82\u0d9a\s*1)/i.test(q);
+    if (!isPopQ) return null;
+
+    const full = buildFullMiniAppKnowledge();
+    const wantsNovel = /(novel|book|story|read|\u0db1\u0dc0\u0d9a\u0dad\u0dcf|\u0db4\u0ddc\u0dad|\u0d9a\u0dd2\u0dba\u0dc0)/i.test(q);
+    const wantsDrama = /(drama|series|episode|watch|show|\u0db1\u0dcf\u0da7\u0dca\u200d\u0dba|\u0d9a\u0dad\u0dcf\u0db8\u0dcf\u0dbd\u0dcf|\u0db1\u0dbb\u0db9)/i.test(q);
+    const wantsTop5 = /(top\s*5|\u0db4\u0dc4|5\u0d9a\u0dca|list|\u0dbd\u0dd0\u0dba\u0dd2\u0dc3\u0dca\u0dad\u0dd4)/i.test(q);
+
+    if (wantsNovel && !wantsDrama) {
+      const top5 = (full.novelRankings && full.novelRankings.top5Novels) || [];
+      if (!top5.length) return null;
+      const top1 = top5[0];
+      const t1Name = si ? (top1.titleSi || top1.titleEn) : (top1.titleEn || top1.titleSi);
+      const listHtml = top5.map((n) => {
+        const nm = si ? (n.titleSi || n.titleEn) : (n.titleEn || n.titleSi);
+        return `<b>#${n.rank} ${escHtml(nm)}</b> (\ud83d\udc41\ufe0f ${n.reads} \u2022 \u2764\ufe0f ${n.likes} \u2022 \ud83d\udcd6 ${n.chapters})`;
+      }).join("<br>");
+
+      const html = si
+        ? (wantsTop5
+            ? `\ud83d\udd25 <b>\u0db8\u0dda \u0dc3\u0dad\u0dd2\u0dba\u0dda \u0da2\u0db1\u0db4\u0dca\u200d\u0dbb\u0dd2\u0dba\u0db8 \u0db1\u0dc0\u0d9a\u0dad\u0dcf 5 (Live):</b><br><br>${listHtml}`
+            : `\ud83d\udc51 <b>\u0db8\u0dda \u0dc3\u0dad\u0dd2\u0dba\u0dda \u0da2\u0db1\u0db4\u0dca\u200d\u0dbb\u0dd2\u0dba\u0db8 \u0db1\u0dc0\u0d9a\u0dad\u0dcf\u0dc0:</b> <b>${escHtml(t1Name)}</b><br>\ud83d\udc41\ufe0f \u0d9a\u0dd2\u0dba\u0dc0\u0dd3\u0db8\u0dca: <b>${top1.reads}</b> \u2022 \u2764\ufe0f \u0d9a\u0dd0\u0db8\u0dd0\u0dad\u0dca\u0dad: <b>${top1.likes}</b> \u2022 \ud83d\udcd6 \u0d9a\u0ddc\u0da7\u0dc3\u0dca: <b>${top1.chapters}</b><br><br>\ud83d\udd25 <b>Top 5 \u0db1\u0dc0\u0d9a\u0dad\u0dcf:</b><br>${listHtml}`)
+        : (wantsTop5
+            ? `\ud83d\udd25 <b>Top 5 Trending Novels This Week (Live):</b><br><br>${listHtml}`
+            : `\ud83d\udc51 <b>Most Popular Novel This Week:</b> <b>${escHtml(t1Name)}</b><br>\ud83d\udc41\ufe0f Reads: <b>${top1.reads}</b> \u2022 \u2764\ufe0f Likes: <b>${top1.likes}</b> \u2022 \ud83d\udcd6 Chapters: <b>${top1.chapters}</b><br><br>\ud83d\udd25 <b>Full Top 5:</b><br>${listHtml}`);
+      return { html, actions: [] };
+    }
+
+    if (wantsDrama) {
+      const top5 = (full.dramaRankings && full.dramaRankings.top5Dramas) || [];
+      if (!top5.length) return null;
+      const top1 = top5[0];
+      const t1Name = si ? (top1.titleSi || top1.titleEn) : (top1.titleEn || top1.titleSi);
+      const listHtml = top5.map((d) => {
+        const nm = si ? (d.titleSi || d.titleEn) : (d.titleEn || d.titleSi);
+        return `<b>#${d.rank} ${escHtml(nm)}</b> (\ud83d\udd25 ${d.weeklyViews} / \ud83d\udc41\ufe0f ${d.totalViews} \u2022 ${d.episodes} Ep)`;
+      }).join("<br>");
+
+      const html = si
+        ? `\ud83d\udc51 <b>\u0db8\u0dda \u0dc3\u0dad\u0dd2\u0dba\u0dda \u0da2\u0db1\u0db4\u0dca\u200d\u0dbb\u0dd2\u0dba\u0db8 \u0db1\u0dcf\u0da7\u0dca\u200d\u0dba\u0dba:</b> <b>${escHtml(t1Name)}</b><br><br>\ud83d\udd25 <b>Top 5 \u0db1\u0dcf\u0da7\u0dca\u200d\u0dba:</b><br>${listHtml}`
+        : `\ud83d\udc51 <b>Most Popular Drama This Week:</b> <b>${escHtml(t1Name)}</b><br><br>\ud83d\udd25 <b>Top 5 Dramas:</b><br>${listHtml}`;
+      return { html, actions: [] };
+    }
+    return null;
+  }
+
+  // Pre-warm live Firebase stats shortly after app loads so Hima replies with zero extra delay
+  setTimeout(() => { refreshFullMiniAppStats(false).catch(() => {}); }, 2200);
+  // === END_HH_HIMA_FULL_APP_BRAIN_V1 ===
+
+  function _origCollectLiveAppSnapshot() {
     const ctx = getLiveUserContext();
     const sc = getSundaySchedule();
     const dramas = getDramas().filter((d) => d && !d.hidden).map((d) => {
@@ -2747,7 +3265,7 @@
     // 2. Live AI Brain (Handles ALL custom / natural questions using the live App Snapshot)
     if (himaLiveControl.aiEnabled !== false && HIMA_CFG.aiEndpoint) {
       try {
-        await refreshBlWorldSnapshot();
+        await Promise.all([refreshBlWorldSnapshot(), refreshFullMiniAppStats()]);
         const snapshot = collectLiveAppSnapshot();
         const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
         const timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) {} }, 10000);
@@ -2781,6 +3299,8 @@
     }
 
     // 3. Offline / Fallback: Smart Live Catalog Search -> Standard Local Rules
+    const liveHit = answerFromLiveSnapshotOffline(text, lang);
+    if (liveHit) return liveHit;
     const directHit = searchLiveCatalogDirect(text, lang);
     if (directHit) return directHit;
     return buildReply(text);
