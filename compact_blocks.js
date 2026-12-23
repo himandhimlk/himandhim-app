@@ -1,24 +1,29 @@
 /* ==========================================================================
-   Him & Him - Compact Bounded Blocks Manager (Single-Page, Never Too Long)
-   Keeps Dramas, Songs, and Novels organized inside their own Fantasy Realm
-   blocks with capped visible items, "Show More / Collapse" pills, and
-   in-block search so future catalog growth never bloats page length.
+   Him & Him - Compact Bounded Blocks + Novel Card UI Fix + Genre Filters (V2)
+   - Fixes Novel card 4-col squeeze, badge overlap, and floating stats pills
+   - Caps Dramas, Short Dramas, Album Tracks, and Novels cleanly
+   - Adds bilingual Genre Filter Chips synced with existing Novel toolbar
    ========================================================================== */
 (function initHHCompactBlocks() {
-  if (typeof window === "undefined" || window.__HH_COMPACT_BLOCKS_V1__) return;
+  if (typeof window === "undefined" || window.__HH_COMPACT_BLOCKS_V2__) return;
+  window.__HH_COMPACT_BLOCKS_V2__ = true;
   window.__HH_COMPACT_BLOCKS_V1__ = true;
 
   const DRAMA_STEP = 6;
+  const SHORT_STEP_MOBILE = 4;
+  const SHORT_STEP_PC = 6;
   const TRACK_DEFAULT_LIMIT = 5;
   const NOVEL_STEP_MOBILE = 4;
   const NOVEL_STEP_PC = 6;
 
   let dramaLimit = DRAMA_STEP;
+  let shortLimit = window.innerWidth >= 820 ? SHORT_STEP_PC : SHORT_STEP_MOBILE;
   let songsExpanded = false;
   let lastAlbumSig = "";
   let songQuery = "";
   let novelLimit = window.innerWidth >= 820 ? NOVEL_STEP_PC : NOVEL_STEP_MOBILE;
   let novelQuery = "";
+  let activeGenre = "all";
   let syncTimer = null;
   let lastLangSi = null;
 
@@ -26,24 +31,32 @@
     si: {
       moreDramas: "\u0dad\u0dc0\u0dad\u0dca \u0db1\u0dcf\u0da7\u0dca\u200d\u0dba \u0db4\u0dd9\u0db1\u0dca\u0dc0\u0db1\u0dca\u0db1",
       lessDramas: "\u0db1\u0dcf\u0da7\u0dca\u200d\u0dba \u0dc4\u0d9a\u0dd4\u0dc5\u0db1\u0dca\u0db1",
+      moreShorts: "\u0dad\u0dc0\u0dad\u0dca \u0d9a\u0dd9\u0da7\u0dd2 \u0db1\u0dcf\u0da7\u0dca\u200d\u0dba",
+      lessShorts: "\u0d9a\u0dd9\u0da7\u0dd2 \u0db1\u0dcf\u0da7\u0dca\u200d\u0dba \u0dc4\u0d9a\u0dd4\u0dc5\u0db1\u0dca\u0db1",
       allSongs: "\u0dc3\u0dd2\u0dba\u0dbd\u0dd4\u0db8 \u0d9c\u0dd3\u0dad \u0db4\u0dd9\u0db1\u0dca\u0dc0\u0db1\u0dca\u0db1",
       lessSongs: "\u0d9c\u0dd3\u0dad \u0dbd\u0dd0\u0dba\u0dd2\u0dc3\u0dca\u0dad\u0dd4\u0dc0 \u0dc4\u0d9a\u0dd4\u0dc5\u0db1\u0dca\u0db1",
       moreNovels: "\u0dad\u0dc0\u0dad\u0dca \u0db1\u0dc0\u0d9a\u0dad\u0dcf \u0db4\u0dd9\u0db1\u0dca\u0dc0\u0db1\u0dca\u0db1",
       lessNovels: "\u0db1\u0dc0\u0d9a\u0dad\u0dcf \u0dc4\u0d9a\u0dd4\u0dc5\u0db1\u0dca\u0db1",
       showing: "\u0db4\u0dd9\u0db1\u0dca\u0dc0\u0db1\u0dca\u0db1\u0dda",
       searchSongs: "\u0db8\u0dda \u0d87\u0dbd\u0dca\u0db6\u0db8\u0dba\u0dda \u0d9c\u0dd3\u0dad \u0dc3\u0ddc\u0dba\u0db1\u0dca\u0db1...",
-      searchNovels: "\u0db1\u0dc0\u0d9a\u0dad\u0dcf \u0dc3\u0ddc\u0dba\u0db1\u0dca\u0db1..."
+      searchNovels: "\u0db1\u0dc0\u0d9a\u0dad\u0dcf \u0dc3\u0ddc\u0dba\u0db1\u0dca\u0db1...",
+      allGenres: "\u2728 \u0dc3\u0dd2\u0dba\u0dbd\u0dd4\u0db8 \u0dc0\u0dbb\u0dca\u0d9c",
+      genreEmpty: "\u0db8\u0dda \u0dc0\u0dbb\u0dca\u0d9c\u0dba\u0da7 \u0d9c\u0dd0\u0dbd\u0db4\u0dd9\u0db1 \u0db1\u0dc0\u0d9a\u0dad\u0dcf \u0dc4\u0db8\u0dd4 \u0db1\u0ddc\u0dc0\u0dd3\u0dba."
     },
     en: {
       moreDramas: "Show More Dramas",
       lessDramas: "Show Less",
+      moreShorts: "Show More Short Dramas",
+      lessShorts: "Show Less",
       allSongs: "Show All Tracks",
       lessSongs: "Collapse Tracks",
       moreNovels: "Show More Novels",
       lessNovels: "Show Less",
       showing: "Showing",
       searchSongs: "Filter songs in this album...",
-      searchNovels: "Search novels by title or author..."
+      searchNovels: "Search novels by title or author...",
+      allGenres: "\u2728 All Genres",
+      genreEmpty: "No novels match this genre filter."
     }
   };
 
@@ -73,14 +86,274 @@
     ));
   }
 
+  function getNovelsCatalogList() {
+    if (Array.isArray(window.HH_CUSTOM_NOVELS) && window.HH_CUSTOM_NOVELS.length) {
+      return window.HH_CUSTOM_NOVELS.filter((n) => n && !n.hidden);
+    }
+    try {
+      if (typeof NOVELS_CATALOG !== "undefined" && Array.isArray(NOVELS_CATALOG)) {
+        return NOVELS_CATALOG.filter((n) => n && !n.hidden);
+      }
+    } catch (e) {}
+    return [];
+  }
+
   function injectStyles() {
-    if (document.getElementById("hh-compact-blocks-css")) return;
+    const oldSt = document.getElementById("hh-compact-blocks-css");
+    if (oldSt && oldSt.dataset.ver === "3") return;
+    if (oldSt) oldSt.remove();
+
     const st = document.createElement("style");
     st.id = "hh-compact-blocks-css";
+    st.dataset.ver = "3";
     st.textContent = `
       .hh-cb-hidden {
         display: none !important;
       }
+
+      /* ====================================================================
+         NOVEL CARDS UI BUG FIXES (Desktop 3-col room, Badges, Stats Footer)
+         ==================================================================== */
+      #hh-novels-section .hh-nov-grid {
+        display: grid !important;
+        grid-template-columns: 1fr !important;
+        gap: 14px !important;
+        align-items: stretch !important;
+      }
+      @media (min-width: 720px) {
+        #hh-novels-section .hh-nov-grid {
+          grid-template-columns: repeat(auto-fill, minmax(345px, 1fr)) !important;
+          gap: 16px !important;
+        }
+      }
+
+      #hh-novels-section .hh-nov-card-v2:not(.hh-cb-hidden) {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        align-items: stretch !important;
+        align-content: flex-start !important;
+        gap: 12px !important;
+        padding: 13px !important;
+        border-radius: 20px !important;
+        box-sizing: border-box !important;
+        overflow: hidden !important;
+      }
+
+      #hh-novels-section .hh-nov-cover-wrap {
+        position: relative !important;
+        flex: 0 0 98px !important;
+        width: 98px !important;
+        height: 144px !important;
+        border-radius: 13px !important;
+        overflow: hidden !important;
+      }
+      @media (min-width: 720px) {
+        #hh-novels-section .hh-nov-cover-wrap {
+          flex: 0 0 104px !important;
+          width: 104px !important;
+          height: 152px !important;
+        }
+      }
+
+      /* Fix Cover Badges Collision: Status Top-Left, 18+ Stacked Cleanly Below */
+      #hh-novels-section .hh-nov-lbl-status {
+        position: absolute !important;
+        top: 6px !important;
+        left: 6px !important;
+        right: auto !important;
+        max-width: calc(100% - 12px) !important;
+        padding: 2px 6px !important;
+        border-radius: 6px !important;
+        font-size: 8.5px !important;
+        font-weight: 900 !important;
+        line-height: 1.25 !important;
+        letter-spacing: 0.03em !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        z-index: 4 !important;
+      }
+      #hh-novels-section .hh-nov-lbl-18 {
+        position: absolute !important;
+        top: 26px !important;
+        left: 6px !important;
+        right: auto !important;
+        padding: 2px 6px !important;
+        border-radius: 6px !important;
+        font-size: 8.5px !important;
+        font-weight: 900 !important;
+        line-height: 1.2 !important;
+        z-index: 4 !important;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55) !important;
+      }
+      #hh-novels-section .hh-nov-lbl-bottom {
+        position: absolute !important;
+        left: 4px !important;
+        right: 4px !important;
+        bottom: 5px !important;
+        text-align: center !important;
+        font-size: 8px !important;
+        font-weight: 900 !important;
+        padding: 3px 5px !important;
+        border-radius: 7px !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        z-index: 4 !important;
+      }
+
+      /* Right Meta Column: Never Crushed, Full Author Pill, Single-Line CTA */
+      #hh-novels-section .hh-nov-meta {
+        flex: 1 1 180px !important;
+        min-width: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        gap: 6px !important;
+      }
+      #hh-novels-section .hh-nov-title-si {
+        font-size: 14.5px !important;
+        font-weight: 900 !important;
+        line-height: 1.3 !important;
+        display: -webkit-box !important;
+        -webkit-line-clamp: 2 !important;
+        -webkit-box-orient: vertical !important;
+        overflow: hidden !important;
+        word-break: break-word !important;
+      }
+      #hh-novels-section .hh-nov-title-en {
+        font-size: 11px !important;
+        font-weight: 700 !important;
+        line-height: 1.3 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        margin-top: 2px !important;
+      }
+      #hh-novels-section .hh-nov-author-pill {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 4px !important;
+        max-width: 100% !important;
+        width: fit-content !important;
+        padding: 3px 9px !important;
+        margin-top: 5px !important;
+        font-size: 10.5px !important;
+        line-height: 1.25 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+      }
+      #hh-novels-section .hh-nov-desc-v2 {
+        margin-top: 5px !important;
+        font-size: 11.5px !important;
+        line-height: 1.42 !important;
+        display: -webkit-box !important;
+        -webkit-line-clamp: 2 !important;
+        -webkit-box-orient: vertical !important;
+        overflow: hidden !important;
+      }
+      #hh-novels-section .hh-nov-foot {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+        flex-wrap: nowrap !important;
+        margin-top: auto !important;
+        padding-top: 6px !important;
+      }
+      #hh-novels-section .hh-nov-ch-count {
+        font-size: 11px !important;
+        font-weight: 800 !important;
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+      }
+      #hh-novels-section .hh-nov-read-btn {
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+        padding: 7px 14px !important;
+        border-radius: 999px !important;
+        font-size: 11.5px !important;
+        font-weight: 900 !important;
+        line-height: 1.2 !important;
+        width: auto !important;
+        height: auto !important;
+      }
+
+      /* Lock Social Stats Row (Views / Likes / Progress) to Full-Width Footer */
+      #hh-novels-section .hh-nov-card-v2 > .hh-cb-stats-foot,
+      #hh-novels-section .hh-nov-card-v2 > .hh-ns-bar,
+      #hh-novels-section .hh-nov-card-v2 > .hh-ns-card-stats {
+        position: static !important;
+        inset: auto !important;
+        flex: 0 0 100% !important;
+        width: 100% !important;
+        order: 10 !important;
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 6px !important;
+        margin: 2px 0 0 0 !important;
+        padding: 9px 0 0 0 !important;
+        border-top: 1px solid rgba(251, 191, 36, 0.18) !important;
+        background: transparent !important;
+      }
+
+      /* ====================================================================
+         GENRE FILTER CHIPS BAR (Novels Gold Theme)
+         ==================================================================== */
+      #hh-cb-novel-genres {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        overflow-x: auto;
+        padding: 2px 0 6px;
+        margin: -4px 0 12px;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+      #hh-cb-novel-genres::-webkit-scrollbar { display: none; }
+      .hh-cb-gchip {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(251, 191, 36, 0.24);
+        background: rgba(24, 15, 36, 0.78);
+        color: rgba(254, 243, 199, 0.84);
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all 0.2s ease;
+      }
+      .hh-cb-gchip:hover {
+        border-color: rgba(253, 224, 71, 0.56);
+        color: #ffffff;
+      }
+      .hh-cb-gchip.is-active {
+        color: #1c1005;
+        border-color: rgba(254, 249, 195, 0.90);
+        background: linear-gradient(135deg, #fde047 0%, #fb923c 100%);
+        box-shadow: 0 4px 14px rgba(251, 191, 36, 0.34);
+      }
+      .hh-cb-genre-empty {
+        text-align: center;
+        padding: 20px 14px;
+        border-radius: 16px;
+        background: rgba(24, 15, 36, 0.72);
+        border: 1px dashed rgba(251, 191, 36, 0.32);
+        color: rgba(254, 243, 199, 0.85);
+        font-size: 12.5px;
+        font-weight: 700;
+        margin: 8px 0;
+      }
+
+      /* Inline Search & Show More Controls */
       .hh-cb-search-bar {
         display: flex;
         align-items: center;
@@ -149,7 +422,7 @@
         font-weight: 900;
         color: #ffffff;
         cursor: pointer;
-        transition: transform 0.16s ease, box-shadow 0.2s ease, background 0.2s ease;
+        transition: transform 0.16s ease, box-shadow 0.2s ease;
       }
       .hh-cb-btn:active { transform: scale(0.95); }
       .hh-cb-btn.is-dramas {
@@ -169,6 +442,17 @@
       }
       @media (min-width: 820px) {
         .hh-cb-btn:hover { transform: translateY(-2px); }
+      }
+
+      /* High-specificity hide rule (strictly beats ID + class flex rules) */
+      .hh-cb-hidden,
+      #hh-novels-section .hh-nov-card-v2.hh-cb-hidden,
+      #hh-novels-section .hh-novel-card.hh-cb-hidden,
+      #hh-novels-section .hh-nov-card.hh-cb-hidden,
+      #hh-short-dramas-section .hh-sd-card.hh-cb-hidden,
+      #drama-grid > .hh-cb-hidden,
+      #hh-audio-albums-section .hh-track-row.hh-cb-hidden {
+        display: none !important;
       }
     `;
     document.head.appendChild(st);
@@ -194,9 +478,7 @@
     const total = cards.length;
     const limit = searching ? total : dramaLimit;
 
-    cards.forEach((c, idx) => {
-      c.classList.toggle("hh-cb-hidden", idx >= limit);
-    });
+    cards.forEach((c, idx) => c.classList.toggle("hh-cb-hidden", idx >= limit));
 
     let pager = document.getElementById("hh-cb-dramas-pager");
     if (searching || total <= DRAMA_STEP) {
@@ -245,7 +527,68 @@
   }
 
   // -------------------------------------------------------------------------
-  // 2. SONGS BLOCK CAP (#hh-audio-albums-section)
+  // 2. SHORT DRAMAS BLOCK CAP (#hh-short-dramas-section)
+  // -------------------------------------------------------------------------
+  function syncShortDramasBlock() {
+    const sec = document.getElementById("hh-short-dramas-section");
+    if (!sec) return;
+    const cards = Array.from(sec.querySelectorAll(".hh-sd-card"));
+    if (!cards.length) return;
+
+    const baseStep = window.innerWidth >= 820 ? SHORT_STEP_PC : SHORT_STEP_MOBILE;
+    const total = cards.length;
+    const limit = shortLimit;
+    cards.forEach((c, idx) => c.classList.toggle("hh-cb-hidden", idx >= limit));
+
+    let pager = document.getElementById("hh-cb-shorts-pager");
+    if (total <= baseStep) {
+      if (pager) pager.style.display = "none";
+      return;
+    }
+
+    const gridParent = cards[0].parentElement || sec;
+    if (!pager) {
+      pager = document.createElement("div");
+      pager.id = "hh-cb-shorts-pager";
+      pager.className = "hh-cb-pager";
+      if (gridParent !== sec) gridParent.insertAdjacentElement("afterend", pager);
+      else sec.appendChild(pager);
+    }
+    pager.style.display = "flex";
+
+    const si = isSi();
+    const t = si ? TXT.si : TXT.en;
+    const shown = Math.min(limit, total);
+    const rem = total - shown;
+    const sig = `${si ? "si" : "en"}|${shown}|${total}`;
+    if (pager.dataset.sig === sig) return;
+    pager.dataset.sig = sig;
+
+    if (rem > 0) {
+      const step = Math.min(baseStep, rem);
+      pager.innerHTML = `
+        <div class="hh-cb-meta">${escHtml(t.showing)} ${shown} / ${total}</div>
+        <button type="button" class="hh-cb-btn is-dramas">\ud83c\udfac ${escHtml(t.moreShorts)} (+${step})</button>
+      `;
+      pager.querySelector("button").addEventListener("click", () => {
+        shortLimit += baseStep;
+        syncShortDramasBlock();
+      });
+    } else {
+      pager.innerHTML = `
+        <div class="hh-cb-meta">${escHtml(t.showing)} ${total} / ${total}</div>
+        <button type="button" class="hh-cb-btn is-dramas">\u25b2 ${escHtml(t.lessShorts)}</button>
+      `;
+      pager.querySelector("button").addEventListener("click", () => {
+        shortLimit = baseStep;
+        syncShortDramasBlock();
+        sec.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 3. SONGS BLOCK CAP (#hh-audio-albums-section)
   // -------------------------------------------------------------------------
   function syncSongsBlock() {
     const audioSec = document.getElementById("hh-audio-albums-section");
@@ -254,7 +597,6 @@
     const si = isSi();
     const t = si ? TXT.si : TXT.en;
 
-    // Ensure inline song filter bar sits cleanly right above #hh-audio-albums-section (never wiped on album click!)
     let bar = document.getElementById("hh-cb-songs-bar");
     if (!bar) {
       bar = document.createElement("div");
@@ -284,7 +626,6 @@
       if (inp && inp.placeholder !== t.searchSongs) inp.placeholder = t.searchSongs;
     }
 
-    // Detect album change -> reset expanded state automatically so large albums start compact
     const activePill = audioSec.querySelector(".hh-album-pill.is-active, .hh-pro-alb-card.is-active");
     const albMarker = audioSec.querySelector(".hh-pro-album-marker");
     const curAlbSig = (activePill && (activePill.dataset.aidx || activePill.textContent)) || (albMarker && albMarker.textContent) || "";
@@ -307,7 +648,6 @@
 
     const limit = (q || songsExpanded) ? matched.length : TRACK_DEFAULT_LIMIT;
     matched.forEach((r, idx) => {
-      // Never hide the currently playing row
       const isPlayingRow = r.classList.contains("is-active");
       r.classList.toggle("hh-cb-hidden", !isPlayingRow && idx >= limit);
     });
@@ -354,68 +694,179 @@
   }
 
   // -------------------------------------------------------------------------
-  // 3. NOVELS BLOCK CAP (#hh-novels-section)
+  // 4. NOVELS BLOCK: Fix Card Stats Position + Genre Chips + Pagination
   // -------------------------------------------------------------------------
+  function repairNovelCardStatsLayout(cards) {
+    cards.forEach((card) => {
+      if (!card.classList.contains("hh-nov-card-v2")) return;
+      const firstPill = card.querySelector(".hh-ns-pill");
+      if (!firstPill) return;
+      const statsWrap = firstPill.parentElement;
+      if (!statsWrap || statsWrap === card) return;
+      statsWrap.classList.add("hh-cb-stats-foot");
+      // If novel_social.js accidentally placed the stats bar inside .hh-nov-meta, dock it directly on the card footer
+      if (statsWrap.parentElement !== card) {
+        card.appendChild(statsWrap);
+      }
+    });
+  }
+
+  function extractNovelGenres(catalog) {
+    const counts = new Map();
+    const displayMap = new Map();
+    catalog.forEach((nov) => {
+      const tags = Array.isArray(nov.genreTags) ? nov.genreTags : (Array.isArray(nov.genres) ? nov.genres : []);
+      tags.forEach((raw) => {
+        const clean = String(raw || "").replace(/^#/, "").trim();
+        if (!clean || clean.length > 28) return;
+        const norm = clean.toLowerCase();
+        counts.set(norm, (counts.get(norm) || 0) + 1);
+        if (!displayMap.has(norm)) displayMap.set(norm, clean);
+      });
+    });
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 12)
+      .map(([key, count]) => ({ key, label: displayMap.get(key), count }));
+  }
+
+  function ensureNovelGenreBar(novSec, catalog) {
+    const genres = extractNovelGenres(catalog);
+    if (!genres.length) return;
+
+    const si = isSi();
+    const t = si ? TXT.si : TXT.en;
+    const toolbar = novSec.querySelector(".hh-nov-toolbar");
+    const grid = novSec.querySelector(".hh-nov-grid");
+
+    let bar = document.getElementById("hh-cb-novel-genres");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "hh-cb-novel-genres";
+      if (toolbar && toolbar.parentElement) toolbar.insertAdjacentElement("afterend", bar);
+      else if (grid && grid.parentElement) grid.insertAdjacentElement("beforebegin", bar);
+      else novSec.prepend(bar);
+    }
+
+    const sig = `${si ? "si" : "en"}|${activeGenre}|${genres.map((g) => g.key + ":" + g.count).join(",")}`;
+    if (bar.dataset.sig === sig) return;
+    bar.dataset.sig = sig;
+
+    const chipsHtml = [
+      `<button type="button" class="hh-cb-gchip${activeGenre === "all" ? " is-active" : ""}" data-g="all">${escHtml(t.allGenres)}</button>`,
+      ...genres.map((g) => `<button type="button" class="hh-cb-gchip${activeGenre === g.key ? " is-active" : ""}" data-g="${escHtml(g.key)}"># ${escHtml(g.label)} (${g.count})</button>`)
+    ].join("");
+    bar.innerHTML = chipsHtml;
+
+    bar.querySelectorAll(".hh-cb-gchip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeGenre = btn.dataset.g || "all";
+        novelLimit = window.innerWidth >= 820 ? NOVEL_STEP_PC : NOVEL_STEP_MOBILE;
+        syncNovelsBlock();
+      });
+    });
+  }
+
   function syncNovelsBlock() {
     const novSec = document.getElementById("hh-novels-section");
     if (!novSec) return;
 
-    const cards = Array.from(novSec.querySelectorAll(".hh-novel-card, .hh-nov-card, [data-novel-id]")).filter(
-      (c) => !c.closest("#hh-nov-top5-wrap") && !c.closest("#hh-nvx-wall-section")
+    const catalog = getNovelsCatalogList();
+    const byId = new Map();
+    catalog.forEach((n) => {
+      if (n && n.id) byId.set(String(n.id), n);
+    });
+
+    const cards = Array.from(novSec.querySelectorAll(".hh-nov-card-v2, .hh-novel-card, .hh-nov-card, [data-novel-id]")).filter(
+      (c) => !c.closest("#hh-nov-top5-wrap") && !c.closest("#hh-nvx-wall-section") && !(c.parentElement && c.parentElement.closest(".hh-nov-card-v2, .hh-novel-card, .hh-nov-card"))
     );
     if (!cards.length) return;
+
+    // 1. Repair every card's stats row so it never overlaps titles
+    repairNovelCardStatsLayout(cards);
+
+    // 2. Remove duplicate search bar if native .hh-nov-search-input already exists
+    const nativeSearchInp = novSec.querySelector(".hh-nov-search-input");
+    const dupBar = document.getElementById("hh-cb-novels-bar");
+    if (nativeSearchInp && dupBar) {
+      dupBar.remove();
+    }
+
+    // 3. Render Genre Filter Chips right below native toolbar
+    ensureNovelGenreBar(novSec, catalog);
 
     const listWrap = cards[0].parentElement || novSec;
     const si = isSi();
     const t = si ? TXT.si : TXT.en;
     const baseStep = window.innerWidth >= 820 ? NOVEL_STEP_PC : NOVEL_STEP_MOBILE;
 
-    let bar = document.getElementById("hh-cb-novels-bar");
-    if (!bar) {
-      bar = document.createElement("div");
-      bar.id = "hh-cb-novels-bar";
-      bar.className = "hh-cb-search-bar is-novels";
-      bar.innerHTML = `
-        <span class="hh-cb-search-ico">\ud83d\udd0d</span>
-        <input type="search" class="hh-cb-search-inp" id="hh-cb-novels-inp" placeholder="${escHtml(t.searchNovels)}" autocomplete="off">
-        <button type="button" class="hh-cb-clr" id="hh-cb-novels-clr" aria-label="Clear">\u2715</button>
-      `;
-      if (listWrap !== novSec) listWrap.insertAdjacentElement("beforebegin", bar);
-      else novSec.prepend(bar);
+    // Only mount fallback search bar if native toolbar is absent
+    if (!nativeSearchInp) {
+      let bar = document.getElementById("hh-cb-novels-bar");
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.id = "hh-cb-novels-bar";
+        bar.className = "hh-cb-search-bar is-novels";
+        bar.innerHTML = `
+          <span class="hh-cb-search-ico">\ud83d\udd0d</span>
+          <input type="search" class="hh-cb-search-inp" id="hh-cb-novels-inp" placeholder="${escHtml(t.searchNovels)}" autocomplete="off">
+          <button type="button" class="hh-cb-clr" id="hh-cb-novels-clr" aria-label="Clear">\u2715</button>
+        `;
+        if (listWrap !== novSec) listWrap.insertAdjacentElement("beforebegin", bar);
+        else novSec.prepend(bar);
 
-      const inp = bar.querySelector("#hh-cb-novels-inp");
-      const clr = bar.querySelector("#hh-cb-novels-clr");
-      inp.addEventListener("input", () => {
-        novelQuery = inp.value || "";
-        clr.classList.toggle("is-on", novelQuery.length > 0);
-        syncNovelsBlock();
-      });
-      clr.addEventListener("click", () => {
-        inp.value = "";
-        novelQuery = "";
-        clr.classList.remove("is-on");
-        syncNovelsBlock();
-      });
-    } else {
-      const inp = bar.querySelector("#hh-cb-novels-inp");
-      if (inp && inp.placeholder !== t.searchNovels) inp.placeholder = t.searchNovels;
+        const inp = bar.querySelector("#hh-cb-novels-inp");
+        const clr = bar.querySelector("#hh-cb-novels-clr");
+        inp.addEventListener("input", () => {
+          novelQuery = inp.value || "";
+          clr.classList.toggle("is-on", novelQuery.length > 0);
+          syncNovelsBlock();
+        });
+        clr.addEventListener("click", () => {
+          inp.value = "";
+          novelQuery = "";
+          clr.classList.remove("is-on");
+          syncNovelsBlock();
+        });
+      }
     }
 
-    const q = novelQuery.trim().toLowerCase();
+    const activeSearch = (nativeSearchInp ? String(nativeSearchInp.value || "") : novelQuery).trim().toLowerCase();
     const matched = [];
     cards.forEach((c) => {
-      const ok = !q || (c.textContent || "").toLowerCase().includes(q);
-      if (ok) matched.push(c);
+      const nid = c.getAttribute("data-novel-id") || "";
+      const novObj = byId.get(nid);
+      let genreOk = true;
+      if (activeGenre !== "all") {
+        const tags = novObj && Array.isArray(novObj.genreTags) ? novObj.genreTags : [];
+        genreOk = tags.some((tg) => String(tg || "").replace(/^#/, "").trim().toLowerCase() === activeGenre);
+      }
+      const searchOk = !nativeSearchInp ? (!activeSearch || (c.textContent || "").toLowerCase().includes(activeSearch)) : true;
+      if (genreOk && searchOk) matched.push(c);
       else c.classList.add("hh-cb-hidden");
     });
 
-    const limit = q ? matched.length : novelLimit;
-    matched.forEach((c, idx) => {
-      c.classList.toggle("hh-cb-hidden", idx >= limit);
-    });
+    // Empty notice when a Genre + Status combination has 0 matches
+    let emptyBox = document.getElementById("hh-cb-genre-empty");
+    if (matched.length === 0 && activeGenre !== "all") {
+      if (!emptyBox) {
+        emptyBox = document.createElement("div");
+        emptyBox.id = "hh-cb-genre-empty";
+        emptyBox.className = "hh-cb-genre-empty";
+        listWrap.insertAdjacentElement("afterend", emptyBox);
+      }
+      emptyBox.style.display = "block";
+      emptyBox.textContent = t.genreEmpty;
+    } else if (emptyBox) {
+      emptyBox.style.display = "none";
+    }
+
+    const isFiltered = Boolean(activeSearch) || activeGenre !== "all";
+    const limit = isFiltered ? matched.length : novelLimit;
+    matched.forEach((c, idx) => c.classList.toggle("hh-cb-hidden", idx >= limit));
 
     let pager = document.getElementById("hh-cb-novels-pager");
-    if (q || matched.length <= baseStep) {
+    if (isFiltered || matched.length <= baseStep) {
       if (pager) pager.style.display = "none";
       return;
     }
@@ -453,7 +904,7 @@
       pager.querySelector("button").addEventListener("click", () => {
         novelLimit = baseStep;
         syncNovelsBlock();
-        const anchor = document.getElementById("hh-cb-novels-bar") || novSec;
+        const anchor = document.getElementById("hh-cb-novel-genres") || novSec;
         anchor.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     }
@@ -461,12 +912,12 @@
 
   function syncAll() {
     injectStyles();
-    // Clean any stale elements if user ever had old tab_views cached
     const oldGate = document.getElementById("hh-home-realm-gateways");
     if (oldGate) oldGate.remove();
     document.querySelectorAll(".hh-tab-hidden").forEach((el) => el.classList.remove("hh-tab-hidden"));
 
     syncDramasBlock();
+    syncShortDramasBlock();
     syncSongsBlock();
     syncNovelsBlock();
   }
@@ -481,12 +932,17 @@
     syncAll();
 
     document.addEventListener("input", (ev) => {
-      if (ev.target && ev.target.closest && ev.target.closest(".search-wrapper")) {
+      if (ev.target && ev.target.closest && ev.target.closest(".search-wrapper, .hh-nov-toolbar")) {
         scheduleSync(60);
       }
     });
+    document.addEventListener("click", (ev) => {
+      if (ev.target && ev.target.closest && ev.target.closest(".hh-nov-fpill, .hh-nov-search-clear")) {
+        scheduleSync(70);
+      }
+    });
 
-    const obs = new MutationObserver(() => scheduleSync(150));
+    const obs = new MutationObserver(() => scheduleSync(140));
     if (document.body) obs.observe(document.body, { childList: true, subtree: true });
 
     setInterval(() => {
