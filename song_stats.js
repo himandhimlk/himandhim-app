@@ -1,8 +1,11 @@
 /* ==========================================================================
-   Him & Him - Live Song Stats (Listens + Likes) & Horizontal Vinyl Top 5 Chart
+   Him & Him - Live Song Stats (Listens + Likes) & Isolated Studio Top 5 Chart
+   Uses Shadow DOM for #hh-song-top5-wrap so drama_ux.js / external CSS can
+   never inject episode bars, duplicate hearts, or stretch cards.
    ========================================================================== */
 (function initHHSongStats() {
-  if (typeof window === "undefined" || window.__HH_SONG_STATS_V2__) return;
+  if (typeof window === "undefined" || window.__HH_SONG_STATS_V3__) return;
+  window.__HH_SONG_STATS_V3__ = true;
   window.__HH_SONG_STATS_V2__ = true;
   window.__HH_SONG_STATS_V1__ = true;
 
@@ -15,14 +18,16 @@
   const TXT = {
     si: {
       top5Title: "\u0db8\u0dda \u0dc3\u0dad\u0dd2\u0dba\u0dda \u0da2\u0db1\u0db4\u0dca\u200d\u0dbb\u0dd2\u0dba\u0db8 \u0d9c\u0dd3\u0dad 5",
-      badge: "LIVE CHART",
+      badge: "LIVE",
+      hot: "#1 HOT",
       playing: "\u0dc0\u0dcf\u0daf\u0db1\u0dba \u0dc0\u0dda",
       likeTip: "\u0d9a\u0dd0\u0db8\u0dd0\u0dad\u0dca\u0dad \u0daf\u0d9a\u0dca\u0dc0\u0db1\u0dca\u0db1"
     },
     en: {
       top5Title: "Top 5 Trending Songs",
-      badge: "LIVE CHART",
-      playing: "NOW PLAYING",
+      badge: "LIVE",
+      hot: "#1 HOT",
+      playing: "PLAYING",
       likeTip: "Like song"
     }
   };
@@ -275,16 +280,26 @@
     } catch (e) {}
   }
 
-  function injectStyles() {
+  function injectLightDomStyles() {
     const oldSt = document.getElementById("hh-song-stats-css");
-    if (oldSt && oldSt.dataset.ver === "2") return;
+    if (oldSt && oldSt.dataset.ver === "3") return;
     if (oldSt) oldSt.remove();
 
     const st = document.createElement("style");
     st.id = "hh-song-stats-css";
-    st.dataset.ver = "2";
+    st.dataset.ver = "3";
     st.textContent = `
-      /* Inline Track Row Stats (Listens + Interactive Like Button) */
+      #hh-song-top5-wrap {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 12px 0 18px !important;
+        padding: 0 !important;
+        border: none !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        box-sizing: border-box !important;
+      }
       .hh-ss-row-bar {
         display: inline-flex !important;
         align-items: center !important;
@@ -321,7 +336,7 @@
         border: 1px solid rgba(255, 255, 255, 0.18) !important;
         cursor: pointer !important;
         white-space: nowrap !important;
-        transition: transform 0.16s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease !important;
+        transition: transform 0.16s ease, background 0.2s ease, border-color 0.2s ease !important;
       }
       .hh-ss-like-btn:active { transform: scale(0.90) !important; }
       .hh-ss-like-btn.is-liked {
@@ -330,492 +345,502 @@
         border-color: rgba(244, 114, 182, 0.75) !important;
         box-shadow: 0 0 12px rgba(236, 72, 153, 0.32) !important;
       }
-
-      /* ====================================================================
-         Horizontal Studio Vinyl Top 5 Songs Chart (Strictly Horizontal!)
-         ==================================================================== */
-      #hh-song-top5-wrap {
-        position: relative !important;
-        display: block !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        box-sizing: border-box !important;
-        margin: 12px 0 18px !important;
-        padding: 14px 12px 12px !important;
-        border-radius: 20px !important;
-        overflow: hidden !important;
-        background:
-          radial-gradient(ellipse 65% 80% at 8% 0%, rgba(46, 230, 214, 0.14), transparent 65%),
-          radial-gradient(ellipse 55% 75% at 95% 100%, rgba(238, 93, 183, 0.14), transparent 65%),
-          linear-gradient(155deg, rgba(16, 18, 38, 0.94) 0%, rgba(11, 8, 24, 0.98) 100%) !important;
-        border: 1px solid rgba(46, 230, 214, 0.26) !important;
-        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
-      }
-      #hh-song-top5-wrap * {
-        box-sizing: border-box !important;
-      }
-      #hh-song-top5-wrap .hh-mc-head {
-        display: flex !important;
-        flex-direction: row !important;
-        align-items: center !important;
-        justify-content: space-between !important;
-        gap: 10px !important;
-        margin: 0 0 12px 0 !important;
-        padding: 0 2px !important;
-        width: 100% !important;
-      }
-      #hh-song-top5-wrap .hh-mc-title-group {
-        display: flex !important;
-        align-items: center !important;
-        gap: 8px !important;
-        min-width: 0 !important;
-      }
-      #hh-song-top5-wrap .hh-mc-head-eq {
-        display: inline-flex !important;
-        align-items: flex-end !important;
-        gap: 2.5px !important;
-        height: 15px !important;
-        padding: 0 1px !important;
-        flex-shrink: 0 !important;
-      }
-      #hh-song-top5-wrap .hh-mc-head-eq i {
-        display: block !important;
-        width: 3px !important;
-        border-radius: 99px !important;
-        background: linear-gradient(180deg, #2ee6d6, #ee5db7) !important;
-        animation: hhMcEqBounce 1.15s ease-in-out infinite !important;
-      }
-      #hh-song-top5-wrap .hh-mc-head-eq i:nth-child(1) { height: 7px; animation-delay: 0s; }
-      #hh-song-top5-wrap .hh-mc-head-eq i:nth-child(2) { height: 14px; animation-delay: 0.22s; }
-      #hh-song-top5-wrap .hh-mc-head-eq i:nth-child(3) { height: 10px; animation-delay: 0.42s; }
-      @keyframes hhMcEqBounce {
-        0%, 100% { transform: scaleY(0.45); opacity: 0.72; }
-        50% { transform: scaleY(1.08); opacity: 1; }
-      }
-      #hh-song-top5-wrap .hh-mc-title {
-        font-size: 15px !important;
-        font-weight: 900 !important;
-        color: #ffffff !important;
-        line-height: 1.25 !important;
-        letter-spacing: -0.01em !important;
-        margin: 0 !important;
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-      }
-      #hh-song-top5-wrap .hh-mc-head-right {
-        display: inline-flex !important;
-        align-items: center !important;
-        gap: 6px !important;
-        flex-shrink: 0 !important;
-      }
-      #hh-song-top5-wrap .hh-mc-live-pill {
-        display: inline-flex !important;
-        align-items: center !important;
-        gap: 5px !important;
-        padding: 4px 9px !important;
-        border-radius: 999px !important;
-        font-size: 9px !important;
-        font-weight: 900 !important;
-        letter-spacing: 0.06em !important;
-        color: #ccfbf1 !important;
-        background: linear-gradient(135deg, rgba(46, 230, 214, 0.20), rgba(139, 92, 246, 0.24)) !important;
-        border: 1px solid rgba(46, 230, 214, 0.45) !important;
-        white-space: nowrap !important;
-      }
-      #hh-song-top5-wrap .hh-mc-dot {
-        width: 6px !important;
-        height: 6px !important;
-        border-radius: 50% !important;
-        background: #2ee6d6 !important;
-        box-shadow: 0 0 8px #2ee6d6 !important;
-        animation: hhMcDotPulse 1.2s infinite alternate !important;
-      }
-      @keyframes hhMcDotPulse {
-        from { opacity: 0.45; transform: scale(0.85); }
-        to { opacity: 1; transform: scale(1.2); }
-      }
-      #hh-song-top5-wrap .hh-mc-arrows {
-        display: none !important;
-        align-items: center !important;
-        gap: 4px !important;
-      }
-      #hh-song-top5-wrap .hh-mc-arrow {
-        width: 26px !important;
-        height: 26px !important;
-        border-radius: 50% !important;
-        border: 1px solid rgba(255, 255, 255, 0.16) !important;
-        background: rgba(255, 255, 255, 0.07) !important;
-        color: #fff !important;
-        font-size: 15px !important;
-        font-weight: 800 !important;
-        line-height: 1 !important;
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        cursor: pointer !important;
-        padding: 0 !important;
-        transition: background 0.2s ease, border-color 0.2s ease !important;
-      }
-      #hh-song-top5-wrap .hh-mc-arrow:hover {
-        background: rgba(46, 230, 214, 0.24) !important;
-        border-color: rgba(46, 230, 214, 0.65) !important;
-      }
-
-      /* Strictly Horizontal Carousel Rail */
-      #hh-song-top5-wrap .hh-mc-rail {
-        display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: nowrap !important;
-        align-items: stretch !important;
-        gap: 12px !important;
-        width: 100% !important;
-        overflow-x: auto !important;
-        overflow-y: hidden !important;
-        scroll-snap-type: x proximity !important;
-        scroll-behavior: smooth !important;
-        -webkit-overflow-scrolling: touch !important;
-        padding: 3px 2px 8px 2px !important;
-        margin: 0 !important;
-        border: none !important;
-        background: transparent !important;
-        scrollbar-width: thin;
-        scrollbar-color: rgba(46, 230, 214, 0.35) transparent;
-      }
-      #hh-song-top5-wrap .hh-mc-rail::-webkit-scrollbar {
-        height: 5px;
-      }
-      #hh-song-top5-wrap .hh-mc-rail::-webkit-scrollbar-track {
-        background: rgba(255, 255, 255, 0.04);
-        border-radius: 99px;
-      }
-      #hh-song-top5-wrap .hh-mc-rail::-webkit-scrollbar-thumb {
-        background: linear-gradient(90deg, rgba(46, 230, 214, 0.55), rgba(238, 93, 183, 0.55));
-        border-radius: 99px;
-      }
-
-      /* Wide Landscape Studio Music Card */
-      #hh-song-top5-wrap .hh-mc-card {
-        position: relative !important;
-        flex: 0 0 264px !important;
-        width: 264px !important;
-        min-width: 264px !important;
-        max-width: 264px !important;
-        display: flex !important;
-        flex-direction: row !important;
-        align-items: center !important;
-        gap: 12px !important;
-        padding: 11px 12px !important;
-        border-radius: 16px !important;
-        scroll-snap-align: start !important;
-        cursor: pointer !important;
-        overflow: hidden !important;
-        background: linear-gradient(135deg, rgba(28, 22, 54, 0.92) 0%, rgba(14, 10, 28, 0.96) 100%) !important;
-        border: 1px solid rgba(255, 255, 255, 0.12) !important;
-        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45) !important;
-        transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease !important;
-      }
-      #hh-song-top5-wrap .hh-mc-card::before {
-        content: "" !important;
-        position: absolute !important;
-        top: 0 !important;
-        left: 0 !important;
-        right: 0 !important;
-        height: 2.5px !important;
-        background: linear-gradient(90deg, #2ee6d6, #8b5cf6, #ee5db7) !important;
-        opacity: 0.72 !important;
-        pointer-events: none !important;
-      }
-      #hh-song-top5-wrap .hh-mc-card.is-rank-1 {
-        background: linear-gradient(135deg, rgba(48, 30, 18, 0.92) 0%, rgba(22, 12, 36, 0.97) 100%) !important;
-        border-color: rgba(253, 224, 71, 0.52) !important;
-        box-shadow: 0 12px 28px rgba(251, 146, 60, 0.18), 0 8px 20px rgba(0, 0, 0, 0.50) !important;
-      }
-      #hh-song-top5-wrap .hh-mc-card.is-rank-1::before {
-        background: linear-gradient(90deg, #fde047, #fb923c, #ec4899) !important;
-        opacity: 1 !important;
-      }
-      #hh-song-top5-wrap .hh-mc-card.is-playing {
-        border-color: #ee5db7 !important;
-        box-shadow: 0 0 22px rgba(238, 93, 183, 0.34), 0 10px 24px rgba(0, 0, 0, 0.55) !important;
-      }
-      #hh-song-top5-wrap .hh-mc-card:active {
-        transform: scale(0.98) !important;
-      }
-
-      /* Left: Square Album Art + Peeking Vinyl Record */
-      #hh-song-top5-wrap .hh-mc-art-box {
-        position: relative !important;
-        width: 90px !important;
-        min-width: 90px !important;
-        height: 76px !important;
-        flex-shrink: 0 !important;
-        display: flex !important;
-        align-items: center !important;
-      }
-      #hh-song-top5-wrap .hh-mc-vinyl {
-        position: absolute !important;
-        right: 0 !important;
-        top: 5px !important;
-        width: 66px !important;
-        height: 66px !important;
-        border-radius: 50% !important;
-        z-index: 1 !important;
-        background:
-          radial-gradient(circle at center, #0e091c 0 16%, #2ee6d6 17% 23%, #171225 24% 33%, #251d3a 34% 36%, #141020 37% 50%, #241c38 51% 53%, #110d1b 54% 72%, #241c38 73% 75%, #0b0812 76% 100%) !important;
-        border: 1px solid rgba(255, 255, 255, 0.16) !important;
-        box-shadow: 0 6px 14px rgba(0, 0, 0, 0.65) !important;
-        transition: transform 0.35s ease !important;
-      }
-      #hh-song-top5-wrap .hh-mc-card.is-rank-1 .hh-mc-vinyl {
-        background:
-          radial-gradient(circle at center, #0e091c 0 16%, #fbbf24 17% 24%, #171225 25% 35%, #2b2138 36% 38%, #141020 39% 54%, #2b2138 55% 57%, #110d1b 58% 76%, #0b0812 77% 100%) !important;
-      }
-      #hh-song-top5-wrap .hh-mc-card.is-playing .hh-mc-vinyl {
-        animation: hhMcSpin 4.2s linear infinite !important;
-      }
-      @keyframes hhMcSpin {
-        from { transform: translateX(4px) rotate(0deg); }
-        to { transform: translateX(4px) rotate(360deg); }
-      }
-      #hh-song-top5-wrap .hh-mc-sleeve {
-        position: relative !important;
-        z-index: 2 !important;
-        width: 74px !important;
-        height: 74px !important;
-        border-radius: 12px !important;
-        overflow: hidden !important;
-        background: linear-gradient(145deg, #241744, #100920) !important;
-        border: 1px solid rgba(255, 255, 255, 0.22) !important;
-        box-shadow: 4px 6px 14px rgba(0, 0, 0, 0.62) !important;
-      }
-      #hh-song-top5-wrap .hh-mc-cover {
-        position: static !important;
-        width: 100% !important;
-        height: 100% !important;
-        min-width: 100% !important;
-        min-height: 100% !important;
-        max-width: none !important;
-        max-height: none !important;
-        object-fit: cover !important;
-        object-position: center !important;
-        display: block !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        border: none !important;
-      }
-      #hh-song-top5-wrap .hh-mc-cover-fb {
-        width: 100% !important;
-        height: 100% !important;
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        font-size: 26px !important;
-      }
-      #hh-song-top5-wrap .hh-mc-rank {
-        position: absolute !important;
-        top: 4px !important;
-        left: 4px !important;
-        z-index: 4 !important;
-        padding: 2px 6px !important;
-        border-radius: 999px !important;
-        font-size: 9px !important;
-        font-weight: 900 !important;
-        line-height: 1.15 !important;
-        color: #ffffff !important;
-        background: rgba(10, 7, 22, 0.86) !important;
-        border: 1px solid rgba(46, 230, 214, 0.55) !important;
-        backdrop-filter: blur(4px) !important;
-        white-space: nowrap !important;
-      }
-      #hh-song-top5-wrap .hh-mc-card.is-rank-1 .hh-mc-rank {
-        color: #1c1005 !important;
-        background: linear-gradient(135deg, #fde047, #fb923c) !important;
-        border-color: rgba(254, 249, 195, 0.90) !important;
-      }
-
-      /* Right: Track Info, Mini Equalizer & Controls */
-      #hh-song-top5-wrap .hh-mc-info {
-        flex: 1 1 auto !important;
-        min-width: 0 !important;
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: space-between !important;
-        gap: 5px !important;
-        height: 76px !important;
-      }
-      #hh-song-top5-wrap .hh-mc-top-row {
-        display: flex !important;
-        flex-direction: row !important;
-        align-items: flex-start !important;
-        justify-content: space-between !important;
-        gap: 8px !important;
-      }
-      #hh-song-top5-wrap .hh-mc-titles {
-        min-width: 0 !important;
-        flex: 1 1 auto !important;
-      }
-      #hh-song-top5-wrap .hh-mc-name {
-        font-size: 12.5px !important;
-        font-weight: 800 !important;
-        color: #ffffff !important;
-        line-height: 1.25 !important;
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        margin: 0 !important;
-      }
-      #hh-song-top5-wrap .hh-mc-album {
-        font-size: 10px !important;
-        font-weight: 700 !important;
-        color: rgba(168, 250, 242, 0.86) !important;
-        line-height: 1.3 !important;
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        margin-top: 2px !important;
-      }
-      #hh-song-top5-wrap .hh-mc-play {
-        width: 30px !important;
-        height: 30px !important;
-        min-width: 30px !important;
-        border-radius: 50% !important;
-        border: none !important;
-        padding: 0 !important;
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        font-size: 11px !important;
-        font-weight: 900 !important;
-        color: #ffffff !important;
-        background: linear-gradient(135deg, #2ee6d6, #8b5cf6) !important;
-        box-shadow: 0 4px 12px rgba(46, 230, 214, 0.34) !important;
-        cursor: pointer !important;
-        flex-shrink: 0 !important;
-        transition: transform 0.16s ease !important;
-      }
-      #hh-song-top5-wrap .hh-mc-card.is-playing .hh-mc-play {
-        background: linear-gradient(135deg, #ee5db7, #fb923c) !important;
-        box-shadow: 0 4px 14px rgba(238, 93, 183, 0.48) !important;
-      }
-      #hh-song-top5-wrap .hh-mc-play:active { transform: scale(0.90) !important; }
-
-      /* Bottom Metrics Row + Subtle Waveform Bars */
-      #hh-song-top5-wrap .hh-mc-bot-row {
-        display: flex !important;
-        flex-direction: row !important;
-        align-items: center !important;
-        justify-content: space-between !important;
-        gap: 6px !important;
-      }
-      #hh-song-top5-wrap .hh-mc-stats {
-        display: inline-flex !important;
-        align-items: center !important;
-        gap: 6px !important;
-      }
-      #hh-song-top5-wrap .hh-mc-listen {
-        display: inline-flex !important;
-        align-items: center !important;
-        gap: 3px !important;
-        padding: 2px 7px !important;
-        border-radius: 999px !important;
-        font-size: 10px !important;
-        font-weight: 800 !important;
-        color: #e2e8f0 !important;
-        background: rgba(255, 255, 255, 0.08) !important;
-        border: 1px solid rgba(255, 255, 255, 0.12) !important;
-        white-space: nowrap !important;
-      }
-      #hh-song-top5-wrap .hh-mc-like {
-        display: inline-flex !important;
-        align-items: center !important;
-        gap: 3px !important;
-        padding: 2px 8px !important;
-        border-radius: 999px !important;
-        border: 1px solid rgba(255, 255, 255, 0.16) !important;
-        background: rgba(255, 255, 255, 0.09) !important;
-        color: #ffffff !important;
-        font-family: inherit !important;
-        font-size: 10px !important;
-        font-weight: 800 !important;
-        cursor: pointer !important;
-        white-space: nowrap !important;
-        transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease !important;
-      }
-      #hh-song-top5-wrap .hh-mc-like:active { transform: scale(0.90) !important; }
-      #hh-song-top5-wrap .hh-mc-like.is-liked {
-        background: linear-gradient(135deg, rgba(236, 72, 153, 0.42), rgba(244, 63, 94, 0.38)) !important;
-        border-color: rgba(244, 114, 182, 0.78) !important;
-      }
-
-      /* Mini 4-Bar Audio Wave */
-      #hh-song-top5-wrap .hh-mc-wave {
-        display: inline-flex !important;
-        align-items: flex-end !important;
-        gap: 2px !important;
-        height: 14px !important;
-        opacity: 0.42 !important;
-        flex-shrink: 0 !important;
-      }
-      #hh-song-top5-wrap .hh-mc-wave span {
-        display: block !important;
-        width: 2.5px !important;
-        border-radius: 99px !important;
-        background: linear-gradient(180deg, #2ee6d6, #a855f7) !important;
-      }
-      #hh-song-top5-wrap .hh-mc-wave span:nth-child(1) { height: 5px; }
-      #hh-song-top5-wrap .hh-mc-wave span:nth-child(2) { height: 11px; }
-      #hh-song-top5-wrap .hh-mc-wave span:nth-child(3) { height: 7px; }
-      #hh-song-top5-wrap .hh-mc-wave span:nth-child(4) { height: 13px; }
-      #hh-song-top5-wrap .hh-mc-card.is-playing .hh-mc-wave {
-        opacity: 1 !important;
-      }
-      #hh-song-top5-wrap .hh-mc-card.is-playing .hh-mc-wave span {
-        background: linear-gradient(180deg, #fde047, #ee5db7) !important;
-        animation: hhMcEqBounce 0.72s ease-in-out infinite !important;
-      }
-      #hh-song-top5-wrap .hh-mc-card.is-playing .hh-mc-wave span:nth-child(2) { animation-delay: 0.14s; }
-      #hh-song-top5-wrap .hh-mc-card.is-playing .hh-mc-wave span:nth-child(3) { animation-delay: 0.28s; }
-      #hh-song-top5-wrap .hh-mc-card.is-playing .hh-mc-wave span:nth-child(4) { animation-delay: 0.42s; }
-
-      /* Desktop PC Polish (Still Horizontal, Wider Studio Cards + Scroll Arrows) */
-      @media (min-width: 820px) {
-        #hh-song-top5-wrap {
-          padding: 16px 20px 14px !important;
-          border-radius: 22px !important;
-        }
-        #hh-song-top5-wrap .hh-mc-title {
-          font-size: 18px !important;
-        }
-        #hh-song-top5-wrap .hh-mc-arrows {
-          display: inline-flex !important;
-        }
-        #hh-song-top5-wrap .hh-mc-rail {
-          gap: 14px !important;
-          padding: 4px 2px 10px 2px !important;
-        }
-        #hh-song-top5-wrap .hh-mc-card {
-          flex: 0 0 296px !important;
-          width: 296px !important;
-          min-width: 296px !important;
-          max-width: 296px !important;
-          padding: 13px 14px !important;
-        }
-        #hh-song-top5-wrap .hh-mc-card:hover {
-          transform: translateY(-4px) !important;
-          border-color: rgba(46, 230, 214, 0.55) !important;
-          box-shadow: 0 14px 30px rgba(0, 0, 0, 0.56), 0 0 18px rgba(46, 230, 214, 0.18) !important;
-        }
-        #hh-song-top5-wrap .hh-mc-card:hover .hh-mc-vinyl {
-          transform: translateX(5px) rotate(18deg) !important;
-        }
-        #hh-song-top5-wrap .hh-mc-name {
-          font-size: 13.5px !important;
-        }
-      }
     `;
     document.head.appendChild(st);
   }
+
+  const SHADOW_CSS = `
+    :host {
+      display: block;
+      width: 100%;
+      font-family: inherit;
+      color: #ffffff;
+      box-sizing: border-box;
+    }
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    .shell {
+      position: relative;
+      width: 100%;
+      padding: 14px 12px 12px;
+      border-radius: 20px;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 60% 75% at 0% 0%, rgba(46, 230, 214, 0.16), transparent 65%),
+        radial-gradient(ellipse 60% 75% at 100% 100%, rgba(238, 93, 183, 0.16), transparent 65%),
+        linear-gradient(160deg, rgba(17, 17, 38, 0.96) 0%, rgba(10, 7, 22, 0.99) 100%);
+      border: 1px solid rgba(46, 230, 214, 0.28);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    }
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 11px;
+      padding: 0 2px;
+    }
+    .head-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .eq-ico {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2.5px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+    .eq-ico i {
+      display: block;
+      width: 3px;
+      border-radius: 99px;
+      background: linear-gradient(180deg, #2ee6d6, #ee5db7);
+      animation: eqBounce 1.1s ease-in-out infinite;
+    }
+    .eq-ico i:nth-child(1) { height: 7px; animation-delay: 0s; }
+    .eq-ico i:nth-child(2) { height: 15px; animation-delay: 0.2s; }
+    .eq-ico i:nth-child(3) { height: 10px; animation-delay: 0.4s; }
+    @keyframes eqBounce {
+      0%, 100% { transform: scaleY(0.45); opacity: 0.72; }
+      50% { transform: scaleY(1.06); opacity: 1; }
+    }
+    .title {
+      font-size: 14px;
+      font-weight: 900;
+      color: #ffffff;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+    }
+    .head-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      color: #ccfbf1;
+      background: linear-gradient(135deg, rgba(46, 230, 214, 0.22), rgba(139, 92, 246, 0.24));
+      border: 1px solid rgba(46, 230, 214, 0.48);
+      white-space: nowrap;
+    }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #2ee6d6;
+      box-shadow: 0 0 8px #2ee6d6;
+      animation: dotPulse 1.2s infinite alternate;
+    }
+    @keyframes dotPulse {
+      from { opacity: 0.45; transform: scale(0.85); }
+      to { opacity: 1; transform: scale(1.22); }
+    }
+    .arrows {
+      display: none;
+      align-items: center;
+      gap: 4px;
+    }
+    .arrow {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.07);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+    .arrow:hover {
+      background: rgba(46, 230, 214, 0.24);
+      border-color: rgba(46, 230, 214, 0.65);
+    }
+
+    /* Strictly Horizontal Music Carousel */
+    .rail {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: 11px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x proximity;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      padding: 2px 2px 8px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(46, 230, 214, 0.40) transparent;
+    }
+    .rail::-webkit-scrollbar { height: 5px; }
+    .rail::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); border-radius: 99px; }
+    .rail::-webkit-scrollbar-thumb {
+      background: linear-gradient(90deg, rgba(46, 230, 214, 0.55), rgba(238, 93, 183, 0.55));
+      border-radius: 99px;
+    }
+
+    /* Studio Glass Music Card (Compact, Colorful Blurred Backdrop) */
+    .card {
+      position: relative;
+      flex: 0 0 282px;
+      width: 282px;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 12px;
+      border-radius: 17px;
+      overflow: hidden;
+      scroll-snap-align: start;
+      cursor: pointer;
+      user-select: none;
+      background: #141028;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.46);
+      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    .card:active { transform: scale(0.98); }
+    .card.r1 {
+      border-color: rgba(253, 224, 71, 0.58);
+      box-shadow: 0 10px 26px rgba(251, 146, 60, 0.22), 0 8px 20px rgba(0, 0, 0, 0.5);
+    }
+    .card.playing {
+      border-color: #ee5db7;
+      box-shadow: 0 0 22px rgba(238, 93, 183, 0.36), 0 10px 24px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Dynamic Blurred Album Art Aura */
+    .bg-blur {
+      position: absolute;
+      inset: -14px;
+      background-size: cover;
+      background-position: center;
+      filter: blur(18px) saturate(1.45) brightness(0.42);
+      transform: scale(1.15);
+      z-index: 0;
+      pointer-events: none;
+    }
+    .bg-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: linear-gradient(120deg, rgba(11, 8, 24, 0.72) 0%, rgba(16, 12, 34, 0.84) 65%, rgba(10, 7, 20, 0.92) 100%);
+    }
+    .card.r1 .bg-scrim {
+      background: linear-gradient(120deg, rgba(36, 22, 10, 0.62) 0%, rgba(20, 12, 34, 0.82) 65%, rgba(14, 8, 24, 0.92) 100%);
+    }
+    /* Top Neon Accent Bar */
+    .top-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2.5px;
+      z-index: 3;
+      background: linear-gradient(90deg, #2ee6d6, #8b5cf6, #ee5db7);
+      opacity: 0.78;
+    }
+    .card.r1 .top-bar {
+      height: 3px;
+      background: linear-gradient(90deg, #fde047, #fb923c, #ec4899);
+      opacity: 1;
+    }
+    /* Subtle Watermark Rank Numeral in Background */
+    .wm-rank {
+      position: absolute;
+      right: 8px;
+      top: -8px;
+      z-index: 1;
+      font-size: 62px;
+      font-weight: 900;
+      font-style: italic;
+      line-height: 1;
+      color: rgba(255, 255, 255, 0.06);
+      pointer-events: none;
+    }
+    .card.r1 .wm-rank { color: rgba(253, 224, 71, 0.11); }
+
+    /* Left: Square Sleeve + Peeking Glossy Vinyl Record */
+    .art-box {
+      position: relative;
+      z-index: 2;
+      width: 92px;
+      min-width: 92px;
+      height: 82px;
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .vinyl {
+      position: absolute;
+      right: 0;
+      top: 5px;
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      z-index: 1;
+      background:
+        radial-gradient(circle at center, #0e091c 0 15%, #2ee6d6 16% 23%, #171225 24% 34%, #2a2142 35% 37%, #141020 38% 52%, #2a2142 53% 55%, #110d1b 56% 74%, #261e3a 75% 77%, #0b0812 78% 100%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.65);
+      transition: transform 0.35s ease;
+    }
+    .card.r1 .vinyl {
+      background:
+        radial-gradient(circle at center, #0e091c 0 15%, #fbbf24 16% 24%, #171225 25% 36%, #2f233c 37% 39%, #141020 40% 56%, #2f233c 57% 59%, #110d1b 60% 78%, #0b0812 79% 100%);
+    }
+    .card.playing .vinyl {
+      animation: vinylSpin 4s linear infinite;
+    }
+    @keyframes vinylSpin {
+      from { transform: translateX(5px) rotate(0deg); }
+      to { transform: translateX(5px) rotate(360deg); }
+    }
+    .sleeve {
+      position: relative;
+      z-index: 2;
+      width: 78px;
+      height: 78px;
+      border-radius: 13px;
+      overflow: hidden;
+      background: linear-gradient(145deg, #241744, #100920);
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 5px 7px 16px rgba(0, 0, 0, 0.62);
+    }
+    .card.r1 .sleeve { border-color: rgba(253, 224, 71, 0.68); }
+    .cover {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      display: block;
+    }
+    .cover-fb {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+    }
+
+    /* Right Content Column */
+    .info {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+    }
+    .rank-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .rank-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      line-height: 1.25;
+      white-space: nowrap;
+      color: #e0f2fe;
+      background: rgba(46, 230, 214, 0.16);
+      border: 1px solid rgba(46, 230, 214, 0.45);
+    }
+    .card.r1 .rank-pill {
+      color: #1c1005;
+      background: linear-gradient(135deg, #fde047, #fb923c);
+      border-color: rgba(254, 249, 195, 0.92);
+      box-shadow: 0 2px 10px rgba(251, 146, 60, 0.42);
+    }
+    .card.r2 .rank-pill {
+      color: #f8fafc;
+      background: linear-gradient(135deg, rgba(148, 163, 184, 0.36), rgba(56, 189, 248, 0.30));
+      border-color: rgba(186, 230, 253, 0.58);
+    }
+    .card.r3 .rank-pill {
+      color: #fef3c7;
+      background: linear-gradient(135deg, rgba(217, 119, 6, 0.36), rgba(236, 72, 153, 0.28));
+      border-color: rgba(251, 191, 36, 0.52);
+    }
+    .wave {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 13px;
+      opacity: 0.45;
+      flex-shrink: 0;
+    }
+    .wave span {
+      display: block;
+      width: 2.5px;
+      border-radius: 99px;
+      background: linear-gradient(180deg, #2ee6d6, #a855f7);
+    }
+    .wave span:nth-child(1) { height: 5px; }
+    .wave span:nth-child(2) { height: 11px; }
+    .wave span:nth-child(3) { height: 7px; }
+    .wave span:nth-child(4) { height: 13px; }
+    .card.playing .wave { opacity: 1; }
+    .card.playing .wave span {
+      background: linear-gradient(180deg, #fde047, #ee5db7);
+      animation: eqBounce 0.72s ease-in-out infinite;
+    }
+    .card.playing .wave span:nth-child(2) { animation-delay: 0.14s; }
+    .card.playing .wave span:nth-child(3) { animation-delay: 0.28s; }
+    .card.playing .wave span:nth-child(4) { animation-delay: 0.42s; }
+
+    .name {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1.28;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+    }
+    .album {
+      font-size: 10px;
+      font-weight: 700;
+      color: rgba(168, 250, 242, 0.88);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bot-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .stats {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .listen-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      white-space: nowrap;
+    }
+    .like-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.10);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+    .like-btn:active { transform: scale(0.88); }
+    .like-btn.liked {
+      background: linear-gradient(135deg, rgba(236, 72, 153, 0.48), rgba(244, 63, 94, 0.42));
+      border-color: rgba(244, 114, 182, 0.85);
+      box-shadow: 0 0 12px rgba(236, 72, 153, 0.36);
+    }
+    .play-btn {
+      width: 31px;
+      height: 31px;
+      min-width: 31px;
+      border-radius: 50%;
+      border: none;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 900;
+      color: #ffffff;
+      background: linear-gradient(135deg, #2ee6d6, #8b5cf6);
+      box-shadow: 0 4px 12px rgba(46, 230, 214, 0.38);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.16s ease;
+    }
+    .card.r1 .play-btn {
+      background: linear-gradient(135deg, #f59e0b, #ec4899);
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.42);
+    }
+    .card.playing .play-btn {
+      background: linear-gradient(135deg, #ee5db7, #fb923c);
+      box-shadow: 0 4px 14px rgba(238, 93, 183, 0.50);
+    }
+    .play-btn:active { transform: scale(0.88); }
+
+    @media (min-width: 820px) {
+      .shell {
+        padding: 16px 20px 14px;
+        border-radius: 22px;
+      }
+      .title { font-size: 17px; }
+      .arrows { display: inline-flex; }
+      .rail { gap: 14px; padding: 3px 2px 10px; }
+      .card {
+        flex: 0 0 304px;
+        width: 304px;
+        padding: 13px 14px;
+      }
+      .card:hover {
+        transform: translateY(-4px);
+        border-color: rgba(46, 230, 214, 0.62);
+        box-shadow: 0 14px 30px rgba(0, 0, 0, 0.58), 0 0 18px rgba(46, 230, 214, 0.20);
+      }
+      .card.r1:hover {
+        border-color: rgba(253, 224, 71, 0.85);
+        box-shadow: 0 14px 30px rgba(251, 146, 60, 0.26), 0 8px 22px rgba(0, 0, 0, 0.58);
+      }
+      .card:hover .vinyl { transform: translateX(6px) rotate(22deg); }
+      .name { font-size: 13px; }
+    }
+  `;
 
   function resolveEntryForRow(row, allTracks) {
     if (!row || !allTracks.length) return null;
@@ -825,7 +850,6 @@
       const hit = allTracks.find((x) => x.aIdx === Number(aAttr) && x.tIdx === Number(tAttr));
       if (hit) return hit;
     }
-
     const audioAttr = row.getAttribute("data-hh-row-audio") || (row.querySelector("[data-hh-audio]") && row.querySelector("[data-hh-audio]").getAttribute("data-hh-audio")) || "";
     if (audioAttr) {
       const m = audioAttr.match(/\/api\/audio\/stream\/(\d+)/);
@@ -834,7 +858,6 @@
         if (hit) return hit;
       }
     }
-
     const titleEl = row.querySelector(".hh-track-title, .hh-pro-track-title");
     const rawTitle = ((titleEl ? titleEl.textContent : row.textContent) || "").trim().toLowerCase();
     if (rawTitle) {
@@ -854,7 +877,7 @@
     const allTracks = flattenTracks();
     if (!allTracks.length) return;
 
-    injectStyles();
+    injectLightDomStyles();
     const t = isSi() ? TXT.si : TXT.en;
 
     rows.forEach((row) => {
@@ -894,12 +917,17 @@
 
   function playSongEntry(entry) {
     if (!entry) return;
+    try {
+      if (window.HHLiveSongs && typeof window.HHLiveSongs.refreshToken === "function" && (!window.HHLiveSongs.isVip || !window.HHLiveSongs.isVip())) {
+        window.HHLiveSongs.refreshToken();
+      }
+    } catch (e) {}
+
     const audioEl = document.getElementById("hh-spotify-audio-engine");
     if (audioEl && !audioEl.paused && activePlayingKey === entry.key) {
       try { audioEl.pause(); return; } catch (e) {}
     }
 
-    // Switch visible album tab below to match this song's album
     const audioSec = document.getElementById("hh-audio-albums-section");
     if (audioSec) {
       const targetPill = audioSec.querySelector(`.hh-album-pill[data-aidx="${entry.aIdx}"]`);
@@ -908,7 +936,6 @@
       }
     }
 
-    // Pass exact (album, track, startAtSec, allowPreview, aIdx, tIdx) signature required by startAudioStream
     if (typeof window.__HH_PLAY_SONG__ === "function") {
       try {
         window.__HH_PLAY_SONG__(entry.album, entry.track, 0, false, entry.aIdx, entry.tIdx);
@@ -916,7 +943,6 @@
       } catch (e) {}
     }
 
-    // Fallback: click the exact matching track row in the album list
     setTimeout(() => {
       const rows = document.querySelectorAll("#hh-audio-albums-section .hh-track-row, .hh-track-row");
       const targetSi = String(entry.track.titleSi || "").trim().toLowerCase();
@@ -948,13 +974,27 @@
     return null;
   }
 
+  function ensureShadowHost(wrap) {
+    let host = wrap.querySelector("#hh-song-top5-host");
+    if (!host) {
+      wrap.innerHTML = "";
+      host = document.createElement("div");
+      host.id = "hh-song-top5-host";
+      wrap.appendChild(host);
+    }
+    if (!host.shadowRoot) {
+      host.attachShadow({ mode: "open" });
+    }
+    return host.shadowRoot;
+  }
+
   function renderTop5Songs(force = false) {
     const allTracks = flattenTracks();
     if (!allTracks.length) return;
     const anchor = findSongsMountAnchor();
     if (!anchor) return;
 
-    injectStyles();
+    injectLightDomStyles();
     const si = isSi();
     const t = si ? TXT.si : TXT.en;
 
@@ -972,7 +1012,7 @@
       })
       .slice(0, 5);
 
-    const sig = "v2|" + (si ? "si:" : "en:") + activePlayingKey + "|" + ranked.map((r) => `${r.entry.key}:${r.m.listens}:${r.m.likes}:${r.m.liked ? 1 : 0}`).join(",");
+    const sig = "v3|" + (si ? "si:" : "en:") + activePlayingKey + "|" + ranked.map((r) => `${r.entry.key}:${r.m.listens}:${r.m.likes}:${r.m.liked ? 1 : 0}`).join(",");
     let wrap = document.getElementById("hh-song-top5-wrap");
     if (!wrap) {
       wrap = document.createElement("div");
@@ -982,33 +1022,38 @@
       anchor.el.insertAdjacentElement("beforebegin", wrap);
     }
 
-    if (!force && sig === lastTop5Sig && wrap.querySelector("#hh-mc-rail")) return;
-    const prevRail = wrap.querySelector("#hh-mc-rail");
+    const shadow = ensureShadowHost(wrap);
+    if (!force && sig === lastTop5Sig && shadow.querySelector(".rail")) return;
+
+    const prevRail = shadow.querySelector(".rail");
     const savedScrollLeft = prevRail ? prevRail.scrollLeft : 0;
     lastTop5Sig = sig;
 
-    wrap.innerHTML = `
-      <div class="hh-mc-head">
-        <div class="hh-mc-title-group">
-          <span class="hh-mc-head-eq"><i></i><i></i><i></i></span>
-          <div class="hh-mc-title">${escHtml(t.top5Title)}</div>
-        </div>
-        <div class="hh-mc-head-right">
-          <span class="hh-mc-live-pill"><span class="hh-mc-dot"></span>${escHtml(t.badge)}</span>
-          <div class="hh-mc-arrows">
-            <button type="button" class="hh-mc-arrow" id="hh-mc-prev" aria-label="Scroll left">\u2039</button>
-            <button type="button" class="hh-mc-arrow" id="hh-mc-next" aria-label="Scroll right">\u203a</button>
+    shadow.innerHTML = `
+      <style>${SHADOW_CSS}</style>
+      <div class="shell">
+        <div class="head">
+          <div class="head-left">
+            <span class="eq-ico" aria-hidden="true"><i></i><i></i><i></i></span>
+            <div class="title">${escHtml(t.top5Title)}</div>
+          </div>
+          <div class="head-right">
+            <span class="live-pill"><span class="dot"></span>${escHtml(t.badge)}</span>
+            <div class="arrows">
+              <button type="button" class="arrow" id="prev-btn" aria-label="Scroll left">\u2039</button>
+              <button type="button" class="arrow" id="next-btn" aria-label="Scroll right">\u203a</button>
+            </div>
           </div>
         </div>
+        <div class="rail" id="rail"></div>
       </div>
-      <div class="hh-mc-rail" id="hh-mc-rail"></div>
     `;
 
-    const rail = wrap.querySelector("#hh-mc-rail");
-    const prevBtn = wrap.querySelector("#hh-mc-prev");
-    const nextBtn = wrap.querySelector("#hh-mc-next");
-    if (prevBtn) prevBtn.addEventListener("click", () => rail.scrollBy({ left: -310, behavior: "smooth" }));
-    if (nextBtn) nextBtn.addEventListener("click", () => rail.scrollBy({ left: 310, behavior: "smooth" }));
+    const rail = shadow.getElementById("rail");
+    const prevBtn = shadow.getElementById("prev-btn");
+    const nextBtn = shadow.getElementById("next-btn");
+    if (prevBtn) prevBtn.addEventListener("click", () => rail.scrollBy({ left: -318, behavior: "smooth" }));
+    if (nextBtn) nextBtn.addEventListener("click", () => rail.scrollBy({ left: 318, behavior: "smooth" }));
 
     ranked.forEach((item, rankIdx) => {
       const rank = rankIdx + 1;
@@ -1018,41 +1063,50 @@
       const title = si ? (e.track.titleSi || e.track.titleEn) : (e.track.titleEn || e.track.titleSi);
       const albumName = si ? (e.album.dramaSi || e.album.dramaEn) : (e.album.dramaEn || e.album.dramaSi);
       const cover = e.album.coverUrl || "";
-      const rankTxt = rank === 1 ? `\ud83d\udc51 #1` : `#${rank}`;
+
+      let rankLabel = `#${rank}`;
+      if (isNowPlaying) rankLabel = `\u266a ${t.playing}`;
+      else if (rank === 1) rankLabel = `\ud83d\udc51 ${t.hot}`;
+      else if (rank === 2) rankLabel = `\ud83e\udd48 #2`;
+      else if (rank === 3) rankLabel = `\ud83e\udd49 #3`;
 
       const card = document.createElement("div");
-      card.className = "hh-mc-card" + (rank === 1 ? " is-rank-1" : "") + (isNowPlaying ? " is-playing" : "");
+      card.className = `card r${rank}` + (isNowPlaying ? " playing" : "");
       card.setAttribute("role", "button");
       card.setAttribute("tabindex", "0");
       card.innerHTML = `
-        <div class="hh-mc-art-box">
-          <div class="hh-mc-vinyl"></div>
-          <div class="hh-mc-sleeve">
+        ${cover ? `<div class="bg-blur" style="background-image:url('${escHtml(cover)}');"></div>` : ""}
+        <div class="bg-scrim"></div>
+        <div class="top-bar"></div>
+        <div class="wm-rank">${rank}</div>
+        <div class="art-box">
+          <div class="vinyl"></div>
+          <div class="sleeve">
             ${cover
-              ? `<img class="hh-mc-cover" src="${escHtml(cover)}" loading="lazy" alt="${escHtml(title)}">`
-              : `<div class="hh-mc-cover-fb">\ud83c\udfb5</div>`}
-            <span class="hh-mc-rank">${escHtml(rankTxt)}</span>
+              ? `<img class="cover" src="${escHtml(cover)}" loading="lazy" alt="${escHtml(title)}">`
+              : `<div class="cover-fb">\ud83c\udfb5</div>`}
           </div>
         </div>
-        <div class="hh-mc-info">
-          <div class="hh-mc-top-row">
-            <div class="hh-mc-titles">
-              <div class="hh-mc-name" title="${escHtml(title)}">${escHtml(title)}</div>
-              <div class="hh-mc-album" title="${escHtml(albumName)}">\u266a ${escHtml(albumName)}</div>
-            </div>
-            <button type="button" class="hh-mc-play" aria-label="Play">${isNowPlaying ? "\u275a\u275a" : "\u25b6"}</button>
+        <div class="info">
+          <div class="rank-row">
+            <span class="rank-pill">${escHtml(rankLabel)}</span>
+            <div class="wave" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
           </div>
-          <div class="hh-mc-bot-row">
-            <div class="hh-mc-stats">
-              <span class="hh-mc-listen" title="Listens">\ud83c\udfa7 ${formatCount(m.listens)}</span>
-              <button type="button" class="hh-mc-like${m.liked ? " is-liked" : ""}" title="${escHtml(t.likeTip)}">${m.liked ? "\u2764\ufe0f" : "\ud83e\udd0d"} ${formatCount(m.likes)}</button>
+          <div>
+            <div class="name" title="${escHtml(title)}">${escHtml(title)}</div>
+            <div class="album" title="${escHtml(albumName)}">\u266a ${escHtml(albumName)}</div>
+          </div>
+          <div class="bot-row">
+            <div class="stats">
+              <span class="listen-pill" title="Listens">\ud83c\udfa7 ${formatCount(m.listens)}</span>
+              <button type="button" class="like-btn${m.liked ? " liked" : ""}" title="${escHtml(t.likeTip)}">${m.liked ? "\u2764\ufe0f" : "\ud83e\udd0d"} ${formatCount(m.likes)}</button>
             </div>
-            <div class="hh-mc-wave" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+            <button type="button" class="play-btn" aria-label="Play">${isNowPlaying ? "\u275a\u275a" : "\u25b6"}</button>
           </div>
         </div>
       `;
 
-      const likeBtn = card.querySelector(".hh-mc-like");
+      const likeBtn = card.querySelector(".like-btn");
       if (likeBtn) {
         likeBtn.addEventListener("click", (ev) => {
           ev.preventDefault();
@@ -1061,7 +1115,7 @@
         });
       }
 
-      const playBtn = card.querySelector(".hh-mc-play");
+      const playBtn = card.querySelector(".play-btn");
       if (playBtn) {
         playBtn.addEventListener("click", (ev) => {
           ev.preventDefault();
