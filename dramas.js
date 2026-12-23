@@ -4358,6 +4358,7 @@ window.HHUserStore = (function () {
   let playingAlbumIdx = -1;    // Album of the currently playing track
   let playingTrackIdx = -1;    // Track index inside playingAlbumIdx
   let isPlaying = false;
+  window.__HH_PLAY_SONG__ = startAudioStream;
 
   function getAudioEngine() {
     if (!audioEl) {
