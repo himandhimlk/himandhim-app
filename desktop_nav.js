@@ -1,14 +1,13 @@
 /* ==========================================================================
-   Him & Him - Desktop Top Navigation (Synced with Dedicated Tab Views + SI/EN)
+   Him & Him - Desktop Quick-Jump Top Navigation (Single-Page Scroll + SI/EN)
    ========================================================================== */
 (function () {
-  if (window.__HH_DESKTOP_NAV_V2__) return;
-  window.__HH_DESKTOP_NAV_V2__ = true;
+  if (window.__HH_DESKTOP_NAV_V3__) return;
+  window.__HH_DESKTOP_NAV_V3__ = true;
   window.__HH_DESKTOP_NAV_INIT__ = true;
 
   const LABELS = {
     en: {
-      home: "Home",
       dramas: "Dramas",
       trailers: "Trailers",
       songs: "Songs",
@@ -16,7 +15,6 @@
       chat: "VIP Chat"
     },
     si: {
-      home: "\u0db8\u0dd4\u0dbd\u0dca \u0db4\u0dd2\u0da7\u0dd4\u0dc0",
       dramas: "\u0db1\u0dcf\u0da7\u0dca\u200d\u0dba",
       trailers: "\u0da7\u0dca\u200d\u0dbb\u0dda\u0dbd\u0dbb\u0dca",
       songs: "\u0d9c\u0dd3\u0dad",
@@ -26,7 +24,6 @@
   };
 
   const ITEMS = [
-    { key: "home", icon: "\ud83c\udfe0" },
     { key: "dramas", icon: "\ud83c\udfac" },
     { key: "trailers", icon: "\ud83c\udfa5" },
     { key: "songs", icon: "\ud83c\udfb5" },
@@ -54,6 +51,61 @@
     return true;
   }
 
+  function isVisibleEl(el) {
+    if (!el || !el.isConnected) return false;
+    const cs = window.getComputedStyle(el);
+    return cs.display !== "none" && cs.visibility !== "hidden" && el.getBoundingClientRect().height > 10;
+  }
+
+  function findTargetEl(key) {
+    if (key === "dramas") {
+      const dDiv = document.getElementById("hh-realm-div-dramas");
+      if (dDiv && isVisibleEl(dDiv)) return dDiv;
+      const grid = document.getElementById("drama-grid");
+      return (grid && (grid.closest(".section") || grid)) || null;
+    }
+    if (key === "trailers") {
+      return document.getElementById("hh-trailer-wall-section") || document.getElementById("hero-card");
+    }
+    if (key === "songs") {
+      for (const id of ["hh-realm-div-songs", "hh-song-top5-wrap", "hh-audio-albums-section"]) {
+        const el = document.getElementById(id);
+        if (el && isVisibleEl(el)) return el;
+      }
+      return null;
+    }
+    if (key === "novels") {
+      for (const id of ["hh-realm-div-novels", "hh-novels-section", "hh-nvx-wall-section"]) {
+        const el = document.getElementById(id);
+        if (el && isVisibleEl(el)) return el;
+      }
+      return null;
+    }
+    return null;
+  }
+
+  function ensureHomeView(cb) {
+    const dv = document.getElementById("detail-view");
+    const isDetailOpen = dv && window.getComputedStyle(dv).display !== "none" && dv.getBoundingClientRect().height > 50;
+    if (isDetailOpen) {
+      const backBtn = dv.querySelector(".back-circle, #back-btn, .back-btn, [data-action='back'], button");
+      if (backBtn) {
+        try { backBtn.click(); } catch (e) {}
+      }
+      setTimeout(cb, 150);
+      return;
+    }
+    cb();
+  }
+
+  function smoothJumpTo(el) {
+    if (!el) return;
+    const navBar = document.querySelector(".navbar");
+    const offset = (navBar ? navBar.getBoundingClientRect().height : 68) + 14;
+    const top = Math.max(0, window.scrollY + el.getBoundingClientRect().top - offset);
+    window.scrollTo({ top, behavior: "smooth" });
+  }
+
   function openVipChat() {
     const trigger =
       document.getElementById("hh-vc-nav-btn") ||
@@ -69,17 +121,16 @@
   function mountDesktopNav() {
     const navbar = document.querySelector(".navbar");
     if (!navbar) return;
-    const existing = document.getElementById("hh-pc-nav");
-    if (existing) existing.remove();
+    const oldNav = document.getElementById("hh-pc-nav");
+    if (oldNav) oldNav.remove();
     const navRight = navbar.querySelector(".nav-right");
 
     const nav = document.createElement("nav");
     nav.id = "hh-pc-nav";
     nav.className = "hh-pc-nav";
-    nav.setAttribute("aria-label", "Main Realm Navigation");
+    nav.setAttribute("aria-label", "Quick Jump Navigation");
 
     const buttons = {};
-
     function setActiveKey(activeKey) {
       Object.keys(buttons).forEach((k) => {
         if (k === "chat") return;
@@ -100,17 +151,11 @@
           openVipChat();
           return;
         }
-        if (window.HHAppTabs && typeof window.HHAppTabs.switchTab === "function") {
-          if (item.key === "trailers") {
-            window.HHAppTabs.switchTab("dramas", { scrollToId: "hh-trailer-wall-section" });
-            setActiveKey("trailers");
-          } else {
-            window.HHAppTabs.switchTab(item.key);
-            setActiveKey(item.key);
-          }
-          return;
-        }
         setActiveKey(item.key);
+        ensureHomeView(() => {
+          const target = findTargetEl(item.key);
+          if (target) smoothJumpTo(target);
+        });
       });
       nav.appendChild(btn);
       buttons[item.key] = btn;
@@ -137,17 +182,42 @@
       });
     }
 
-    window.addEventListener("hh:tab-changed", (ev) => {
-      const tab = ev && ev.detail && ev.detail.tab;
-      if (tab && buttons[tab]) setActiveKey(tab);
-    });
+    let spyQueued = false;
+    function updateScrollSpy() {
+      spyQueued = false;
+      if (window.innerWidth < 900) return;
+      const dv = document.getElementById("detail-view");
+      if (dv && window.getComputedStyle(dv).display !== "none" && dv.getBoundingClientRect().height > 50) {
+        setActiveKey("dramas");
+        return;
+      }
+      const probeY = 175;
+      const sections = ["dramas", "trailers", "songs", "novels"]
+        .map((k) => ({ key: k, el: findTargetEl(k) }))
+        .filter((x) => x.el && isVisibleEl(x.el))
+        .map((x) => ({ key: x.key, top: x.el.getBoundingClientRect().top }))
+        .sort((a, b) => a.top - b.top);
+      if (!sections.length) return;
+      let chosen = sections[0].key;
+      for (const s of sections) {
+        if (s.top <= probeY) chosen = s.key;
+      }
+      setActiveKey(chosen);
+    }
+
+    window.addEventListener("scroll", () => {
+      if (!spyQueued) {
+        spyQueued = true;
+        requestAnimationFrame(updateScrollSpy);
+      }
+    }, { passive: true });
 
     document.addEventListener("click", () => setTimeout(refreshLabels, 70));
     setInterval(refreshLabels, 500);
 
     refreshLabels();
-    const initTab = (window.HHAppTabs && window.HHAppTabs.getActiveTab) ? window.HHAppTabs.getActiveTab() : "home";
-    setActiveKey(initTab);
+    setActiveKey("dramas");
+    setTimeout(updateScrollSpy, 1000);
   }
 
   if (document.readyState === "loading") {

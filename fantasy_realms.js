@@ -1,10 +1,10 @@
 /* ==========================================================================
-   Him & Him - BL Fantasy World Realm Separators & Calm Icon Side Rail (V2)
-   - Full Bilingual SI/EN support (reads lexical currentLang + live watcher)
-   - Distraction-free vertical icon-only sidebar docked in side space on scroll
+   Him & Him - BL Fantasy World Realm Separators & Calm Icon Side Rail (V3)
+   Single-page Fantasy Realms (Dramas, Songs, Novels) + Bilingual SI/EN
    ========================================================================== */
 (function initHHFantasyRealms() {
-  if (typeof window === "undefined" || window.__HH_FANTASY_REALMS_V2__) return;
+  if (typeof window === "undefined" || window.__HH_FANTASY_REALMS_V3__) return;
+  window.__HH_FANTASY_REALMS_V3__ = true;
   window.__HH_FANTASY_REALMS_V2__ = true;
   window.__HH_FANTASY_REALMS_V1__ = true;
 
@@ -91,13 +91,8 @@
         if (v && String(v).trim()) return !String(v).trim().toLowerCase().startsWith("en");
       }
     } catch (e) {}
-    const dl = String(
-      document.documentElement.lang ||
-      (document.body && document.body.dataset && document.body.dataset.lang) ||
-      ""
-    ).toLowerCase();
+    const dl = String(document.documentElement.lang || "").toLowerCase();
     if (dl.startsWith("en")) return false;
-    if (dl.startsWith("si")) return true;
     return true;
   }
 
@@ -109,12 +104,12 @@
 
   function injectRealmSectionStyles() {
     const oldSt = document.getElementById("hh-fantasy-realms-css");
-    if (oldSt && oldSt.dataset.ver === "2") return;
+    if (oldSt && oldSt.dataset.ver === "3") return;
     if (oldSt) oldSt.remove();
 
     const st = document.createElement("style");
     st.id = "hh-fantasy-realms-css";
-    st.dataset.ver = "2";
+    st.dataset.ver = "3";
     st.textContent = `
       .hh-realm-divider-host {
         display: block !important;
@@ -150,15 +145,10 @@
         opacity: 1 !important;
       }
       @media (min-width: 820px) {
-        #hh-realm-compass-host {
-          right: 14px !important;
-        }
-        #hh-realm-compass-host.is-shown {
-          opacity: 0.68 !important;
-        }
+        #hh-realm-compass-host { right: 14px !important; }
+        #hh-realm-compass-host.is-shown { opacity: 0.68 !important; }
       }
 
-      /* Subtle Realm Container Framing */
       .hh-realm-zone {
         position: relative !important;
         border-radius: 22px !important;
@@ -171,12 +161,9 @@
           padding: 20px 22px 24px !important;
           border-radius: 26px !important;
         }
-        .hh-realm-divider-host {
-          margin: 38px 0 16px !important;
-        }
+        .hh-realm-divider-host { margin: 36px 0 16px !important; }
       }
 
-      /* REALM I: DRAMAS ? Rose-Magenta & Cosmic Violet */
       .hh-realm-zone.hh-realm-dramas {
         background:
           radial-gradient(ellipse 85% 42% at 50% 0%, rgba(238, 93, 183, 0.14), transparent 70%),
@@ -190,7 +177,6 @@
         box-shadow: inset 0 2px 0 rgba(244, 114, 182, 0.55), 0 0 28px rgba(238, 93, 183, 0.16), 0 14px 36px rgba(0, 0, 0, 0.36) !important;
       }
 
-      /* REALM II: SONGS ? Electric Cyan & Starlight Indigo */
       .hh-realm-zone.hh-realm-songs {
         background:
           radial-gradient(ellipse 85% 45% at 50% 0%, rgba(46, 230, 214, 0.14), transparent 72%),
@@ -204,7 +190,6 @@
         box-shadow: inset 0 2px 0 rgba(46, 230, 214, 0.58), 0 0 28px rgba(46, 230, 214, 0.16), 0 14px 36px rgba(0, 0, 0, 0.36) !important;
       }
 
-      /* REALM III: NOVELS ? Enchanted Gold & Royal Plum */
       .hh-realm-zone.hh-realm-novels {
         background:
           radial-gradient(ellipse 85% 42% at 50% 0%, rgba(251, 191, 36, 0.14), transparent 72%),
@@ -226,18 +211,13 @@
     if (!host.shadowRoot) host.attachShadow({ mode: "open" });
     const si = isSi();
     const copy = si ? cfg.si : cfg.en;
-    const sig = `v2:${cfg.key}:${si ? "si" : "en"}`;
+    const sig = `v3:${cfg.key}:${si ? "si" : "en"}`;
     if (host.dataset.sig === sig && host.shadowRoot.children.length) return;
     host.dataset.sig = sig;
 
     host.shadowRoot.innerHTML = `
       <style>
-        :host {
-          display: block;
-          width: 100%;
-          font-family: inherit;
-          box-sizing: border-box;
-        }
+        :host { display: block; width: 100%; font-family: inherit; box-sizing: border-box; }
         * { box-sizing: border-box; }
         .portal {
           position: relative;
@@ -249,26 +229,10 @@
           padding: 10px 8px 6px;
           text-align: center;
         }
-        .beam-row {
-          width: 100%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 10px;
-        }
-        .beam {
-          flex: 1;
-          height: 2px;
-          border-radius: 99px;
-        }
-        .beam.left {
-          background: linear-gradient(90deg, transparent 0%, ${cfg.accent2} 45%, ${cfg.accent} 100%);
-          box-shadow: 0 0 12px ${cfg.glow};
-        }
-        .beam.right {
-          background: linear-gradient(90deg, ${cfg.accent} 0%, ${cfg.accent2} 55%, transparent 100%);
-          box-shadow: 0 0 12px ${cfg.glow};
-        }
+        .beam-row { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .beam { flex: 1; height: 2px; border-radius: 99px; }
+        .beam.left { background: linear-gradient(90deg, transparent 0%, ${cfg.accent2} 45%, ${cfg.accent} 100%); box-shadow: 0 0 12px ${cfg.glow}; }
+        .beam.right { background: linear-gradient(90deg, ${cfg.accent} 0%, ${cfg.accent2} 55%, transparent 100%); box-shadow: 0 0 12px ${cfg.glow}; }
         .crest {
           display: inline-flex;
           align-items: center;
@@ -282,16 +246,8 @@
           box-shadow: 0 0 22px ${cfg.glow}, inset 0 1px 0 rgba(255, 255, 255, 0.16);
           white-space: nowrap;
         }
-        .star {
-          font-size: 11px;
-          color: ${cfg.accent};
-          text-shadow: 0 0 10px ${cfg.accent};
-        }
-        .ico {
-          font-size: 16px;
-          line-height: 1;
-          filter: drop-shadow(0 0 8px ${cfg.glow});
-        }
+        .star { font-size: 11px; color: ${cfg.accent}; text-shadow: 0 0 10px ${cfg.accent}; }
+        .ico { font-size: 16px; line-height: 1; filter: drop-shadow(0 0 8px ${cfg.glow}); }
         .title {
           font-size: 14.5px;
           font-weight: 900;
@@ -302,29 +258,10 @@
           background-clip: text;
           line-height: 1.25;
         }
-        .meta-row {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          flex-wrap: wrap;
-          justify-content: center;
-        }
-        .tag {
-          font-size: 9px;
-          font-weight: 900;
-          letter-spacing: 0.14em;
-          color: ${cfg.accent};
-          opacity: 0.92;
-        }
-        .sep {
-          color: rgba(255, 255, 255, 0.28);
-          font-size: 10px;
-        }
-        .sub {
-          font-size: 11px;
-          font-weight: 700;
-          color: rgba(226, 232, 240, 0.78);
-        }
+        .meta-row { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+        .tag { font-size: 9px; font-weight: 900; letter-spacing: 0.14em; color: ${cfg.accent}; opacity: 0.92; }
+        .sep { color: rgba(255, 255, 255, 0.28); font-size: 10px; }
+        .sub { font-size: 11px; font-weight: 700; color: rgba(226, 232, 240, 0.78); }
         @media (min-width: 820px) {
           .crest { padding: 9px 24px; gap: 10px; }
           .ico { font-size: 19px; }
@@ -389,15 +326,9 @@
       dramasSec.classList.add("hh-realm-zone", "hh-realm-dramas");
       ensurePortalDivider(REALMS.dramas, dramasSec);
     }
-    if (shortSec) {
-      shortSec.classList.add("hh-realm-zone", "hh-realm-dramas");
-    }
-    if (songsAnchor) {
-      ensurePortalDivider(REALMS.songs, songsAnchor);
-    }
-    if (audioSec) {
-      audioSec.classList.add("hh-realm-zone", "hh-realm-songs");
-    }
+    if (shortSec) shortSec.classList.add("hh-realm-zone", "hh-realm-dramas");
+    if (songsAnchor) ensurePortalDivider(REALMS.songs, songsAnchor);
+    if (audioSec) audioSec.classList.add("hh-realm-zone", "hh-realm-songs");
     if (novelsSec) {
       novelsSec.classList.add("hh-realm-zone", "hh-realm-novels");
       ensurePortalDivider(REALMS.novels, novelsSec);
@@ -410,10 +341,6 @@
   function jumpToRealm(key) {
     if (key === "top") {
       window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
-    if (window.HHAppTabs && typeof window.HHAppTabs.switchTab === "function") {
-      window.HHAppTabs.switchTab(key);
       return;
     }
     const cfg = REALMS[key];
@@ -482,15 +409,8 @@
           transition: transform 0.2s ease, background 0.22s ease, border-color 0.22s ease, color 0.22s ease, opacity 0.22s ease;
           opacity: 0.66;
         }
-        .ibtn:hover {
-          opacity: 1;
-          color: #ffffff;
-          background: rgba(255, 255, 255, 0.09);
-          transform: scale(1.06);
-        }
+        .ibtn:hover { opacity: 1; color: #ffffff; background: rgba(255, 255, 255, 0.09); transform: scale(1.06); }
         .ibtn:active { transform: scale(0.92); }
-
-        /* Subtle vertical accent bar on right edge for active realm */
         .ibtn::after {
           content: "";
           position: absolute;
@@ -511,42 +431,12 @@
           border-color: var(--r-bd);
           box-shadow: 0 0 12px var(--r-glow);
         }
-        .ibtn.active::after {
-          transform: translateY(-50%) scaleY(1);
-        }
-
-        .ibtn[data-k="dramas"] {
-          --r-acc: #ee5db7;
-          --r-glow: rgba(238, 93, 183, 0.30);
-          --r-bg: rgba(238, 93, 183, 0.22);
-          --r-bd: rgba(244, 114, 182, 0.58);
-        }
-        .ibtn[data-k="songs"] {
-          --r-acc: #2ee6d6;
-          --r-glow: rgba(46, 230, 214, 0.30);
-          --r-bg: rgba(46, 230, 214, 0.20);
-          --r-bd: rgba(46, 230, 214, 0.58);
-        }
-        .ibtn[data-k="novels"] {
-          --r-acc: #fbbf24;
-          --r-glow: rgba(251, 191, 36, 0.30);
-          --r-bg: rgba(251, 191, 36, 0.20);
-          --r-bd: rgba(253, 224, 71, 0.60);
-        }
-
-        .sep {
-          width: 14px;
-          height: 1px;
-          background: rgba(255, 255, 255, 0.14);
-          margin: 1px 0;
-        }
-        .ibtn.top-btn {
-          font-size: 12px;
-          font-weight: 900;
-          color: rgba(226, 232, 240, 0.62);
-        }
-
-        /* Hover-only bilingual tooltip (appears cleanly to the left on PC) */
+        .ibtn.active::after { transform: translateY(-50%) scaleY(1); }
+        .ibtn[data-k="dramas"] { --r-acc: #ee5db7; --r-glow: rgba(238, 93, 183, 0.30); --r-bg: rgba(238, 93, 183, 0.22); --r-bd: rgba(244, 114, 182, 0.58); }
+        .ibtn[data-k="songs"] { --r-acc: #2ee6d6; --r-glow: rgba(46, 230, 214, 0.30); --r-bg: rgba(46, 230, 214, 0.20); --r-bd: rgba(46, 230, 214, 0.58); }
+        .ibtn[data-k="novels"] { --r-acc: #fbbf24; --r-glow: rgba(251, 191, 36, 0.30); --r-bg: rgba(251, 191, 36, 0.20); --r-bd: rgba(253, 224, 71, 0.60); }
+        .sep { width: 14px; height: 1px; background: rgba(255, 255, 255, 0.14); margin: 1px 0; }
+        .ibtn.top-btn { font-size: 12px; font-weight: 900; color: rgba(226, 232, 240, 0.62); }
         .tip {
           position: absolute;
           right: calc(100% + 10px);
@@ -566,30 +456,15 @@
           transition: opacity 0.18s ease, transform 0.18s ease;
         }
         @media (hover: hover) and (pointer: fine) {
-          .ibtn:hover .tip,
-          .ibtn:focus-visible .tip {
-            opacity: 1;
-            transform: translateY(-50%) translateX(0);
-          }
+          .ibtn:hover .tip, .ibtn:focus-visible .tip { opacity: 1; transform: translateY(-50%) translateX(0); }
         }
         @media (min-width: 820px) {
-          .rail-dock {
-            gap: 7px;
-            padding: 8px 6px;
-          }
-          .ibtn {
-            width: 34px;
-            height: 34px;
-            font-size: 16px;
-          }
-          .ibtn::after {
-            right: -6px;
-            height: 18px;
-          }
+          .rail-dock { gap: 7px; padding: 8px 6px; }
+          .ibtn { width: 34px; height: 34px; font-size: 16px; }
+          .ibtn::after { right: -6px; height: 18px; }
         }
       </style>
       <div class="rail-dock" role="navigation" aria-label="Section Quick Rail">
-        <button type="button" class="ibtn" data-k="home" aria-label="${si ? "\u0db8\u0dd4\u0dbd\u0dca \u0db4\u0dd2\u0da7\u0dd4\u0dc0" : "Home"}" style="--r-acc:#c084fc;--r-glow:rgba(192,132,252,0.32);--r-bg:rgba(192,132,252,0.22);--r-bd:rgba(192,132,252,0.58);"><span>\ud83c\udfe0</span><span class="tip">${si ? "\u0db8\u0dd4\u0dbd\u0dca \u0db4\u0dd2\u0da7\u0dd4\u0dc0" : "Home"}</span></button>
         ${keys.map((k) => {
           const r = REALMS[k];
           const lbl = si ? r.si.short : r.en.short;
@@ -641,7 +516,6 @@
   function updateActiveRealmOnScroll() {
     const host = document.getElementById("hh-realm-compass-host");
     if (!host) return;
-
     if (!isHomeActiveAndUnobstructed()) {
       host.classList.remove("is-shown");
       return;
@@ -669,15 +543,6 @@
       return;
     }
 
-    const tabNow = (window.HHAppTabs && typeof window.HHAppTabs.getActiveTab === "function") ? window.HHAppTabs.getActiveTab() : "";
-    if (tabNow) {
-      host.classList.toggle("is-shown", window.scrollY >= 80 || tabNow !== "home");
-      if (tabNow !== activeRealm) {
-        activeRealm = tabNow;
-        applyActiveRealmVisuals(activeRealm);
-      }
-      return;
-    }
     const showThreshold = Math.max(160, items[0].top - navH - 140);
     host.classList.toggle("is-shown", window.scrollY >= showThreshold);
 
@@ -693,9 +558,7 @@
 
   function syncLanguageIfChanged() {
     const nextLang = isSi() ? "si" : "en";
-    if (nextLang !== lastLangKey) {
-      mountRealms();
-    }
+    if (nextLang !== lastLangKey) mountRealms();
   }
 
   function onScrollThrottled() {
@@ -716,7 +579,6 @@
     window.addEventListener("scroll", onScrollThrottled, { passive: true });
     window.addEventListener("resize", onScrollThrottled, { passive: true });
     window.addEventListener("storage", syncLanguageIfChanged);
-    window.addEventListener("hh:tab-changed", () => { mountRealms(); updateActiveRealmOnScroll(); });
 
     document.addEventListener("click", () => {
       setTimeout(syncLanguageIfChanged, 60);
@@ -736,19 +598,14 @@
         (novelsSec && (!nDiv || nDiv.nextElementSibling !== novelsSec));
       if (needFix) scheduleMount(120);
     });
-    if (document.body) {
-      obs.observe(document.body, { childList: true, subtree: true });
-    }
+    if (document.body) obs.observe(document.body, { childList: true, subtree: true });
 
     setInterval(syncLanguageIfChanged, 500);
     setTimeout(mountRealms, 900);
     setTimeout(mountRealms, 2400);
   }
 
-  window.HHFantasyRealms = {
-    refresh: mountRealms,
-    jumpTo: jumpToRealm
-  };
+  window.HHFantasyRealms = { refresh: mountRealms, jumpTo: jumpToRealm };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);
