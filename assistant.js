@@ -2684,21 +2684,43 @@
   }
 
   function _hbLookupNovelStats(novel, domMap) {
-    const statsMap = himaLiveMetrics.novelStats || {};
-    const keys = [novel.id, _hbKey(novel.id), _hbKey(novel.titleEn), _hbKey(novel.titleSi), String(novel.id || "").replace(/^novel_/, "")].filter(Boolean);
-    let best = { reads: 0, likes: 0, comments: 0 };
-    for (const k of keys) {
-      const node = statsMap[k];
-      if (node && typeof node === "object") {
-        const s = _hbComputeNovelNodeStats(node);
-        if (s.reads > best.reads || s.likes > best.likes || s.comments > best.comments) best = s;
-      }
-      const dm = domMap[k];
-      if (dm && (dm.reads > best.reads || dm.likes > best.likes)) {
-        best = { reads: Math.max(best.reads, dm.reads), likes: Math.max(best.likes, dm.likes), comments: best.comments };
+    if (window.HHNovelSocial && typeof window.HHNovelSocial.getTotalsForNovel === "function") {
+      const live = window.HHNovelSocial.getTotalsForNovel(novel);
+      if (live && (live.reads > 0 || live.likes > 0 || live.comments > 0)) {
+        return { reads: live.reads, likes: live.likes, comments: live.comments };
       }
     }
-    return best;
+    const statsMap = himaLiveMetrics.novelStats || {};
+    const targets = new Set();
+    [novel.id, novel.titleEn, novel.titleSi].forEach((v) => {
+      const k = _hbKey(v);
+      if (!k) return;
+      targets.add(k);
+      const s = k.replace(/^novel_/, "");
+      if (s) {
+        targets.add(s);
+        targets.add("novel_" + s);
+      }
+    });
+    let reads = 0;
+    let likes = 0;
+    let comments = 0;
+    Object.entries(statsMap).forEach(([rawK, node]) => {
+      if (!node || typeof node !== "object") return;
+      if (!targets.has(_hbKey(rawK))) return;
+      const s = _hbComputeNovelNodeStats(node);
+      reads += s.reads;
+      likes += s.likes;
+      comments += s.comments;
+    });
+    for (const k of targets) {
+      const dm = domMap[k];
+      if (dm) {
+        reads = Math.max(reads, dm.reads || 0);
+        likes = Math.max(likes, dm.likes || 0);
+      }
+    }
+    return { reads, likes, comments };
   }
 
   function _hbLookupDramaCount(mapObj, drama) {

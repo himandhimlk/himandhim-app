@@ -138,23 +138,56 @@
   }
 
   function lookupStatsForNovel(novel, domFallback) {
-    const keys = [
-      novel.id,
-      fbKey(novel.id),
-      fbKey(novel.titleEn),
-      fbKey(novel.titleSi),
-      String(novel.id || "").replace(/^novel_/, "")
-    ].filter(Boolean);
-
-    let best = { reads: 0, likes: 0, comments: 0 };
-    for (const k of keys) {
-      const node = statsMap[k];
-      if (node && typeof node === "object") {
-        const t = computeNodeTotals(node);
-        if (t.reads > best.reads || t.likes > best.likes || t.comments > best.comments) {
-          best = t;
-        }
+    if (window.HHNovelSocial && typeof window.HHNovelSocial.getTotalsForNovel === "function") {
+      const live = window.HHNovelSocial.getTotalsForNovel(novel);
+      if (live && (live.reads > 0 || live.likes > 0 || live.comments > 0)) {
+        return { reads: live.reads, likes: live.likes, comments: live.comments };
       }
+    }
+
+    const targets = new Set();
+    [novel.id, novel.titleEn, novel.titleSi].forEach((v) => {
+      const k = fbKey(v);
+      if (!k) return;
+      targets.add(k);
+      const s = k.replace(/^novel_/, "");
+      if (s) {
+        targets.add(s);
+        targets.add("novel_" + s);
+      }
+    });
+
+    let readsSum = 0;
+    const likeUids = new Set();
+    let numericLikes = 0;
+    let commentsSum = 0;
+
+    Object.entries(statsMap || {}).forEach(([rawK, node]) => {
+      if (!node || typeof node !== "object") return;
+      const nk = fbKey(rawK);
+      if (!targets.has(nk)) return;
+      let nodeChReads = 0;
+      const chaps = node.chapters && typeof node.chapters === "object" ? node.chapters : {};
+      Object.values(chaps).forEach((ch) => {
+        if (!ch || typeof ch !== "object") return;
+        nodeChReads += Number(ch.reads || 0);
+        if (ch.likes && typeof ch.likes === "object") {
+          Object.entries(ch.likes).forEach(([u, v]) => { if (v === true) likeUids.add(u); });
+        } else if (typeof ch.likes === "number") {
+          numericLikes += ch.likes;
+        }
+        if (ch.comments && typeof ch.comments === "object") commentsSum += Object.keys(ch.comments).length;
+        else if (typeof ch.comments === "number") commentsSum += ch.comments;
+      });
+      readsSum += Math.max(Number(node.totalReads || node.reads || 0), nodeChReads);
+    });
+
+    let best = {
+      reads: readsSum,
+      likes: Math.max(likeUids.size, numericLikes),
+      comments: commentsSum
+    };
+    for (const k of targets) {
       const d = domFallback[k];
       if (d && (d.reads > best.reads || d.likes > best.likes)) {
         best = { reads: Math.max(best.reads, d.reads), likes: Math.max(best.likes, d.likes), comments: best.comments };
@@ -569,6 +602,7 @@
     fetchLiveNovelStats();
 
     window.addEventListener("hh:novels-updated", () => scheduleRender(120));
+    window.addEventListener("hh:novel-stats-updated", () => { if (window.HHNovelSocial && window.HHNovelSocial.getCache) { const c = window.HHNovelSocial.getCache(); if (c && Object.keys(c).length) statsMap = c; } renderNovelTop5(true); });
     document.addEventListener("click", (ev) => {
       if (ev.target && ev.target.closest && ev.target.closest(".lang-switch, [id*='lang']")) {
         setTimeout(() => renderNovelTop5(true), 80);

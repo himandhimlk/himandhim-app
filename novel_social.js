@@ -347,6 +347,14 @@
   }
 
   function isSiLang() {
+    try {
+      if (typeof currentLang === "string" && currentLang.trim()) {
+        return !currentLang.trim().toLowerCase().startsWith("en");
+      }
+    } catch (e) {}
+    if (typeof window.currentLang === "string" && window.currentLang.trim()) {
+      return !window.currentLang.trim().toLowerCase().startsWith("en");
+    }
     const saved = (localStorage.getItem("hh_lang") || localStorage.getItem("lang") || document.documentElement.lang || "").toLowerCase();
     if (saved.startsWith("en")) return false;
     if (saved.startsWith("si")) return true;
@@ -456,7 +464,155 @@
     }
   }
 
-  // ---------------- Aggregate Novel Stats ----------------
+  // ---------------- Unified Catalog & Alias Key Sync (V2) ----------------
+  function normKey(raw) {
+    return String(raw || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[.#$\[\]\/\\]+/g, "_")
+      .replace(/\s+/g, "_")
+      .replace(/[^a-z0-9_\u0d80-\u0dff-]/g, "")
+      .replace(/_+/g, "_")
+      .replace(/^_|_$/g, "");
+  }
+
+  function compactNorm(raw) {
+    return normKey(raw).replace(/^novel_/, "").replace(/[^a-z0-9\u0d80-\u0dff]/g, "");
+  }
+
+  function smallEditDist(a, b) {
+    if (!a || !b) return 99;
+    if (a === b) return 0;
+    if (Math.abs(a.length - b.length) > 2) return 99;
+    const m = a.length;
+    const n = b.length;
+    let prev = new Array(n + 1);
+    let curr = new Array(n + 1);
+    for (let j = 0; j <= n; j++) prev[j] = j;
+    for (let i = 1; i <= m; i++) {
+      curr[0] = i;
+      let rowMin = curr[0];
+      for (let j = 1; j <= n; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+        if (curr[j] < rowMin) rowMin = curr[j];
+      }
+      if (rowMin > 2) return 99;
+      const tmp = prev;
+      prev = curr;
+      curr = tmp;
+    }
+    return prev[n];
+  }
+
+  function getCatalogNovels() {
+    const out = [];
+    const seen = new Set();
+    const pushList = (arr) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach((n) => {
+        if (!n || typeof n !== "object") return;
+        const k = normKey(n.id || n.titleEn || n.titleSi);
+        if (!k || seen.has(k)) return;
+        seen.add(k);
+        out.push(n);
+      });
+    };
+    pushList(window.HH_CUSTOM_NOVELS);
+    try {
+      if (typeof NOVELS_CATALOG !== "undefined") pushList(NOVELS_CATALOG);
+    } catch (e) {}
+    return out;
+  }
+
+  function findCatalogNovel(rawId, titleEn, titleSi) {
+    const list = getCatalogNovels();
+    if (!list.length) return null;
+    const targets = [rawId, titleEn, titleSi].map(normKey).filter(Boolean);
+    const compTargets = [rawId, titleEn, titleSi].map(compactNorm).filter(Boolean);
+
+    for (const n of list) {
+      const nKeys = [n.id, n.titleEn, n.titleSi].map(normKey).filter(Boolean);
+      if (targets.some((t) => nKeys.includes(t))) return n;
+    }
+    for (const n of list) {
+      const nComps = [n.id, n.titleEn, n.titleSi].map(compactNorm).filter(Boolean);
+      for (const ct of compTargets) {
+        if (ct.length < 5) continue;
+        if (nComps.some((nc) => nc === ct || (nc.length >= 8 && (nc.endsWith(ct) || ct.endsWith(nc))) || (nc.length >= 10 && smallEditDist(nc, ct) <= 2))) {
+          return n;
+        }
+      }
+    }
+    return null;
+  }
+
+  function getMatchedCacheKeys(meta, cacheObj) {
+    const cache = cacheObj || allNovelsCache || {};
+    const cacheKeys = Object.keys(cache);
+    if (!cacheKeys.length) return [];
+
+    const catNov = findCatalogNovel(meta.novelId || meta.id, meta.titleEn || meta.title, meta.titleSi);
+    const exactNorms = new Set();
+    const addNorm = (v) => {
+      const nk = normKey(v);
+      if (!nk) return;
+      exactNorms.add(nk);
+      const stripped = nk.replace(/^novel_/, "");
+      if (stripped) {
+        exactNorms.add(stripped);
+        exactNorms.add("novel_" + stripped);
+      }
+    };
+
+    addNorm(meta.novelId || meta.id);
+    addNorm(meta.titleEn || meta.title);
+    addNorm(meta.titleSi);
+    if (catNov) {
+      addNorm(catNov.id);
+      addNorm(catNov.titleEn);
+      addNorm(catNov.titleSi);
+    }
+
+    const matched = [];
+    const seen = new Set();
+    cacheKeys.forEach((ck) => {
+      const nck = normKey(ck);
+      if (exactNorms.has(nck)) {
+        seen.add(ck);
+        matched.push(ck);
+      }
+    });
+
+    // Fuzzy pass for legacy typos (e.g. hanthane vs hanthani) & concatenated legacy IDs
+    const enComp = compactNorm((catNov && catNov.titleEn) || meta.titleEn || meta.title || "");
+    if (enComp.length >= 10) {
+      const catalog = getCatalogNovels();
+      const otherExactNorms = new Set();
+      catalog.forEach((n) => {
+        if (catNov && n === catNov) return;
+        [n.id, n.titleEn, n.titleSi].forEach((v) => {
+          const nk = normKey(v);
+          if (nk) otherExactNorms.add(nk);
+        });
+      });
+
+      cacheKeys.forEach((ck) => {
+        if (seen.has(ck)) return;
+        const nck = normKey(ck);
+        if (otherExactNorms.has(nck)) return;
+        const cck = compactNorm(ck);
+        if (cck.length < 10) return;
+        if (cck.endsWith(enComp) || enComp.endsWith(cck) || smallEditDist(cck, enComp) <= 2) {
+          seen.add(ck);
+          matched.push(ck);
+        }
+      });
+    }
+
+    return matched;
+  }
+
   function computeNovelTotals(novelData) {
     if (!novelData || typeof novelData !== "object") {
       return { reads: 0, likes: 0, comments: 0 };
@@ -481,8 +637,72 @@
     return { reads, likes: totalLikes, comments: totalComments };
   }
 
+  function computeMergedTotalsForMeta(meta, cacheObj) {
+    const cache = cacheObj || allNovelsCache || {};
+    const keys = getMatchedCacheKeys(meta, cache);
+    if (!keys.length) return { reads: 0, likes: 0, comments: 0, keys: [] };
+
+    const chapBuckets = {};
+    let rootReadsSum = 0;
+
+    keys.forEach((k) => {
+      const node = cache[k];
+      if (!node || typeof node !== "object") return;
+      let nodeChapReads = 0;
+      const chaps = node.chapters && typeof node.chapters === "object" ? node.chapters : {};
+      Object.entries(chaps).forEach(([cid, ch]) => {
+        if (!ch || typeof ch !== "object") return;
+        const normCid = normKey(cid) || cid;
+        if (!chapBuckets[normCid]) {
+          chapBuckets[normCid] = { reads: 0, likeUids: new Set(), commentIds: new Set() };
+        }
+        const r = Number(ch.reads || 0);
+        nodeChapReads += r;
+        chapBuckets[normCid].reads += r;
+        if (ch.likes && typeof ch.likes === "object") {
+          Object.entries(ch.likes).forEach(([uid, v]) => {
+            if (v === true) chapBuckets[normCid].likeUids.add(String(uid));
+          });
+        }
+        if (ch.comments && typeof ch.comments === "object") {
+          Object.keys(ch.comments).forEach((cmId) => chapBuckets[normCid].commentIds.add(String(cmId)));
+        }
+      });
+      rootReadsSum += Math.max(Number(node.totalReads || 0), nodeChapReads);
+    });
+
+    let totalChapReads = 0;
+    let totalLikes = 0;
+    let totalComments = 0;
+    Object.values(chapBuckets).forEach((b) => {
+      totalChapReads += b.reads;
+      totalLikes += b.likeUids.size;
+      totalComments += b.commentIds.size;
+    });
+
+    return {
+      reads: Math.max(rootReadsSum, totalChapReads),
+      likes: totalLikes,
+      comments: totalComments,
+      keys
+    };
+  }
+
   function getTrendingNovelId() {
+    const catalog = getCatalogNovels();
     let bestId = null;
+    let bestScore = 0;
+    if (catalog.length) {
+      catalog.forEach((n) => {
+        const t = computeMergedTotalsForMeta(n);
+        const sc = t.reads + (t.likes * 3);
+        if (sc > bestScore) {
+          bestScore = sc;
+          bestId = fbKey(n.id || n.titleEn || n.titleSi);
+        }
+      });
+      if (bestScore > 0 && bestId) return bestId;
+    }
     let bestReads = 0;
     Object.entries(allNovelsCache || {}).forEach(([nid, ndata]) => {
       const t = computeNovelTotals(ndata);
@@ -494,10 +714,16 @@
     return bestReads > 0 ? bestId : null;
   }
 
+  function notifyStatsChanged() {
+    try { localStorage.setItem("hh_novel_top5_stats_v1", JSON.stringify(allNovelsCache || {})); } catch (e) {}
+    try { window.dispatchEvent(new CustomEvent("hh:novel-stats-updated")); } catch (e) {}
+  }
+
   async function refreshAllNovels() {
     const data = await fbGet(["novels"]);
     if (data && typeof data === "object") {
       allNovelsCache = data;
+      notifyStatsChanged();
     }
     scanAndDecorateNovelCards();
   }
@@ -508,27 +734,41 @@
       card.getAttribute("data-novel-id") ||
       card.getAttribute("data-novel") ||
       card.getAttribute("data-book-id") ||
-      card.getAttribute("data-story-id");
+      card.getAttribute("data-story-id") ||
+      "";
 
-    const titleNodes = Array.from(card.querySelectorAll("h1, h2, h3, h4, .novel-title, .book-title, .card-title, .title, p, div, span"));
-    let enTitle = "";
-    let fallbackTitle = "";
-    for (const el of titleNodes) {
-      if (el.children.length > 0) continue;
-      const t = (el.textContent || "").trim();
-      if (!t || t.length < 3 || t.length > 65) continue;
-      if (/author:|ch\s*\d+|chapter|vip|read|free|ongoing|completed|කොටස්/i.test(t)) continue;
-      if (!fallbackTitle) fallbackTitle = t;
-      if (!enTitle && /^[A-Za-z0-9\s:'&\-+!?,]+$/.test(t) && /[A-Za-z]{3,}/.test(t)) {
-        enTitle = t;
+    const siEl = card.querySelector(".hh-nov-title-si");
+    const enEl = card.querySelector(".hh-nov-title-en");
+    let titleSi = siEl ? (siEl.textContent || "").trim() : "";
+    let titleEn = enEl ? (enEl.textContent || "").trim() : "";
+
+    if (!titleEn && !titleSi) {
+      const titleNodes = Array.from(card.querySelectorAll("h1, h2, h3, h4, .novel-title, .book-title, .card-title, .title, p, div, span"));
+      for (const el of titleNodes) {
+        if (el.children.length > 0) continue;
+        const t = (el.textContent || "").trim();
+        if (!t || t.length < 3 || t.length > 65) continue;
+        if (/author:|ch\s*\d+|chapter|vip|read|free|ongoing|completed|\u0d9a\u0ddc\u0da7\u0dc3\u0dca/i.test(t)) continue;
+        if (!titleSi) titleSi = t;
+        if (!titleEn && /^[A-Za-z0-9\s:'&\-+!?,]+$/.test(t) && /[A-Za-z]{3,}/.test(t)) {
+          titleEn = t;
+        }
       }
     }
-    const novelId = fbKey(explicitId || enTitle || fallbackTitle);
-    return { novelId, title: enTitle || fallbackTitle || novelId };
+
+    const catNov = findCatalogNovel(explicitId, titleEn, titleSi);
+    const canonicalId = fbKey((catNov && catNov.id) || explicitId || titleEn || titleSi);
+    return {
+      novelId: canonicalId,
+      title: (catNov && catNov.titleEn) || titleEn || titleSi || canonicalId,
+      titleEn: (catNov && catNov.titleEn) || titleEn || "",
+      titleSi: (catNov && catNov.titleSi) || titleSi || ""
+    };
   }
 
   function findNovelCards() {
     const selectors = [
+      ".hh-nov-card-v2",
       ".novel-card",
       "[data-novel-id]",
       "[data-novel]",
@@ -543,11 +783,12 @@
     selectors.forEach((sel) => {
       document.querySelectorAll(sel).forEach((el) => {
         if (
-          el.closest(".hh-bl-drawer, .hh-chap-social-box, .hh-chap-top-bar") ||
+          el.closest(".hh-bl-drawer, .hh-chap-social-box, .hh-chap-top-bar, #hh-nov-top5-wrap, #hh-nvx-wall-section") ||
           el.matches(".drama-card, .series-card, [data-drama], .song-card")
         ) {
           return;
         }
+        if (el.parentElement && el.parentElement.closest(".hh-nov-card-v2, .novel-card")) return;
         found.add(el);
       });
     });
@@ -565,9 +806,9 @@
       });
     }
 
-    const stats = computeNovelTotals(allNovelsCache[meta.novelId]);
+    const stats = computeMergedTotalsForMeta(meta);
     const trendingId = getTrendingNovelId();
-    const prog = getProgress(meta.novelId);
+    const prog = getProgress(meta.novelId) || (stats.keys && stats.keys.map(getProgress).find(Boolean)) || null;
     const isSi = isSiLang();
 
     let bar = card.querySelector(":scope > .hh-novel-card-stats") || card.querySelector(".hh-novel-card-stats");
@@ -575,7 +816,7 @@
       bar = document.createElement("div");
       bar.className = "hh-novel-card-stats";
       const cs = window.getComputedStyle(card);
-      if (cs.display.includes("flex") && cs.flexDirection.startsWith("row")) {
+      if (cs.display.includes("flex") && cs.flexDirection.startsWith("row") && !card.classList.contains("hh-nov-card-v2")) {
         card.classList.add("hh-ns-flex-card");
         Array.from(card.children).forEach((ch) => {
           if (!ch.querySelector("img") && ch.tagName !== "IMG") {
@@ -586,16 +827,21 @@
       card.appendChild(bar);
     }
 
+    const isTrending = Boolean(
+      trendingId &&
+      (normKey(trendingId) === normKey(meta.novelId) || (stats.keys && stats.keys.some((k) => normKey(k) === normKey(trendingId))))
+    );
+
     const pills = [];
-    if (trendingId && trendingId === meta.novelId) {
-      pills.push(`<span class="hh-ns-pill is-trending">🔥 ${isSi ? "ජනප්‍රියම" : "Trending"}</span>`);
+    if (isTrending) {
+      pills.push(`<span class="hh-ns-pill is-trending">\ud83d\udd25 ${isSi ? "\u0da2\u0db1\u0db4\u0dca\u200d\u0dbb\u0dd2\u0dba\u0db8" : "Trending"}</span>`);
     }
-    pills.push(`<span class="hh-ns-pill">👁️ ${formatCount(stats.reads)}</span>`);
-    pills.push(`<span class="hh-ns-pill">❤️ ${formatCount(stats.likes)}</span>`);
+    pills.push(`<span class="hh-ns-pill">\ud83d\udc41\ufe0f ${formatCount(stats.reads)}</span>`);
+    pills.push(`<span class="hh-ns-pill">\u2764\ufe0f ${formatCount(stats.likes)}</span>`);
     if (prog && prog.chap) {
       const mNum = String(prog.chap).match(/(\d+)/);
-      const shortChap = mNum ? (isSi ? `${mNum[1]} කොටස` : `Ch. ${mNum[1]}`) : prog.chap.slice(0, 14);
-      pills.push(`<span class="hh-ns-pill is-progress">📖 ${escapeHtml(shortChap)}</span>`);
+      const shortChap = mNum ? (isSi ? `${mNum[1]} \u0d9a\u0ddc\u0da7\u0dc3` : `Ch. ${mNum[1]}`) : prog.chap.slice(0, 14);
+      pills.push(`<span class="hh-ns-pill is-progress">\ud83d\udcd6 ${escapeHtml(shortChap)}</span>`);
     }
 
     const nextHtml = pills.join("");
@@ -613,7 +859,7 @@
   function scheduleReadCount(novelId, chapId, onIncremented) {
     if (activeReadTimer) clearTimeout(activeReadTimer);
 
-    const coolKey = `hh_read_${novelId}__${chapId}`;
+    const coolKey = `hh_read_${normKey(novelId)}__${normKey(chapId)}`;
     const lastTs = Number(localStorage.getItem(coolKey) || 0);
     if (Date.now() - lastTs < READ_COOLDOWN_MS) return;
 
@@ -628,15 +874,25 @@
     }, READ_DELAY_MS);
   }
 
-  async function mountChapterWidget(containerEl, rawNovelId, rawChapId, chapDisplayLabel) {
-    const novelId = fbKey(rawNovelId);
+  function ensureLocalChapNode(novelId, chapId) {
+    if (!allNovelsCache || typeof allNovelsCache !== "object") allNovelsCache = {};
+    if (!allNovelsCache[novelId] || typeof allNovelsCache[novelId] !== "object") allNovelsCache[novelId] = {};
+    if (!allNovelsCache[novelId].chapters || typeof allNovelsCache[novelId].chapters !== "object") allNovelsCache[novelId].chapters = {};
+    if (!allNovelsCache[novelId].chapters[chapId] || typeof allNovelsCache[novelId].chapters[chapId] !== "object") {
+      allNovelsCache[novelId].chapters[chapId] = {};
+    }
+    return allNovelsCache[novelId].chapters[chapId];
+  }
+
+  async function mountChapterWidget(containerEl, rawNovelId, rawChapId, chapDisplayLabel, metaHint) {
+    const catNov = findCatalogNovel(rawNovelId, metaHint && metaHint.titleEn, metaHint && metaHint.titleSi);
+    const novelId = fbKey((catNov && catNov.id) || rawNovelId);
     const chapId = fbKey(rawChapId);
     const viewer = getViewer();
     const isSi = isSiLang();
 
     saveProgress(novelId, chapDisplayLabel || rawChapId);
 
-    // Top Quick Bar
     let topBar = containerEl.querySelector(".hh-chap-top-bar");
     if (!topBar) {
       topBar = document.createElement("div");
@@ -644,7 +900,6 @@
       containerEl.insertBefore(topBar, containerEl.firstChild);
     }
 
-    // Bottom Full Social Panel
     let box = containerEl.querySelector(".hh-chap-social-box");
     if (!box) {
       box = document.createElement("div");
@@ -654,22 +909,98 @@
 
     box.dataset.novelId = novelId;
     box.dataset.chapId = chapId;
-    topBar.innerHTML = `<span class="hh-ctb-left">⏳ ${isSi ? "පූරණය වෙමින්..." : "Loading stats..."}</span>`;
-    box.innerHTML = `<div class="hh-cs-empty">${isSi ? "පූරණය වෙමින් පවතී..." : "Loading chapter reactions..."}</div>`;
+    topBar.innerHTML = `<span class="hh-ctb-left">\u23f3 ${isSi ? "\u0db4\u0dd6\u0dbb\u0dab\u0dba \u0dc0\u0dd9\u0db8\u0dd2\u0db1\u0dca..." : "Loading stats..."}</span>`;
+    box.innerHTML = `<div class="hh-cs-empty">${isSi ? "\u0db4\u0dd6\u0dbb\u0dab\u0dba \u0dc0\u0dd9\u0db8\u0dd2\u0db1\u0dca \u0db4\u0dc0\u0dad\u0dd3..." : "Loading chapter reactions..."}</div>`;
 
-    let chapData = (await fbGet(["novels", novelId, "chapters", chapId])) || {};
+    if (!allNovelsCache || !Object.keys(allNovelsCache).length) {
+      const freshAll = await fbGet(["novels"]);
+      if (freshAll && typeof freshAll === "object") allNovelsCache = freshAll;
+    }
+
+    const aliasKeys = getMatchedCacheKeys(
+      {
+        novelId,
+        titleEn: (catNov && catNov.titleEn) || (metaHint && metaHint.titleEn) || "",
+        titleSi: (catNov && catNov.titleSi) || (metaHint && metaHint.titleSi) || ""
+      },
+      allNovelsCache
+    ).filter((k) => k !== novelId);
+
+    const [canonicalRaw, ...aliasRaws] = await Promise.all([
+      fbGet(["novels", novelId, "chapters", chapId]),
+      ...aliasKeys.map((ak) => fbGet(["novels", ak, "chapters", chapId]))
+    ]);
+
+    const canonObj = (canonicalRaw && typeof canonicalRaw === "object") ? canonicalRaw : {};
+    let aliasReadsBase = 0;
+    const mergedLikes = {};
+    const mergedReactions = {};
+    const mergedComments = {};
+
+    const mergeInto = (srcObj, keyOwner, isAlias) => {
+      if (!srcObj || typeof srcObj !== "object") return;
+      if (isAlias) aliasReadsBase += Number(srcObj.reads || 0);
+      if (srcObj.likes && typeof srcObj.likes === "object") {
+        Object.entries(srcObj.likes).forEach(([u, v]) => {
+          if (v === true) mergedLikes[u] = true;
+        });
+      }
+      if (srcObj.reactions && typeof srcObj.reactions === "object") {
+        Object.entries(srcObj.reactions).forEach(([mk, mMap]) => {
+          if (!mMap || typeof mMap !== "object") return;
+          if (!mergedReactions[mk]) mergedReactions[mk] = {};
+          Object.entries(mMap).forEach(([u, v]) => {
+            if (v === true) mergedReactions[mk][u] = true;
+          });
+        });
+      }
+      if (srcObj.comments && typeof srcObj.comments === "object") {
+        Object.entries(srcObj.comments).forEach(([cid, c]) => {
+          if (c && typeof c === "object" && c.text) {
+            mergedComments[cid] = Object.assign({ _ownerKey: keyOwner }, c);
+          }
+        });
+      }
+    };
+
+    aliasRaws.forEach((ar, i) => mergeInto(ar, aliasKeys[i], true));
+    mergeInto(canonObj, novelId, false);
+
+    let chapData = {
+      canonReads: Number(canonObj.reads || 0),
+      reads: Number(canonObj.reads || 0) + aliasReadsBase,
+      likes: mergedLikes,
+      reactions: mergedReactions,
+      comments: mergedComments
+    };
 
     async function toggleLike() {
       chapData.likes = chapData.likes && typeof chapData.likes === "object" ? chapData.likes : {};
       const nextLiked = !(chapData.likes[viewer.uid] === true);
+      const localNode = ensureLocalChapNode(novelId, chapId);
+      localNode.likes = localNode.likes && typeof localNode.likes === "object" ? localNode.likes : {};
+
       if (nextLiked) {
         chapData.likes[viewer.uid] = true;
+        localNode.likes[viewer.uid] = true;
         render();
+        notifyStatsChanged();
+        scanAndDecorateNovelCards();
         await fbPut(["novels", novelId, "chapters", chapId, "likes", viewer.uid], true);
       } else {
         delete chapData.likes[viewer.uid];
+        delete localNode.likes[viewer.uid];
+        aliasKeys.forEach((ak) => {
+          const aCh = allNovelsCache[ak] && allNovelsCache[ak].chapters && allNovelsCache[ak].chapters[chapId];
+          if (aCh && aCh.likes) delete aCh.likes[viewer.uid];
+        });
         render();
-        await fbDelete(["novels", novelId, "chapters", chapId, "likes", viewer.uid]);
+        notifyStatsChanged();
+        scanAndDecorateNovelCards();
+        await Promise.all([
+          fbDelete(["novels", novelId, "chapters", chapId, "likes", viewer.uid]),
+          ...aliasKeys.map((ak) => fbDelete(["novels", ak, "chapters", chapId, "likes", viewer.uid]))
+        ]);
       }
       refreshAllNovels();
     }
@@ -687,17 +1018,16 @@
         .sort((a, b) => Number(b[1].ts || 0) - Number(a[1].ts || 0))
         .slice(0, 60);
 
-      // Update Top Quick Bar
       topBar.innerHTML = `
         <span class="hh-ctb-left">
-          <span>👁️ ${formatCount(reads)} ${isSi ? "කියවීම්" : "Reads"}</span>
+          <span>\ud83d\udc41\ufe0f ${formatCount(reads)} ${isSi ? "\u0d9a\u0dd2\u0dba\u0dc0\u0dd3\u0db8\u0dca" : "Reads"}</span>
         </span>
         <span class="hh-ctb-actions">
           <button type="button" class="hh-ctb-btn hh-ctb-like ${likedByMe ? "is-liked" : ""}">
-            ${likedByMe ? "❤️" : "🤍"} ${formatCount(likesCount)}
+            ${likedByMe ? "\u2764\ufe0f" : "\ud83e\udd0d"} ${formatCount(likesCount)}
           </button>
           <button type="button" class="hh-ctb-btn hh-ctb-jump">
-            💬 ${formatCount(commentsArr.length)} ${isSi ? "අදහස්" : "Comments"}
+            \ud83d\udcac ${formatCount(commentsArr.length)} ${isSi ? "\u0d85\u0daf\u0dc4\u0dc3\u0dca" : "Comments"}
           </button>
         </span>
       `;
@@ -735,34 +1065,34 @@
                       <span class="hh-cs-comment-name">${escapeHtml(c.name || "Reader")}</span>
                       <span class="hh-cs-comment-time">${formatAgo(c.ts, isSi)}</span>
                     </div>
-                    ${canDel ? `<button type="button" class="hh-cs-comment-del" data-del-cid="${escapeHtml(cid)}">🗑️</button>` : ""}
+                    ${canDel ? `<button type="button" class="hh-cs-comment-del" data-del-cid="${escapeHtml(cid)}">\ud83d\uddd1\ufe0f</button>` : ""}
                   </div>
                   <div class="hh-cs-comment-text">${escapeHtml(c.text)}</div>
                 </div>
               `;
             })
             .join("")
-        : `<div class="hh-cs-empty">${isSi ? "පළමු අදහස එක් කරන්න ✨" : "Be the first to share your thoughts ✨"}</div>`;
+        : `<div class="hh-cs-empty">${isSi ? "\u0db4\u0dc5\u0db8\u0dd4 \u0d85\u0daf\u0dc4\u0dc3 \u0d91\u0d9a\u0dca \u0d9a\u0dbb\u0db1\u0dca\u0db1 \u2728" : "Be the first to share your thoughts \u2728"}</div>`;
 
       box.innerHTML = `
         <div class="hh-cs-top">
           <div class="hh-cs-meta">
-            <span>👁️ <b>${formatCount(reads)}</b> ${isSi ? "කියවීම්" : "Reads"}</span>
-            <span>💬 <b>${formatCount(commentsArr.length)}</b></span>
+            <span>\ud83d\udc41\ufe0f <b>${formatCount(reads)}</b> ${isSi ? "\u0d9a\u0dd2\u0dba\u0dc0\u0dd3\u0db8\u0dca" : "Reads"}</span>
+            <span>\ud83d\udcac <b>${formatCount(commentsArr.length)}</b></span>
           </div>
           <button type="button" class="hh-cs-like-btn ${likedByMe ? "is-liked" : ""}">
-            ${likedByMe ? "❤️" : "🤍"} ${isSi ? (likedByMe ? "කැමතියි" : "කැමති වෙන්න") : (likedByMe ? "Liked" : "Like")} (${formatCount(likesCount)})
+            ${likedByMe ? "\u2764\ufe0f" : "\ud83e\udd0d"} ${isSi ? (likedByMe ? "\u0d9a\u0dd0\u0db8\u0dad\u0dd2\u0dba\u0dd2" : "\u0d9a\u0dd0\u0db8\u0dad\u0dd2 \u0dc0\u0dd9\u0db1\u0dca\u0db1") : (likedByMe ? "Liked" : "Like")} (${formatCount(likesCount)})
           </button>
         </div>
 
-        <div class="hh-cs-section-title">${isSi ? "✨ මේ කොටස ගැන ඔබට දැනුණු හැඟීම" : "✨ How did this chapter make you feel?"}</div>
+        <div class="hh-cs-section-title">${isSi ? "\u2728 \u0db8\u0dda \u0d9a\u0ddc\u0da7\u0dc3 \u0d9c\u0dd0\u0db1 \u0d94\u0db6\u0da7 \u0daf\u0dd0\u0db1\u0dd4\u0dab\u0dd4 \u0dc4\u0dd0\u0d9f\u0dd3\u0db8" : "\u2728 How did this chapter make you feel?"}</div>
         <div class="hh-cs-moods">${moodHtml}</div>
 
         <div class="hh-cs-comments-wrap">
-          <div class="hh-cs-section-title">💬 ${isSi ? "පාඨක අදහස් (Comments)" : "Reader Comments"} (${commentsArr.length})</div>
+          <div class="hh-cs-section-title">\ud83d\udcac ${isSi ? "\u0db4\u0dcf\u0da7\u0d9a \u0d85\u0daf\u0dc4\u0dc3\u0dca (Comments)" : "Reader Comments"} (${commentsArr.length})</div>
           <form class="hh-cs-form">
-            <input type="text" class="hh-cs-input" maxlength="500" placeholder="${isSi ? "ඔබේ අදහස මෙහි ලියන්න..." : "Write a comment about this chapter..."}" />
-            <button type="submit" class="hh-cs-send-btn">${isSi ? "යවන්න" : "Post"}</button>
+            <input type="text" class="hh-cs-input" maxlength="500" placeholder="${isSi ? "\u0d94\u0db6\u0dda \u0d85\u0daf\u0dc4\u0dc3 \u0db8\u0dd9\u0dc4\u0dd2 \u0dbd\u0dd2\u0dba\u0db1\u0dca\u0db1..." : "Write a comment about this chapter..."}" />
+            <button type="submit" class="hh-cs-send-btn">${isSi ? "\u0dba\u0dc0\u0db1\u0dca\u0db1" : "Post"}</button>
           </form>
           <div class="hh-cs-comment-list">${commentsHtml}</div>
         </div>
@@ -784,7 +1114,10 @@
           } else {
             delete chapData.reactions[moodKey][viewer.uid];
             render();
-            await fbDelete(["novels", novelId, "chapters", chapId, "reactions", moodKey, viewer.uid]);
+            await Promise.all([
+              fbDelete(["novels", novelId, "chapters", chapId, "reactions", moodKey, viewer.uid]),
+              ...aliasKeys.map((ak) => fbDelete(["novels", ak, "chapters", chapId, "reactions", moodKey, viewer.uid]))
+            ]);
           }
         });
       });
@@ -809,9 +1142,10 @@
           sendBtn.disabled = false;
           if (created && created.name) {
             chapData.comments = chapData.comments && typeof chapData.comments === "object" ? chapData.comments : {};
-            chapData.comments[created.name] = payload;
+            chapData.comments[created.name] = Object.assign({ _ownerKey: novelId }, payload);
             input.value = "";
             render();
+            refreshAllNovels();
           }
         });
       }
@@ -820,18 +1154,25 @@
         delBtn.addEventListener("click", async () => {
           const cid = delBtn.dataset.delCid;
           if (!cid) return;
+          const ownerKey = (chapData.comments && chapData.comments[cid] && chapData.comments[cid]._ownerKey) || novelId;
           if (chapData.comments) delete chapData.comments[cid];
           render();
-          await fbDelete(["novels", novelId, "chapters", chapId, "comments", cid]);
+          await fbDelete(["novels", ownerKey, "chapters", chapId, "comments", cid]);
+          refreshAllNovels();
         });
       });
     }
 
     render();
 
-    scheduleReadCount(novelId, chapId, (newReads) => {
-      chapData.reads = newReads;
+    scheduleReadCount(novelId, chapId, (newCanonReads) => {
+      chapData.canonReads = newCanonReads;
+      chapData.reads = newCanonReads + aliasReadsBase;
+      const localNode = ensureLocalChapNode(novelId, chapId);
+      localNode.reads = newCanonReads;
       render();
+      notifyStatsChanged();
+      scanAndDecorateNovelCards();
     });
   }
 
@@ -850,12 +1191,11 @@
       }
     }
 
-    // Fallback: Find the 'Ch 1' / '🔒 Ch 2' chapter pill buttons shown in the Him & Him reader
     const chPills = Array.from(document.querySelectorAll("button, a, div, span")).filter((el) => {
       if (el.children.length > 2 || !isVisible(el)) return false;
       if (el.closest(".hh-bl-drawer, .hh-chap-social-box, .hh-chap-top-bar")) return false;
       const t = (el.textContent || "").trim();
-      return /^(?:🔒\s*)?(?:Ch|Chapter)\s*\d+$/i.test(t);
+      return /^(?:\ud83d\udd12\s*)?(?:Ch|Chapter)\s*\d+$/i.test(t);
     });
 
     if (chPills.length > 0) {
@@ -887,52 +1227,66 @@
   }
 
   function extractReaderIds(root, body) {
-    const explicitNovel = (body && body.dataset.novelId) || (root && root.dataset.novelId) || (lastClickedNovel && lastClickedNovel.novelId);
-    const explicitChap = (body && (body.dataset.chapterId || body.dataset.chapter)) || (root && root.dataset.chapterId);
+    const explicitNovel = (body && body.dataset.novelId) || (root && root.dataset.novelId) || "";
+    const explicitChap = (body && (body.dataset.chapterId || body.dataset.chapter)) || (root && root.dataset.chapterId) || "";
 
-    // Extract clean English novel title (e.g. "Hanthane Nonimi Wessa") or Sinhala fallback
-    let detectedNovel = "";
-    if (!explicitNovel && root) {
+    // Always scan reader header titles first so opening from Top 5 / Book Wall / Hima resolves exact canonical ID
+    let titleEn = "";
+    let titleSi = "";
+    if (root) {
       const headerEls = Array.from(root.querySelectorAll("h1, h2, h3, h4, p, div, span"));
-      let firstSi = "";
       for (const el of headerEls) {
         if (el.children.length > 0) continue;
         if (body && body !== root && body.contains(el)) continue;
         if (el.closest(".hh-chap-social-box, .hh-chap-top-bar")) continue;
         const t = (el.textContent || "").trim();
-        if (!t || t.length < 3 || t.length > 65) continue;
-        if (/author:|^(?:🔒\s*)?(?:Ch|Chapter)\s*\d+$/i.test(t)) continue;
-        if (!firstSi) firstSi = t;
-        if (/^[A-Za-z0-9\s:'&\-+!?,]+$/.test(t) && /[A-Za-z]{3,}/.test(t)) {
-          detectedNovel = t;
-          break;
+        if (!t || t.length < 3 || t.length > 68) continue;
+        if (/author:|^(?:\ud83d\udd12\s*)?(?:Ch|Chapter)\s*\d+$/i.test(t)) continue;
+        if (/^(?:Library|A-|A\+|Back|\u2039)/i.test(t)) continue;
+        if (!titleSi && /[\u0D80-\u0DFF]/.test(t)) titleSi = t;
+        if (!titleEn && /^[A-Za-z0-9\s:'&\-+!?,]+$/.test(t) && /[A-Za-z]{3,}/.test(t)) {
+          titleEn = t;
         }
+        if (titleSi && titleEn) break;
       }
-      if (!detectedNovel) detectedNovel = firstSi;
     }
 
-    // Extract clean chapter ID (e.g. "ch_1" from "Chapter 01 — First Encounter in the Rain")
+    const catFromHeader = findCatalogNovel(explicitNovel, titleEn, titleSi);
+    const resolvedId =
+      (catFromHeader && catFromHeader.id) ||
+      explicitNovel ||
+      (lastClickedNovel && lastClickedNovel.novelId) ||
+      titleEn ||
+      titleSi ||
+      "default_novel";
+
+    // Detect chapter number cleanly from active pill (.is-active / .active) or heading
     let detectedChapId = "";
     let detectedChapLabel = "Ch 1";
-    const bodyText = body ? (body.textContent || "").slice(0, 400) : "";
-    const mChap = bodyText.match(/Chapter\s*0?(\d+)/i);
-    if (mChap) {
-      detectedChapId = "ch_" + Number(mChap[1]);
-      detectedChapLabel = "Ch " + Number(mChap[1]);
-    } else if (root) {
-      const activePill = root.querySelector("button.active, .active, [aria-selected='true']");
+    if (root) {
+      const activePill = root.querySelector("button.is-active, .is-active, button.active, .active, [aria-selected='true']");
       const pt = activePill ? (activePill.textContent || "").trim() : "";
-      const pm = pt.match(/(\d+)/);
+      const pm = pt.match(/(?:Ch|Chapter)?\s*0?(\d+)/i);
       if (pm) {
         detectedChapId = "ch_" + Number(pm[1]);
         detectedChapLabel = "Ch " + Number(pm[1]);
       }
     }
+    if (!detectedChapId && body) {
+      const bodyText = (body.textContent || "").trim().slice(0, 400);
+      const mChap = bodyText.match(/Chapter\s*0?(\d+)/i) || bodyText.match(/^0?(\d{1,2})\s+[^\d]/);
+      if (mChap) {
+        detectedChapId = "ch_" + Number(mChap[1]);
+        detectedChapLabel = "Ch " + Number(mChap[1]);
+      }
+    }
 
     return {
-      novelId: fbKey(explicitNovel || detectedNovel || "default_novel"),
+      novelId: fbKey(resolvedId),
       chapId: fbKey(explicitChap || detectedChapId || "ch_1"),
-      chapLabel: detectedChapLabel
+      chapLabel: detectedChapLabel,
+      titleEn: (catFromHeader && catFromHeader.titleEn) || titleEn,
+      titleSi: (catFromHeader && catFromHeader.titleSi) || titleSi
     };
   }
 
@@ -940,19 +1294,21 @@
     const found = findReaderRootAndBody();
     if (!found || !found.body) return;
 
-    const { novelId, chapId, chapLabel } = extractReaderIds(found.root, found.body);
-    const sig = novelId + "::" + chapId;
+    const info = extractReaderIds(found.root, found.body);
+    const sig = info.novelId + "::" + info.chapId;
 
     if (sig === activeReaderSig && found.body.querySelector(".hh-chap-social-box")) return;
     activeReaderSig = sig;
 
-    mountChapterWidget(found.body, novelId, chapId, chapLabel);
+    mountChapterWidget(found.body, info.novelId, info.chapId, info.chapLabel, info);
   }
 
   window.HHNovelSocial = {
     refresh: refreshAllNovels,
     decorateCard,
-    mountChapter: mountChapterWidget
+    mountChapter: mountChapterWidget,
+    getTotalsForNovel: (nov) => computeMergedTotalsForMeta(nov || {}, allNovelsCache),
+    getCache: () => allNovelsCache
   };
 
   function boot() {
