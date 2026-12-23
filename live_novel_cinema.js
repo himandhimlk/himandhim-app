@@ -1678,6 +1678,149 @@
         .hh-bk-chars { font-size: 11.5px; }
         .hh-bk-read-btn { font-size: 11.5px; padding: 5px 13px; }
       }
+    
+      /* HH_BK_HEADER_ALIGN_FIX_START */
+      #hh-nvx-wall-section.hh-nvx-book-wall .hh-nvx-header.hh-bk-header {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        justify-content: flex-start !important;
+        gap: 9px !important;
+        margin-bottom: 12px !important;
+      }
+      #hh-nvx-wall-section.hh-nvx-book-wall .hh-bk-header-top {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        flex-wrap: wrap !important;
+        gap: 6px 8px !important;
+        width: 100% !important;
+      }
+      #hh-nvx-wall-section.hh-nvx-book-wall .hh-nvx-eyebrow {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 5px !important;
+        width: auto !important;
+        max-width: 100% !important;
+        padding: 4px 10px !important;
+        border-radius: 999px !important;
+        font-size: 9.5px !important;
+        font-weight: 800 !important;
+        line-height: 1.2 !important;
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+        margin: 0 !important;
+      }
+      #hh-nvx-wall-section.hh-nvx-book-wall .hh-nvx-dot-pulse {
+        width: 6px !important;
+        height: 6px !important;
+        min-width: 6px !important;
+        min-height: 6px !important;
+        border-radius: 50% !important;
+        flex-shrink: 0 !important;
+      }
+      #hh-nvx-wall-section.hh-nvx-book-wall .hh-nvx-counter {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 4px !important;
+        padding: 4px 10px !important;
+        border-radius: 999px !important;
+        font-size: 9.5px !important;
+        font-weight: 800 !important;
+        line-height: 1.2 !important;
+        white-space: nowrap !important;
+        flex-shrink: 0 !important;
+        margin: 0 0 0 auto !important;
+      }
+      #hh-nvx-wall-section.hh-nvx-book-wall .hh-nvx-heading {
+        width: 100% !important;
+        text-align: left !important;
+        font-size: 16px !important;
+        font-weight: 800 !important;
+        line-height: 1.35 !important;
+        letter-spacing: -0.01em !important;
+        margin: 0 !important;
+        padding: 0 2px !important;
+        word-break: normal !important;
+        overflow-wrap: break-word !important;
+      }
+      /* Symmetric top badges & zero-clipping right-page controls on mobile */
+      #hh-nvx-wall-section.hh-nvx-book-wall .hh-bk-page-num {
+        top: 6px !important;
+        left: 6px !important;
+        padding: 3px 7px !important;
+        font-size: 9px !important;
+        line-height: 1.1 !important;
+      }
+      #hh-nvx-wall-section.hh-nvx-book-wall .hh-bk-vid-top {
+        top: 6px !important;
+        left: 8px !important;
+        right: 6px !important;
+        gap: 4px !important;
+        align-items: center !important;
+      }
+      #hh-nvx-wall-section.hh-nvx-book-wall .hh-bk-live-chip {
+        padding: 3px 6px !important;
+        font-size: 8.5px !important;
+        line-height: 1.1 !important;
+        gap: 3px !important;
+        flex-shrink: 0 !important;
+      }
+      #hh-nvx-wall-section.hh-nvx-book-wall .hh-bk-vid-ctrls {
+        gap: 4px !important;
+        flex-shrink: 0 !important;
+      }
+      #hh-nvx-wall-section.hh-nvx-book-wall .hh-bk-vid-ctrls .hh-nvx-icon-btn {
+        width: 24px !important;
+        height: 24px !important;
+        min-width: 24px !important;
+        padding: 0 !important;
+        font-size: 11px !important;
+        line-height: 1 !important;
+      }
+      #hh-nvx-wall-section.hh-nvx-book-wall .hh-bk-cover-overlay {
+        padding: 26px 8px 8px !important;
+        gap: 4px !important;
+      }
+      #hh-nvx-wall-section.hh-nvx-book-wall .hh-bk-title {
+        font-size: 12px !important;
+        line-height: 1.28 !important;
+        text-align: left !important;
+      }
+      #hh-nvx-wall-section.hh-nvx-book-wall .hh-bk-read-btn {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 4px !important;
+        padding: 4px 10px !important;
+        font-size: 10px !important;
+        line-height: 1.2 !important;
+        white-space: nowrap !important;
+      }
+      #hh-nvx-wall-section.hh-nvx-book-wall .hh-bk-hint {
+        padding: 0 10px !important;
+        margin-top: 9px !important;
+        font-size: 10.5px !important;
+        line-height: 1.45 !important;
+        text-align: center !important;
+        text-wrap: balance;
+      }
+      @media (min-width: 600px) {
+        #hh-nvx-wall-section.hh-nvx-book-wall .hh-nvx-eyebrow,
+        #hh-nvx-wall-section.hh-nvx-book-wall .hh-nvx-counter {
+          font-size: 11px !important;
+          padding: 5px 12px !important;
+        }
+        #hh-nvx-wall-section.hh-nvx-book-wall .hh-nvx-heading {
+          font-size: 19px !important;
+        }
+        #hh-nvx-wall-section.hh-nvx-book-wall .hh-bk-vid-ctrls .hh-nvx-icon-btn {
+          width: 29px !important;
+          height: 29px !important;
+          min-width: 29px !important;
+          font-size: 12.5px !important;
+        }
+      }
+      /* HH_BK_HEADER_ALIGN_FIX_END */
     `;
     document.head.appendChild(st);
   }
@@ -1768,12 +1911,12 @@
       : "\ud83d\udcd6 Swipe or tap the folded page corner to turn pages";
 
     section.innerHTML = `
-      <div class="hh-nvx-header">
-        <div class="hh-nvx-head-left">
+      <div class="hh-nvx-header hh-bk-header">
+        <div class="hh-bk-header-top">
           <span class="hh-nvx-eyebrow"><span class="hh-nvx-dot-pulse"></span>\ud83d\udcd6 ${escHtml(t.eyebrow)}</span>
-          <div class="hh-nvx-heading">${escHtml(t.heading)}</div>
+          <div class="hh-nvx-counter" id="hh-nvx-counter">${escHtml(counterText)}</div>
         </div>
-        <div class="hh-nvx-counter" id="hh-nvx-counter">${escHtml(counterText)}</div>
+        <div class="hh-nvx-heading">${escHtml(t.heading)}</div>
       </div>
       <div class="hh-bk-desk">
         <div class="hh-bk-board">
