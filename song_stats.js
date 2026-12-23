@@ -899,22 +899,26 @@
       try { audioEl.pause(); return; } catch (e) {}
     }
 
+    // Switch visible album tab below to match this song's album
+    const audioSec = document.getElementById("hh-audio-albums-section");
+    if (audioSec) {
+      const targetPill = audioSec.querySelector(`.hh-album-pill[data-aidx="${entry.aIdx}"]`);
+      if (targetPill && !targetPill.classList.contains("is-active")) {
+        try { targetPill.click(); } catch (e) {}
+      }
+    }
+
+    // Pass exact (album, track, startAtSec, allowPreview, aIdx, tIdx) signature required by startAudioStream
     if (typeof window.__HH_PLAY_SONG__ === "function") {
       try {
-        window.__HH_PLAY_SONG__(entry.aIdx, entry.tIdx);
+        window.__HH_PLAY_SONG__(entry.album, entry.track, 0, false, entry.aIdx, entry.tIdx);
         return;
       } catch (e) {}
     }
 
-    const panel = document.querySelector(".hh-audio-panel") || document.body;
-    const albBtns = panel.querySelectorAll("[data-aidx], .hh-album-tab, .hh-album-pill, .hh-album-chip");
-    const targetAlb = albBtns[entry.aIdx];
-    if (targetAlb && typeof targetAlb.click === "function") {
-      try { targetAlb.click(); } catch (e) {}
-    }
-
+    // Fallback: click the exact matching track row in the album list
     setTimeout(() => {
-      const rows = document.querySelectorAll(".hh-track-row");
+      const rows = document.querySelectorAll("#hh-audio-albums-section .hh-track-row, .hh-track-row");
       const targetSi = String(entry.track.titleSi || "").trim().toLowerCase();
       const targetEn = String(entry.track.titleEn || "").trim().toLowerCase();
       for (const r of rows) {
@@ -935,6 +939,8 @@
   }
 
   function findSongsMountAnchor() {
+    const audioSec = document.getElementById("hh-audio-albums-section");
+    if (audioSec && audioSec.parentElement) return { el: audioSec };
     const panel = document.querySelector(".hh-audio-panel");
     if (panel && panel.parentElement) return { el: panel };
     const tlist = document.querySelector(".hh-track-list, .hh-songs-list");

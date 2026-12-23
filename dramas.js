@@ -4358,7 +4358,18 @@ window.HHUserStore = (function () {
   let playingAlbumIdx = -1;    // Album of the currently playing track
   let playingTrackIdx = -1;    // Track index inside playingAlbumIdx
   let isPlaying = false;
-  window.__HH_PLAY_SONG__ = startAudioStream;
+  window.__HH_PLAY_SONG__ = function (albumOrIdx, trackOrIdx, startAtSec = 0, allowPreview = false, targetAlbumIdx, targetTrackIdx) {
+    let aIdx = typeof targetAlbumIdx === "number" ? targetAlbumIdx : (typeof albumOrIdx === "number" ? albumOrIdx : DRAMA_AUDIO_ALBUMS.indexOf(albumOrIdx));
+    if (aIdx < 0 || !DRAMA_AUDIO_ALBUMS[aIdx]) aIdx = 0;
+    const alb = DRAMA_AUDIO_ALBUMS[aIdx];
+    if (!alb || !Array.isArray(alb.tracks) || !alb.tracks.length) return;
+    let tIdx = typeof targetTrackIdx === "number" ? targetTrackIdx : (typeof trackOrIdx === "number" ? trackOrIdx : alb.tracks.indexOf(trackOrIdx));
+    if (tIdx < 0 || !alb.tracks[tIdx]) tIdx = 0;
+    const tr = alb.tracks[tIdx];
+    activeAlbumIdx = aIdx;
+    renderAudioLibrary();
+    return startAudioStream(alb, tr, startAtSec || 0, Boolean(allowPreview), aIdx, tIdx);
+  };
 
   function getAudioEngine() {
     if (!audioEl) {
@@ -5859,6 +5870,7 @@ window.HHUserStore = (function () {
   document.addEventListener(
     "click",
     async (e) => {
+      if (e.target && typeof e.target.closest === "function" && e.target.closest(".hh-ss-like-btn, .hh-ss-row-bar")) return;
       const row = e.target && typeof e.target.closest === "function" ? e.target.closest(".hh-track-row") : null;
       if (!row) return;
 
