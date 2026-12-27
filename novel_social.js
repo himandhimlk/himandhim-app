@@ -378,6 +378,29 @@
       };
     }
 
+    // Standalone PWA / OTP-verified Telegram user fallback (matches Telegram numeric UID 1:1)
+    const saKeys = ["hh_standalone_user_v1", "hh_sa_user", "hh_standalone_session_v1", "hh_tg_user"];
+    for (const k of saKeys) {
+      try {
+        const raw = localStorage.getItem(k);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        const u = (parsed && parsed.user && typeof parsed.user === "object") ? parsed.user : parsed;
+        const rawId = u && (u.id || u.uid || u.userId || u.user_id || u.telegram_id);
+        if (rawId) {
+          const cleanId = String(rawId).replace(/^tg_/i, "").trim();
+          if (cleanId) {
+            const fullName = [u.first_name, u.last_name].filter(Boolean).join(" ").trim() || u.name || u.username || "Reader";
+            return {
+              uid: cleanId,
+              name: String(fullName).slice(0, 60),
+              isAdmin: Number(cleanId) === ADMIN_ID
+            };
+          }
+        }
+      } catch (e) {}
+    }
+
     let guestId = localStorage.getItem("hh_novel_guest_uid");
     if (!guestId) {
       guestId = "g_" + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
@@ -405,12 +428,19 @@
 
   // ---------------- Firebase REST API ----------------
   async function fbGet(segments) {
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 10000) : null;
     try {
-      const res = await fetch(fbUrl(segments), { cache: "no-store" });
+      const url = fbUrl(segments) + "?t=" + Date.now();
+      const opts = { cache: "no-store" };
+      if (ctrl) opts.signal = ctrl.signal;
+      const res = await fetch(url, opts);
       if (!res.ok) return null;
       return await res.json();
-    } catch {
+    } catch (e) {
       return null;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 
@@ -714,18 +744,70 @@
     return bestReads > 0 ? bestId : null;
   }
 
+  const STATS_CACHE_KEY = "hh_novel_social_cache_v1";
+  const LEGACY_TOP5_CACHE_KEY = "hh_novel_top5_stats_v1";
+  const RETRY_DELAYS_MS = [2500, 6000, 12000];
+  let refreshInFlight = null;
+  let lastRefreshOkTs = 0;
+  let retryTimer = null;
+
+  function hydrateStatsCache() {
+    if (allNovelsCache && Object.keys(allNovelsCache).length > 0) return;
+    for (const k of [STATS_CACHE_KEY, LEGACY_TOP5_CACHE_KEY]) {
+      try {
+        const raw = localStorage.getItem(k);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0) {
+          allNovelsCache = parsed;
+          return;
+        }
+      } catch (e) {}
+    }
+  }
+
   function notifyStatsChanged() {
-    try { localStorage.setItem("hh_novel_top5_stats_v1", JSON.stringify(allNovelsCache || {})); } catch (e) {}
+    try {
+      const payload = JSON.stringify(allNovelsCache || {});
+      localStorage.setItem(STATS_CACHE_KEY, payload);
+      localStorage.setItem(LEGACY_TOP5_CACHE_KEY, payload);
+    } catch (e) {}
     try { window.dispatchEvent(new CustomEvent("hh:novel-stats-updated")); } catch (e) {}
   }
 
-  async function refreshAllNovels() {
-    const data = await fbGet(["novels"]);
-    if (data && typeof data === "object") {
-      allNovelsCache = data;
-      notifyStatsChanged();
+  async function refreshAllNovels(force = false, retryAttempt = 0) {
+    if (refreshInFlight) return refreshInFlight;
+    if (!force && lastRefreshOkTs && Date.now() - lastRefreshOkTs < 15000) {
+      scanAndDecorateNovelCards();
+      return;
     }
-    scanAndDecorateNovelCards();
+
+    refreshInFlight = (async () => {
+      const data = await fbGet(["novels"]);
+      if (data && typeof data === "object" && Object.keys(data).length > 0) {
+        allNovelsCache = data;
+        lastRefreshOkTs = Date.now();
+        clearTimeout(retryTimer);
+        retryTimer = null;
+        notifyStatsChanged();
+        scanAndDecorateNovelCards();
+      } else {
+        hydrateStatsCache();
+        scanAndDecorateNovelCards();
+        if (retryAttempt < RETRY_DELAYS_MS.length) {
+          clearTimeout(retryTimer);
+          retryTimer = setTimeout(() => {
+            refreshAllNovels(true, retryAttempt + 1);
+          }, RETRY_DELAYS_MS[retryAttempt]);
+        }
+      }
+    })();
+
+    try {
+      await refreshInFlight;
+    } finally {
+      refreshInFlight = null;
+    }
   }
 
   // ---------------- Card Auto-Detection ----------------
@@ -1313,8 +1395,50 @@
 
   function boot() {
     injectStyles();
-    refreshAllNovels();
+    hydrateStatsCache();
+    scanAndDecorateNovelCards();
+    refreshAllNovels(true);
     detectAndMountReader();
+
+    let lastViewerUid = getViewer().uid;
+    const syncIdentityAndRefresh = (force) => {
+      const curUid = getViewer().uid;
+      if (curUid !== lastViewerUid) {
+        lastViewerUid = curUid;
+        activeReaderSig = "";
+        detectAndMountReader();
+      }
+      refreshAllNovels(Boolean(force));
+    };
+
+    window.addEventListener("focus", () => syncIdentityAndRefresh(false));
+    window.addEventListener("pageshow", () => syncIdentityAndRefresh(true));
+    window.addEventListener("online", () => syncIdentityAndRefresh(true));
+    window.addEventListener("hh:novels-updated", () => {
+      scanAndDecorateNovelCards();
+      refreshAllNovels(false);
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) syncIdentityAndRefresh(false);
+    });
+
+    // Catch delayed standalone OTP login or async live_novels catalog hydration
+    [700, 2000, 4500].forEach((ms) => {
+      setTimeout(() => {
+        const curUid = getViewer().uid;
+        if (curUid !== lastViewerUid) {
+          lastViewerUid = curUid;
+          activeReaderSig = "";
+          detectAndMountReader();
+        }
+        scanAndDecorateNovelCards();
+      }, ms);
+    });
+
+    // Periodic background refresh every 3 minutes while visible
+    setInterval(() => {
+      if (!document.hidden) refreshAllNovels(true);
+    }, 3 * 60 * 1000);
 
     let obsTimer = null;
     const obs = new MutationObserver((mutations) => {
