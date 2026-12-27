@@ -3160,7 +3160,7 @@
         if (a === "open_vip_pricing") out.push({ label: lang === "en" ? "💎 View VIP Packages" : "💎 VIP පැකේජ බලන්න", type: "open_vip_pricing" });
         else if (a === "section:dramas") out.push({ label: lang === "en" ? "🎬 Browse Dramas" : "🎬 නාට්‍ය බලන්න", type: "section", target: "dramas" });
         else if (a === "section:novels") out.push({ label: lang === "en" ? "📖 Browse Novels" : "📖 නවකතා බලන්න", type: "section", target: "novels" });
-        else if (a === "section:ost") out.push({ label: lang === "en" ? "🎧 Listen to Songs" : "🎧 ගීත අසන්න", type: "section", target: "ost" });
+        else if (a === "section:ost" || a === "section:songs") out.push({ label: lang === "en" ? "🎧 Listen to Songs" : "🎧 ගීත අසන්න", type: "section", target: "ost" });
         else if (a === "section:sunday") out.push({ label: lang === "en" ? "📅 Sunday Billboard" : "📅 ඉරිදා පුවරුව", type: "section", target: "sunday" });
         else if (a === "url:bot") out.push({ label: lang === "en" ? "👑 Open VIP Bot" : "👑 VIP Bot වෙත යන්න", type: "url", url: HIMA_CFG.botUrl });
         else if (a === "url:archive") out.push({ label: lang === "en" ? "🏛️ Claim Archive" : "🏛️ Archive ලබාගන්න", type: "url", url: HIMA_CFG.archiveBotUrl });
@@ -3358,16 +3358,29 @@
         try { showHome(); } catch (e) {}
       }
       setTimeout(() => {
+        const realmMap = { dramas: "dramas", ost: "songs", songs: "songs", novels: "novels" };
+        const realmKey = realmMap[act.target];
+        if (realmKey && window.HHFantasyRealms && typeof window.HHFantasyRealms.jumpTo === "function") {
+          window.HHFantasyRealms.jumpTo(realmKey);
+          return;
+        }
         const targets = {
           sunday: document.getElementById("hh-sunday-billboard-section"),
-          dramas: document.getElementById("hh-drama-filter-bar") || document.getElementById("drama-grid"),
+          dramas: document.getElementById("hh-realm-div-dramas") || document.getElementById("hh-drama-filter-bar") || document.getElementById("drama-grid"),
+          trailers: document.getElementById("hh-trailer-wall-section"),
           shorts: document.getElementById("hh-short-dramas-section"),
-          ost: document.getElementById("hh-audio-albums-section"),
-          novels: document.getElementById("hh-novels-section")
+          ost: document.getElementById("hh-realm-div-songs") || document.getElementById("hh-song-top5-wrap") || document.getElementById("hh-audio-albums-section"),
+          songs: document.getElementById("hh-realm-div-songs") || document.getElementById("hh-song-top5-wrap") || document.getElementById("hh-audio-albums-section"),
+          novels: document.getElementById("hh-realm-div-novels") || document.getElementById("hh-novels-section")
         };
         const el = targets[act.target];
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 90);
+        if (el) {
+          const navBar = document.querySelector(".navbar");
+          const navH = navBar ? navBar.getBoundingClientRect().height : 58;
+          const top = Math.max(0, window.scrollY + el.getBoundingClientRect().top - navH - 12);
+          window.scrollTo({ top, behavior: "smooth" });
+        }
+      }, 140);
     }
   }
 
