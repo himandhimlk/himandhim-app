@@ -1,7 +1,7 @@
 /* ==========================================================================
-   Him & Him - Realm IV: BL Live World Portal (games_realm.js V1)
+   Him & Him - Realm IV: BL Live World Portal (games_realm.js V3)
    Distinct Aurora Violet & Neon Mint animated game realm below Novels.
-   Keeps Home page compact while launching full-screen immersive BL games.
+   Shows Drama Worlds + separate playable character counts + Admin shortcut.
    ========================================================================== */
 (function initHHGamesRealm() {
   if (typeof window === "undefined" || window.__HH_GAMES_REALM_V1__) return;
@@ -14,11 +14,13 @@
     si: {
       liveTag: "\u2726 \u0dc3\u0da2\u0dd3\u0dc0\u0dd3 BL \u0dbd\u0ddd\u0d9a\u0dba",
       heroTitle: "\u0d94\u0dc4\u0dd4 \u0dc3\u0db8\u0d9f \u0da2\u0dd3\u0dc0\u0dad\u0dca \u0dc0\u0db1\u0dca\u0db1",
-      heroSub: "\u0db1\u0dcf\u0da7\u0dca\u200d\u0dba \u0dc3\u0dc4 \u0db1\u0dc0\u0d9a\u0dad\u0dcf \u0da0\u0dbb\u0dd2\u0dad \u0dc3\u0db8\u0d9f \u0dc3\u0da2\u0dd3\u0dc0\u0dd3\u0dc0 \u0d9a\u0dad\u0dcf \u0d9a\u0dbb\u0db1\u0dca\u0db1, \u0dad\u0dd3\u0dbb\u0dab \u0d9c\u0db1\u0dca\u0db1, \u0dbb\u0dc4\u0dc3\u0dca \u0d85\u0dc0\u0dc3\u0dcf\u0db1\u0dba\u0db1\u0dca \u0dc0\u0dd2\u0dc0\u0dd8\u0dad \u0d9a\u0dbb\u0db1\u0dca\u0db1.",
+      heroSub: "\u0dc4\u0dd0\u0db8 \u0db1\u0dcf\u0da7\u0dca\u200d\u0dba\u0dba\u0d9a\u0db8 \u0da0\u0dbb\u0dd2\u0dad \u0dc0\u0dd9\u0db1 \u0dc0\u0dd9\u0db1\u0db8 \u0dad\u0ddd\u0dbb\u0dcf\u0d9c\u0dd9\u0db1 \u0dc3\u0da2\u0dd3\u0dc0\u0dd3\u0dc0 \u0d9a\u0dad\u0dcf \u0d9a\u0dbb\u0db1\u0dca\u0db1, \u0db6\u0dd0\u0db3\u0dd3\u0db8 \u0dc0\u0dd0\u0da9\u0dd2 \u0d9a\u0dbb\u0d9c\u0db1\u0dca\u0db1, \u0dbb\u0dc4\u0dc3\u0dca \u0d85\u0dc0\u0dc3\u0dcf\u0db1\u0dba\u0db1\u0dca \u0dc0\u0dd2\u0dc0\u0dd8\u0dad \u0d9a\u0dbb\u0db1\u0dca\u0db1.",
       playBtn: "\ud83c\udfae \u0d9a\u0dca\u200d\u0dbb\u0dd3\u0da9\u0dcf \u0d9a\u0dbb\u0db1\u0dca\u0db1",
       checkin: "\ud83c\udf81 \u0daf\u0ddb\u0db1\u0dd2\u0d9a \u0dad\u0dd1\u0d9c\u0dca\u0d9c (+15 \ud83d\udc8e)",
       checkedIn: "\u2705 \u0d85\u0daf \u0dad\u0dd1\u0d9c\u0dca\u0d9c \u0dbd\u0db6\u0dcf\u0d9c\u0dad\u0dca\u0dad\u0dcf",
       memories: "\u0db8\u0dad\u0d9a\u0dba\u0db1\u0dca",
+      dramasLbl: "\u0db1\u0dcf\u0da7\u0dca\u200d\u0dba",
+      charsLbl: "\u0da0\u0dbb\u0dd2\u0dad",
       soon: "\ud83d\udd2e \u0dc5\u0d9f\u0daf\u0dd3\u0db8",
       soon1Title: "\ud83d\udcf1 \u0db8\u0db0\u0dca\u200d\u0dba\u0db8 \u0dbb\u0dcf\u0dad\u0dca\u200d\u0dbb\u0dd3 Video Call",
       soon1Sub: "\u0da0\u0dbb\u0dd2\u0dad\u0dba\u0d9a\u0dd2\u0db1\u0dca \u0dc3\u0da2\u0dd3\u0dc0\u0dd3 \u0dbb\u0dcf\u0dad\u0dca\u200d\u0dbb\u0dd3 \u0d87\u0db8\u0dad\u0dd4\u0db8\u0d9a\u0dca",
@@ -28,11 +30,13 @@
     en: {
       liveTag: "\u2726 INTERACTIVE BL LIVE WORLD",
       heroTitle: "Living With Him",
-      heroSub: "Step into animated midnight scenes with your favorite BL leads ? shape their heartbeat, build your bond, and unlock secret endings.",
+      heroSub: "Pick any Drama World, choose the character you want to live with, shape their heartbeat, and unlock secret endings.",
       playBtn: "\ud83c\udfae Enter Live World",
       checkin: "\ud83c\udf81 Daily Bonus (+15 \ud83d\udc8e)",
       checkedIn: "\u2705 Daily Bonus Claimed",
       memories: "Memories",
+      dramasLbl: "Dramas",
+      charsLbl: "Characters",
       soon: "\ud83d\udd2e COMING SOON",
       soon1Title: "\ud83d\udcf1 Midnight Video Call",
       soon1Sub: "Interactive 2 AM video calls with BL leads",
@@ -205,8 +209,14 @@
         justify-content: center;
         font-size: 13px;
       }
+      .hh-gr-btn-row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
       .hh-gr-play-btn {
-        width: 100%;
+        flex: 1;
         padding: 11px 18px;
         border-radius: 999px;
         border: 1px solid rgba(167, 243, 208, 0.72);
@@ -220,7 +230,6 @@
         transition: transform 0.16s ease;
       }
       .hh-gr-play-btn:active { transform: scale(0.97); }
-
       .hh-gr-soon-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -252,7 +261,7 @@
       @media (min-width: 820px) {
         .hh-gr-hero { padding: 20px 22px; }
         .hh-gr-title { font-size: 22px; }
-        .hh-gr-play-btn { width: auto; min-width: 240px; }
+        .hh-gr-play-btn { flex: 0 0 auto; min-width: 240px; }
       }
     `;
     document.head.appendChild(st);
@@ -317,10 +326,13 @@
     const t = si ? TXT.si : TXT.en;
     const api = window.HHLivingWithHim;
     const st = api ? api.getState() : { crystals: 30, lastCheckin: "", memories: {} };
+    const dramasList = (api && api.getDramas) ? api.getDramas() : [];
     const chars = api ? api.getCharacters() : [];
     const today = new Date().toISOString().slice(0, 10);
     const claimed = st.lastCheckin === today;
     const memCount = Object.keys(st.memories || {}).length;
+    const totalMem = Math.max(12, chars.length * 3);
+    const isAdmin = Boolean(api && api.isAdmin && api.isAdmin());
 
     sec.innerHTML = `
       <canvas class="hh-gr-canvas"></canvas>
@@ -328,8 +340,8 @@
         <div class="hh-gr-stats-row">
           <div class="hh-gr-pills">
             <span class="hh-gr-pill">\ud83d\udc8e ${st.crystals || 0}</span>
-            <span class="hh-gr-pill is-mem">\ud83c\udccf ${escHtml(t.memories)}: ${memCount}/${Math.max(12, chars.length * 3)}</span>
-            <span class="hh-gr-pill">\ud83c\udfac ${chars.length} Worlds</span>
+            <span class="hh-gr-pill is-mem">\ud83c\udccf ${escHtml(t.memories)}: ${memCount}/${totalMem}</span>
+            <span class="hh-gr-pill">\ud83c\udfac ${dramasList.length} ${escHtml(t.dramasLbl)} \u2022 \ud83d\udc9c ${chars.length} ${escHtml(t.charsLbl)}</span>
           </div>
           <button type="button" class="hh-gr-checkin ${claimed ? "is-done" : ""}" id="hh-gr-checkin-btn" ${claimed ? "disabled" : ""}>
             ${escHtml(claimed ? t.checkedIn : t.checkin)}
@@ -341,15 +353,19 @@
           <div class="hh-gr-title">\ud83d\udc9c ${escHtml(t.heroTitle)}</div>
           <div class="hh-gr-sub">${escHtml(t.heroSub)}</div>
           <div class="hh-gr-cast-row">
-            ${chars.map((c) => {
-              const art = api && api.findArtworkForChar ? api.findArtworkForChar(c) : "";
+            ${dramasList.map((d) => {
+              const art = api && api.findArtworkForDrama ? api.findArtworkForDrama(d) : "";
               const avHtml = art
                 ? `<img class="hh-gr-char-av" src="${escHtml(art)}" alt="" />`
-                : `<span class="hh-gr-char-av">${c.icon}</span>`;
-              return `<button type="button" class="hh-gr-char-chip" data-cid="${c.id}">${avHtml}<span>${escHtml(si ? c.nameSi : c.nameEn)}</span></button>`;
+                : `<span class="hh-gr-char-av">${d.icon}</span>`;
+              const cnt = Array.isArray(d.characters) ? d.characters.length : 0;
+              return `<button type="button" class="hh-gr-char-chip" data-did="${escHtml(d.id)}">${avHtml}<span>${escHtml(si ? d.titleSi : d.titleEn)} (${cnt})</span></button>`;
             }).join("")}
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><button type="button" class="hh-gr-play-btn" id="hh-gr-launch-btn" style="flex:1;">${escHtml(t.playBtn)}</button>${api && api.isAdmin && api.isAdmin() ? `<button type="button" class="hh-gr-checkin" id="hh-gr-adm-btn" style="padding:11px 14px;border-color:rgba(251,191,36,0.65);color:#fde68a;">\u2699\ufe0f Manage</button>` : ""}</div>
+          <div class="hh-gr-btn-row">
+            <button type="button" class="hh-gr-play-btn" id="hh-gr-launch-btn">${escHtml(t.playBtn)}</button>
+            ${isAdmin ? `<button type="button" class="hh-gr-checkin" id="hh-gr-adm-btn" style="padding:11px 14px;border-color:rgba(251,191,36,0.65);color:#fde68a;">\u2699\ufe0f Manage</button>` : ""}
+          </div>
         </div>
 
         <div class="hh-gr-soon-grid">
@@ -381,6 +397,7 @@
     if (launchBtn && api) {
       launchBtn.addEventListener("click", () => api.open());
     }
+
     const admBtn = sec.querySelector("#hh-gr-adm-btn");
     if (admBtn && api) {
       admBtn.addEventListener("click", () => api.open(null, "admin"));
@@ -388,7 +405,7 @@
 
     sec.querySelectorAll(".hh-gr-char-chip").forEach((btn) => {
       btn.addEventListener("click", () => {
-        if (api) api.open(btn.dataset.cid, "story");
+        if (api) api.open(btn.dataset.did, "story");
       });
     });
 
