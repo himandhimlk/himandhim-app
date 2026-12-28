@@ -328,7 +328,8 @@
         <div class="hh-gr-stats-row">
           <div class="hh-gr-pills">
             <span class="hh-gr-pill">\ud83d\udc8e ${st.crystals || 0}</span>
-            <span class="hh-gr-pill is-mem">\ud83c\udccf ${escHtml(t.memories)}: ${memCount}/12</span>
+            <span class="hh-gr-pill is-mem">\ud83c\udccf ${escHtml(t.memories)}: ${memCount}/${Math.max(12, chars.length * 3)}</span>
+            <span class="hh-gr-pill">\ud83c\udfac ${chars.length} Worlds</span>
           </div>
           <button type="button" class="hh-gr-checkin ${claimed ? "is-done" : ""}" id="hh-gr-checkin-btn" ${claimed ? "disabled" : ""}>
             ${escHtml(claimed ? t.checkedIn : t.checkin)}
@@ -348,7 +349,7 @@
               return `<button type="button" class="hh-gr-char-chip" data-cid="${c.id}">${avHtml}<span>${escHtml(si ? c.nameSi : c.nameEn)}</span></button>`;
             }).join("")}
           </div>
-          <button type="button" class="hh-gr-play-btn" id="hh-gr-launch-btn">${escHtml(t.playBtn)}</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><button type="button" class="hh-gr-play-btn" id="hh-gr-launch-btn" style="flex:1;">${escHtml(t.playBtn)}</button>${api && api.isAdmin && api.isAdmin() ? `<button type="button" class="hh-gr-checkin" id="hh-gr-adm-btn" style="padding:11px 14px;border-color:rgba(251,191,36,0.65);color:#fde68a;">\u2699\ufe0f Manage</button>` : ""}</div>
         </div>
 
         <div class="hh-gr-soon-grid">
@@ -379,6 +380,10 @@
     const launchBtn = sec.querySelector("#hh-gr-launch-btn");
     if (launchBtn && api) {
       launchBtn.addEventListener("click", () => api.open());
+    }
+    const admBtn = sec.querySelector("#hh-gr-adm-btn");
+    if (admBtn && api) {
+      admBtn.addEventListener("click", () => api.open(null, "admin"));
     }
 
     sec.querySelectorAll(".hh-gr-char-chip").forEach((btn) => {

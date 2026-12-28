@@ -1,30 +1,30 @@
 /* ==========================================================================
-   Him & Him - Realm IV Flagship Game: "Living With Him" (V1)
-   Animated BL Companion & Branching Romance World (Bilingual SI / EN)
-   - 60fps HTML5 Canvas weather (embers, lanterns, storm, rain) + touch bursts
-   - Auto-harvests series artwork + future-proof Trailer Vault video loop hook
-   - Built-in Web Audio rain & ambient pad (100% free, zero external audio)
-   - Unified Telegram + Standalone PWA Firebase cloud save + localStorage cache
+   Him & Him - Realm IV Flagship Game: "Living With Him" (V2)
+   - Automatically includes EVERY drama in the app + handcrafted flagship cast
+   - Live cloud overrides via Firebase (/blworld/games_content.json)
+   - Built-in Admin Studio (Admin ID 8653502479 only) with 19-clip Trailer
+     Vault picker to update names, scenes, weather, dialogue, and video loops
    ========================================================================== */
-(function initHHLivingWithHim() {
-  if (typeof window === "undefined" || window.__HH_LIVING_WITH_HIM_V1__) return;
+(function initHHLivingWithHimV2() {
+  if (typeof window === "undefined" || window.__HH_LIVING_WITH_HIM_V2__) return;
+  window.__HH_LIVING_WITH_HIM_V2__ = true;
   window.__HH_LIVING_WITH_HIM_V1__ = true;
 
   const DB_URL = "https://himandhim-novels-default-rtdb.asia-southeast1.firebasedatabase.app";
   const HF_STREAM_BASE = "https://pixilondesign-hima-voice.hf.space/api/trailers/stream";
+  const ADMIN_ID = 8653502479;
   const SAVE_CACHE_KEY = "hh_games_realm_save_v1";
+  const OVERRIDES_CACHE_KEY = "hh_games_content_cache_v1";
 
   const TXT = {
     si: {
       gameTitle: "\u0d94\u0dc4\u0dd4 \u0dc3\u0db8\u0d9f \u0da2\u0dd3\u0dc0\u0dad\u0dca \u0dc0\u0db1\u0dca\u0db1",
-      pickChar: "\u0da0\u0dbb\u0dd2\u0dad\u0dba \u0dad\u0ddd\u0dbb\u0db1\u0dca\u0db1",
       tabStory: "\ud83d\udcd6 \u0d9a\u0dad\u0dcf\u0dc0",
       tabLive: "\ud83d\udc9c \u0dc3\u0da2\u0dd3\u0dc0\u0dd3 \u0dc4\u0db8\u0dd4\u0dc0",
       tabMem: "\ud83c\udccf \u0db8\u0dad\u0d9a\u0dba\u0db1\u0dca",
       bond: "\u0db6\u0dd0\u0db3\u0dd3\u0db8",
-      crystals: "\u0dc4\u0daf\u0dc0\u0dad\u0dca \u0db8\u0dd0\u0dab\u0dd2\u0d9a\u0dca",
-      soundOn: "\ud83d\udd0a \u0dc1\u0db6\u0dca\u0daf\u0dba ON",
-      soundOff: "\ud83d\udd07 \u0dc1\u0db6\u0dca\u0daf\u0dba OFF",
+      soundOn: "\ud83d\udd0a ON",
+      soundOff: "\ud83d\udd07 OFF",
       close: "\u0dc0\u0dc3\u0db1\u0dca\u0db1",
       replay: "\u21bb \u0db1\u0dd0\u0dc0\u0dad \u0d85\u0dbb\u0db9\u0db1\u0dca\u0db1",
       actHand: "\ud83e\udd1d \u0d85\u0dad \u0d85\u0dbd\u0dca\u0dbd\u0db1\u0dca\u0db1",
@@ -34,7 +34,6 @@
       needCrystals: "\u0db8\u0dd9\u0dba\u0da7 \ud83d\udc8e 10\u0d9a\u0dca \u0d85\u0dc0\u0dc1\u0dca\u200d\u0dba\u0dba\u0dd2! \u0d9a\u0dad\u0dcf\u0dc0 \u0d9a\u0dca\u200d\u0dbb\u0dd3\u0da9\u0dcf \u0d9a\u0dbb \u0db8\u0dd0\u0dab\u0dd2\u0d9a\u0dca \u0dbd\u0db6\u0dcf\u0d9c\u0db1\u0dca\u0db1.",
       tapHint: "\u2728 \u0dad\u0dd2\u0dbb\u0dba \u0dc3\u0dca\u0db4\u0dbb\u0dca\u0dc1 \u0d9a\u0dbb \u0dc4\u0daf\u0dc0\u0dad\u0dca \u0db4\u0dd4\u0db4\u0dd4\u0dbb\u0dc0\u0db1\u0dca\u0db1",
       noMem: "\u0dad\u0dc0\u0db8 \u0db8\u0dad\u0d9a \u0d9a\u0dcf\u0da9\u0dca\u0db4\u0dad\u0dca \u0dc0\u0dd2\u0dc0\u0dd8\u0dad \u0dc0\u0dd3 \u0db1\u0dd0\u0dad. \u0d9a\u0dad\u0dcf\u0dc0 \u0d85\u0dc0\u0dc3\u0db1\u0dca \u0d9a\u0dbb \u0dc0\u0dd2\u0dc1\u0dda\u0dc2 \u0d85\u0dc0\u0dc3\u0dcf\u0db1\u0dba\u0db1\u0dca \u0dc0\u0dd2\u0dc0\u0dd8\u0dad \u0d9a\u0dbb\u0db1\u0dca\u0db1!",
-      unlocked: "\u0dc0\u0dd2\u0dc0\u0dd8\u0dad \u0d9a\u0dc5\u0dcf",
       endingLabel: "\u0dc0\u0dd2\u0dc1\u0dda\u0dc2 \u0d85\u0dc0\u0dc3\u0dcf\u0db1\u0dba",
       ranks: ["\u0d86\u0d9c\u0db1\u0dca\u0dad\u0dd4\u0d9a\u0dba\u0dcf", "\u0dc3\u0db8\u0dd3\u0db4 \u0db8\u0dd2\u0dad\u0dd4\u0dbb\u0dcf", "\u0dbb\u0dc4\u0dc3\u0dca \u0d86\u0daf\u0dbb\u0dba", "\u0dc4\u0daf\u0dc0\u0dad\u0dda \u0db6\u0dd0\u0db3\u0dd3\u0db8", "\u0dc4\u0daf\u0dc0\u0dad\u0dda \u0dc4\u0dd2\u0db8\u0dd2\u0d9a\u0dbb\u0dd4"],
       moods: {
@@ -46,14 +45,12 @@
     },
     en: {
       gameTitle: "Living With Him",
-      pickChar: "Choose Your Companion",
       tabStory: "\ud83d\udcd6 Story",
       tabLive: "\ud83d\udc9c Live Room",
       tabMem: "\ud83c\udccf Memories",
       bond: "Bond",
-      crystals: "Heart Crystals",
-      soundOn: "\ud83d\udd0a Sound ON",
-      soundOff: "\ud83d\udd07 Sound OFF",
+      soundOn: "\ud83d\udd0a ON",
+      soundOff: "\ud83d\udd07 OFF",
       close: "Exit",
       replay: "\u21bb Replay Story",
       actHand: "\ud83e\udd1d Hold Hand",
@@ -63,7 +60,6 @@
       needCrystals: "Needs 10 \ud83d\udc8e Heart Crystals! Play a story scene to earn more.",
       tapHint: "\u2728 Tap anywhere on the scene to send sparks",
       noMem: "No Memory Cards unlocked yet. Finish a character's story to unlock their secret endings!",
-      unlocked: "Unlocked",
       endingLabel: "ENDING UNLOCKED",
       ranks: ["Stranger", "Close Confidant", "Secret Crush", "Bonded Heart", "Soulmate"],
       moods: {
@@ -75,13 +71,14 @@
     }
   };
 
-  const CHARACTERS = [
+  // ---------------- Handcrafted Flagship Series Profiles ----------------
+  const BASE_CHARACTERS = [
     {
-      id: "garala_ashen",
+      id: "garala",
       matchKeys: ["garala", "\u0d9c\u0dbb\u0dc5", "ashen"],
       icon: "\ud83d\udc0d",
-      nameSi: "\u0d85\u0dc1\u0dda\u0db1\u0dca",
-      nameEn: "Ashen",
+      nameSi: "\u0d85\u0dc1\u0dda\u0db1\u0dca (\u0d9c\u0dbb\u0dc5)",
+      nameEn: "Ashen (Garala)",
       seriesSi: "\u0d9c\u0dbb\u0dc5",
       seriesEn: "Garala",
       sceneSi: "\u0db8\u0db0\u0dca\u200d\u0dba\u0db8 \u0dbb\u0dcf\u0dad\u0dca\u200d\u0dbb\u0dd3 \u0dc3\u0dd9\u0dc0\u0db1\u0dd0\u0dbd\u0dd2 \u0dc3\u0db3\u0dc5\u0dd4\u0dad\u0dbd\u0dba",
@@ -93,32 +90,16 @@
       liveGreetSi: "\u0d85\u0db3\u0dd4\u0dbb \u0d9a\u0ddc\u0dad\u0dbb\u0db8\u0dca \u0d9c\u0dd0\u0db9\u0dd4\u0dbb\u0dd4 \u0dc0\u0dd4\u0dab\u0dad\u0dca, \u0d94\u0dba\u0dcf \u0db8\u0d9c\u0dda \u0dc5\u0d9f \u0d89\u0db1\u0dca\u0db1 \u0dad\u0dd4\u0dbb\u0dd4 \u0d9a\u0dcf\u0da7\u0dc0\u0dad\u0dca \u0d85\u0db4\u0da7 \u0dc5\u0d82 \u0dc0\u0dd9\u0db1\u0dca\u0db1 \u0db6\u0dd0\u0dc4\u0dd0.",
       liveGreetEn: "No matter how deep the shadows grow tonight, nothing touches you while you're beside me.",
       reactions: {
-        hand: {
-          mood: "intense", bpm: 108, xp: 12,
-          si: "\u0d85\u0dc1\u0dda\u0db1\u0dca \u0d94\u0db6\u0dda \u0d85\u0dad \u0dad\u0daf\u0dd2\u0db1\u0dca \u0d85\u0dbd\u0dca\u0dbd\u0dcf \u0d9c\u0db1\u0dd2\u0dba\u0dd2. \"\u0d86\u0dba\u0dd9\u0dad\u0dca \u0db8\u0d9c\u0dda \u0d85\u0dad \u0d85\u0dad\u0dc4\u0dbb\u0dd2\u0db1\u0dca\u0db1 \u0d91\u0db4\u0dcf.\"",
-          en: "Ashen locks his fingers tightly with yours. \"Don't let go of my hand again tonight.\""
-        },
-        tea: {
-          mood: "warm", bpm: 88, xp: 10,
-          si: "\u0d94\u0dc4\u0dd4 \u0dc3\u0dd2\u0dc4\u0dd2\u0db1\u0dca \u0dc3\u0dd2\u0db1\u0dc4\u0dc0\u0d9a\u0dd2\u0db1\u0dca \u0dad\u0dda \u0d9a\u0ddd\u0db4\u0dca\u0db4\u0dba \u0d9c\u0db1\u0dd2\u0dba\u0dd2. \"\u0db8\u0db8 \u0db1\u0dd2\u0daf\u0dd2\u0db8\u0dbb\u0db1\u0dc0\u0dcf \u0d9a\u0dd2\u0dba\u0dbd\u0dcf \u0daf\u0dd0\u0db1\u0d9c\u0dad\u0dca\u0dad\u0dda \u0d9a\u0ddc\u0dc4\u0ddc\u0db8\u0daf?\"",
-          en: "A rare soft smile crosses his face as he takes the cup. \"How did you know I was still awake?\""
-        },
-        secret: {
-          mood: "blush", bpm: 114, xp: 14,
-          si: "\u0d94\u0dc4\u0dd4 \u0d94\u0db6 \u0dc5\u0d9f\u0da7\u0db8 \u0db1\u0dd0\u0db9\u0dd4\u0dbb\u0dd4 \u0dc0\u0dd9\u0dba\u0dd2. \"\u0d92 \u0dbb\u0dc4\u0dc3 \u0db8\u0d9c\u0dda \u0dc4\u0daf\u0dc0\u0dad\u0dda \u0dc3\u0daf\u0dc4\u0da7\u0db8 \u0dbb\u0d9a\u0dd2\u0db1\u0dca\u0db1\u0db8\u0dca.\"",
-          en: "He leans in closer, voice dropping to a hush. \"I'll guard that secret with my life.\""
-        },
-        rose: {
-          mood: "soft", bpm: 122, xp: 30,
-          si: "\u0d85\u0dc1\u0dda\u0db1\u0dca \u0dbb\u0ddd\u0dc3 \u0db8\u0dbd \u0daf\u0dd9\u0dc3 \u0db1\u0dd2\u0dc4\u0dac\u0dc0 \u0db6\u0dbd\u0dcf \u0dc3\u0dd2\u0da7\u0dd2\u0dba\u0dd2. \"\u0db8\u0dda \u0d85\u0db3\u0dd4\u0dbb\u0dd4 \u0dbd\u0ddd\u0d9a\u0dba\u0dda \u0db8\u0da7 \u0dbd\u0dd0\u0db6\u0dd4\u0dab\u0dd4 \u0dbd\u0dc3\u0dca\u0dc3\u0db1\u0db8 \u0dad\u0dd1\u0d9c\u0dca\u0d9c \u0d94\u0dba\u0dcf.\"",
-          en: "Ashen holds the rose in quiet awe. \"In this shadow world, you're the only light I ever wanted.\""
-        }
+        hand: { mood: "intense", bpm: 108, xp: 12, si: "\u0d85\u0dc1\u0dda\u0db1\u0dca \u0d94\u0db6\u0dda \u0d85\u0dad \u0dad\u0daf\u0dd2\u0db1\u0dca \u0d85\u0dbd\u0dca\u0dbd\u0dcf \u0d9c\u0db1\u0dd2\u0dba\u0dd2. \"\u0d86\u0dba\u0dd9\u0dad\u0dca \u0db8\u0d9c\u0dda \u0d85\u0dad \u0d85\u0dad\u0dc4\u0dbb\u0dd2\u0db1\u0dca\u0db1 \u0d91\u0db4\u0dcf.\"", en: "Ashen locks his fingers tightly with yours. \"Don't let go of my hand again tonight.\"" },
+        tea: { mood: "warm", bpm: 88, xp: 10, si: "\u0d94\u0dc4\u0dd4 \u0dc3\u0dd2\u0dc4\u0dd2\u0db1\u0dca \u0dc3\u0dd2\u0db1\u0dc4\u0dc0\u0d9a\u0dd2\u0db1\u0dca \u0dad\u0dda \u0d9a\u0ddd\u0db4\u0dca\u0db4\u0dba \u0d9c\u0db1\u0dd2\u0dba\u0dd2. \"\u0db8\u0db8 \u0db1\u0dd2\u0daf\u0dd2\u0db8\u0dbb\u0db1\u0dc0\u0dcf \u0d9a\u0dd2\u0dba\u0dbd\u0dcf \u0daf\u0dd0\u0db1\u0d9c\u0dad\u0dca\u0dad\u0dda \u0d9a\u0ddc\u0dc4\u0ddc\u0db8\u0daf?\"", en: "A rare soft smile crosses his face as he takes the cup. \"How did you know I was still awake?\"" },
+        secret: { mood: "blush", bpm: 114, xp: 14, si: "\u0d94\u0dc4\u0dd4 \u0d94\u0db6 \u0dc5\u0d9f\u0da7\u0db8 \u0db1\u0dd0\u0db9\u0dd4\u0dbb\u0dd4 \u0dc0\u0dd9\u0dba\u0dd2. \"\u0d92 \u0dbb\u0dc4\u0dc3 \u0db8\u0d9c\u0dda \u0dc4\u0daf\u0dc0\u0dad\u0dda \u0dc3\u0daf\u0dc4\u0da7\u0db8 \u0dbb\u0d9a\u0dd2\u0db1\u0dca\u0db1\u0db8\u0dca.\"", en: "He leans in closer, voice dropping to a hush. \"I'll guard that secret with my life.\"" },
+        rose: { mood: "soft", bpm: 122, xp: 30, si: "\u0d85\u0dc1\u0dda\u0db1\u0dca \u0dbb\u0ddd\u0dc3 \u0db8\u0dbd \u0daf\u0dd9\u0dc3 \u0db1\u0dd2\u0dc4\u0dac\u0dc0 \u0db6\u0dbd\u0dcf \u0dc3\u0dd2\u0da7\u0dd2\u0dba\u0dd2. \"\u0db8\u0dda \u0d85\u0db3\u0dd4\u0dbb\u0dd4 \u0dbd\u0ddd\u0d9a\u0dba\u0dda \u0db8\u0da7 \u0dbd\u0dd0\u0db6\u0dd4\u0dab\u0dd4 \u0dbd\u0dc3\u0dca\u0dc3\u0db1\u0db8 \u0dad\u0dd1\u0d9c\u0dca\u0d9c \u0d94\u0dba\u0dcf.\"", en: "Ashen holds the rose in quiet awe. \"In this shadow world, you're the only light I ever wanted.\"" }
       },
       scenes: [
         {
           mood: "intense", bpm: 84,
           textSi: "\u0dbb\u0dcf\u0dad\u0dca\u200d\u0dbb\u0dd3 12:15 \u0dba\u0dd2. \u0dc3\u0dd9\u0dc0\u0db1\u0dd0\u0dbd\u0dd2 \u0dc3\u0db3\u0dc5\u0dd4\u0dad\u0dbd\u0dba\u0dda \u0dad\u0db1\u0dd2\u0dc0 \u0dc3\u0dd2\u0da7\u0dd2\u0db1 \u0d85\u0dc1\u0dda\u0db1\u0dca \u0d94\u0db6\u0dda \u0db4\u0dd2\u0dba\u0dc0\u0dbb \u0dc4\u0dac\u0da7 \u0dc4\u0dd0\u0dbb\u0dd3 \u0db6\u0dbd\u0dba\u0dd2. \"\u0db8\u0dda \u0dbb\u0dd1 \u0dad\u0db1\u0dd2\u0dba\u0db8 \u0d91\u0dc5\u0dd2\u0dba\u0da7 \u0d86\u0dc0\u0dda \u0d87\u0dba\u0dd2?\"",
-          textEn: "12:15 AM. Standing alone on the shadow balcony, Ashen turns at the sound of your footsteps. \"Why are you out here alone this late?\"",
+          textEn: "12:15 AM. Standing alone on the shadow balcony, Ashen turns at your footsteps. \"Why are you out here alone this late?\"",
           choices: [
             { si: "\"\u0d94\u0dba\u0dcf \u0dad\u0db1\u0dd2\u0dc0\u0dd9\u0dbd\u0dcf \u0d89\u0db1\u0dca\u0db1\u0dc0\u0dcf \u0db6\u0dbd\u0dcf\u0d9c\u0dd9\u0db1 \u0d89\u0db1\u0dca\u0db1 \u0db6\u0dd0\u0dbb\u0dd2 \u0dc0\u0dd4\u0dab\u0dcf.\"", en: "\"I couldn't leave you standing here all alone.\"", pts: 25, mood: "soft" },
             { si: "\u0dc0\u0da0\u0db1\u0dba\u0d9a\u0dca\u0dc0\u0dad\u0dca \u0db1\u0ddc\u0d9a\u0dd2\u0dba\u0dcf \u0d94\u0dc4\u0dd4 \u0dc5\u0d9f\u0dd2\u0db1\u0dca \u0dc3\u0dd2\u0da7 \u0d85\u0dad \u0dc3\u0dca\u0db4\u0dbb\u0dca\u0dc1 \u0d9a\u0dbb\u0db1\u0dca\u0db1.", en: "Say nothing ? step beside him and brush his hand.", pts: 30, mood: "blush" },
@@ -128,7 +109,7 @@
         {
           mood: "soft", bpm: 98,
           textSi: "\u0dc3\u0dd3\u0dad\u0dbd \u0dc3\u0dd4\u0dc5\u0d9f \u0dc4\u0db8\u0daf\u0dca\u0daf\u0dd3 \u0d85\u0dc1\u0dda\u0db1\u0dca \u0dad\u0db8\u0db1\u0dca\u0d9c\u0dda \u0d9a\u0dc5\u0dd4 \u0da2\u0dd0\u0d9a\u0da7\u0dca\u0da7\u0dd4\u0dc0 \u0d94\u0db6\u0dda \u0d8b\u0dbb\u0dc4\u0dd2\u0dc3\u0dda \u0daf\u0db8\u0dba\u0dd2. \"\u0dc4\u0dd0\u0db8\u0ddd\u0db8 \u0db8\u0dcf\u0dc0 \u0db4\u0dcf\u0dc0\u0dcf \u0daf\u0dd4\u0db1\u0dca\u0db1\u0dad\u0dca, \u0d94\u0dba\u0dcf \u0dc0\u0dd2\u0dad\u0dbb\u0d9a\u0dca \u0d89\u0dad\u0dd2\u0dbb\u0dd2 \u0dc0\u0dd4\u0dab\u0dcf...\"",
-          textEn: "A cold gust sweeps across the railing. Ashen drapes his dark jacket over your shoulders. \"Everyone betrayed me, yet you're the only one who stayed...\"",
+          textEn: "Ashen drapes his dark jacket over your shoulders. \"Everyone betrayed me, yet you're the only one who stayed...\"",
           choices: [
             { si: "\"\u0db8\u0db8 \u0d9a\u0dc0\u0daf\u0dcf\u0dc0\u0dad\u0dca \u0d94\u0dba\u0dcf\u0dc0 \u0daf\u0dcf\u0dbd\u0dcf \u0dba\u0db1\u0dca\u0db1\u0dda \u0db1\u0dd1 \u0d85\u0dc1\u0dda\u0db1\u0dca.\"", en: "\"I'm never walking away from you, Ashen.\"", pts: 30, mood: "warm" },
             { si: "\u0d94\u0dc4\u0dd4\u0d9c\u0dda \u0d9a\u0db8\u0dd2\u0dc3\u0dba\u0dd9\u0db1\u0dca \u0d85\u0dbd\u0dca\u0dbd\u0dcf \u0dc5\u0d9f\u0da7 \u0d87\u0daf\u0d9c\u0db1\u0dca\u0db1.", en: "Pull him closer by his collar and hold his gaze.", pts: 35, mood: "intense" },
@@ -137,45 +118,27 @@
         },
         {
           mood: "intense", bpm: 116,
-          textSi: "\u0d85\u0dc1\u0dda\u0db1\u0dca\u0d9c\u0dda \u0d87\u0dc3\u0dca \u0d94\u0db6\u0dda \u0daf\u0dd9\u0dad\u0ddc\u0dbd\u0dca \u0daf\u0dd9\u0dc3 \u0db1\u0dc0\u0dad\u0dd3 \u0dba\u0dba\u0dd2. \u0dc4\u0daf\u0dc0\u0dad\u0dda \u0d9c\u0dd0\u0dc3\u0dca\u0db8 \u0d87\u0dc3\u0dd9\u0db1 \u0dad\u0dbb\u0db8\u0dca \u0dc5\u0d9f\u0dd2\u0db1\u0dca \u0d94\u0dc4\u0dd4 \u0d85\u0dc3\u0dba\u0dd2: \"\u0db8\u0db8 \u0d94\u0dba\u0dcf\u0dc0 \u0db1\u0dc0\u0dad\u0dca\u0dad\u0d9c\u0dad\u0dca\u0dad\u0ddc\u0dad\u0dca... \u0d94\u0dba\u0dcf \u0db8\u0d9c\u0dda \u0dc5\u0d9f \u0db1\u0dc0\u0dad\u0dd2\u0db1\u0dc0\u0daf?\"",
-          textEn: "Ashen's eyes linger on yours, close enough that you can hear his heartbeat. \"If I ask you to stay right here with me... will you?\"",
+          textSi: "\u0d85\u0dc1\u0dda\u0db1\u0dca\u0d9c\u0dda \u0d87\u0dc3\u0dca \u0d94\u0db6\u0dda \u0daf\u0dd9\u0dad\u0ddc\u0dbd\u0dca \u0daf\u0dd9\u0dc3 \u0db1\u0dc0\u0dad\u0dd3 \u0dba\u0dba\u0dd2. \"\u0db8\u0db8 \u0d94\u0dba\u0dcf\u0dc0 \u0db1\u0dc0\u0dad\u0dca\u0dad\u0d9c\u0dad\u0dca\u0dad\u0ddc\u0dad\u0dca... \u0d94\u0dba\u0dcf \u0db8\u0d9c\u0dda \u0dc5\u0d9f \u0db1\u0dc0\u0dad\u0dd2\u0db1\u0dc0\u0daf?\"",
+          textEn: "Ashen's eyes linger on yours, close enough to hear his heartbeat. \"If I ask you to stay right here with me... will you?\"",
           choices: [
-            { si: "\"\u0dc4\u0dd0\u0db8\u0daf\u0dcf\u0db8 \u0d94\u0dba\u0dcf \u0dc5\u0d9f \u0d89\u0db1\u0dca\u0db1\u0db8\u0dca...\" (\u0dc5\u0d9f\u0da7\u0db8 \u0dc0\u0dd9\u0db1\u0dca\u0db1)", en: "\"Always...\" (Lean into his embrace)", pts: 35, mood: "blush" },
+            { si: "\"\u0dc4\u0dd0\u0db8\u0daf\u0dcf\u0db8 \u0d94\u0dba\u0dcf \u0dc5\u0d9f \u0d89\u0db1\u0dca\u0db1\u0db8\u0dca...\"", en: "\"Always...\" (Lean into his embrace)", pts: 35, mood: "blush" },
             { si: "\"\u0d94\u0dba\u0dcf\u0d9c\u0dda \u0dc4\u0daf\u0dc0\u0dad \u0d9a\u0dd2\u0dba\u0db1 \u0daf\u0dda \u0db8\u0da7 \u0d9a\u0dd2\u0dba\u0db1\u0dca\u0db1.\"", en: "\"Only if you tell me what your heart really wants.\"", pts: 25, mood: "soft" },
             { si: "\u0dc3\u0dd2\u0dc4\u0dd2\u0db1\u0dca \u0dc3\u0dd2\u0db1\u0dc4\u0dc0\u0d9a\u0dd2\u0db1\u0dca \u0d94\u0dc4\u0dd4\u0d9c\u0dda \u0d9a\u0db8\u0dca\u0db8\u0dd4\u0dbd \u0dc3\u0dca\u0db4\u0dbb\u0dca\u0dc1 \u0d9a\u0dbb\u0db1\u0dca\u0db1.", en: "Smile softly and rest your palm against his cheek.", pts: 30, mood: "warm" }
           ]
         }
       ],
       endings: {
-        high: {
-          id: "garala_soulmate",
-          titleSi: "\ud83d\udc96 \u0dc3\u0dd9\u0dc0\u0db1\u0dd0\u0dbd\u0dd2 \u0db8\u0dd0\u0daf \u0daf\u0dd2\u0dc0\u0dd4\u0dbb\u0dd4\u0db8 (Soulmate)",
-          titleEn: "\ud83d\udc96 Vow in the Shadows (Soulmate)",
-          quoteSi: "\u0d85\u0dc1\u0dda\u0db1\u0dca \u0d94\u0db6\u0dc0 \u0dad\u0dd4\u0dbb\u0dd4\u0dbd\u0dd4 \u0d9a\u0dbb\u0d9c\u0dd9\u0db1 \u0dc3\u0dd9\u0db8\u0dd2\u0db1\u0dca \u0db8\u0dd4\u0db8\u0dd4\u0dab\u0dba\u0dd2: \"\u0d85\u0db3\u0dd4\u0dbb \u0d9a\u0ddc\u0dad\u0dbb\u0db8\u0dca \u0d9c\u0dd0\u0db9\u0dd4\u0dbb\u0dd4 \u0dc0\u0dd4\u0dab\u0dad\u0dca, \u0d94\u0dba\u0dcf \u0db8\u0d9c\u0dda \u0dc4\u0daf\u0dc0\u0dad\u0dda \u0d91\u0d9a\u0db8 \u0d86\u0dbd\u0ddd\u0d9a\u0dba.\"",
-          quoteEn: "Ashen pulls you into his arms under the glowing embers. \"No matter how dark the war gets, you are my only home.\""
-        },
-        mid: {
-          id: "garala_promise",
-          titleSi: "\ud83c\udf19 \u0db1\u0ddc\u0d9a\u0dd2\u0dba\u0dd6 \u0db4\u0ddc\u0dbb\u0ddc\u0db1\u0dca\u0daf\u0dd4\u0dc0 (Secret Promise)",
-          titleEn: "\ud83c\udf19 The Midnight Promise",
-          quoteSi: "\u0d94\u0dc4\u0dd4 \u0d94\u0db6\u0dda \u0d85\u0dad\u0dda \u0db8\u0dd4\u0daf\u0dd4\u0dc0\u0d9a\u0dca \u0dad\u0db6\u0dba\u0dd2. \"\u0db8\u0dda \u0dbb\u0dd1 \u0d85\u0db4\u0dd2 \u0daf\u0dd9\u0db1\u0dca\u0db1\u0da7 \u0dc0\u0dd2\u0dad\u0dbb\u0d9a\u0dca \u0d85\u0dba\u0dd2\u0dad\u0dd2 \u0dbb\u0dc4\u0dc3\u0d9a\u0dca.\"",
-          quoteEn: "He slips a silver band into your palm. \"Tonight belongs only to the two of us.\""
-        },
-        low: {
-          id: "garala_tension",
-          titleSi: "\u26a1 \u0dc3\u0dd0\u0d9f\u0dc0\u0dd4\u0dab\u0dd4 \u0d9c\u0dd2\u0db1\u0dd2 \u0db4\u0dd4\u0db4\u0dd4\u0dbb (Electric Tension)",
-          titleEn: "\u26a1 Unspoken Sparks",
-          quoteSi: "\u0d85\u0dc1\u0dda\u0db1\u0dca \u0dc3\u0dd2\u0db1\u0dcf\u0dc3\u0dd9\u0db8\u0dd2\u0db1\u0dca \u0d86\u0db4\u0dc3\u0dd4 \u0dc4\u0dd0\u0dbb\u0dd9\u0dba\u0dd2. \"\u0dc4\u0dd9\u0da7 \u0dbb\u0dd1\u0dad\u0dca \u0db8\u0dd9\u0dad\u0db1\u0da7 \u0d91\u0db1\u0dca\u0db1... \u0d9a\u0dad\u0dcf\u0dc0 \u0dad\u0dc0\u0db8 \u0d89\u0dc0\u0dbb \u0db1\u0dd1.\"",
-          quoteEn: "Ashen smirks softly before stepping back. \"Meet me here tomorrow night... our story isn't finished.\""
-        }
+        high: { id: "garala_soulmate", titleSi: "\ud83d\udc96 \u0dc3\u0dd9\u0dc0\u0db1\u0dd0\u0dbd\u0dd2 \u0db8\u0dd0\u0daf \u0daf\u0dd2\u0dc0\u0dd4\u0dbb\u0dd4\u0db8 (Soulmate)", titleEn: "\ud83d\udc96 Vow in the Shadows (Soulmate)", quoteSi: "\u0d85\u0dc1\u0dda\u0db1\u0dca \u0d94\u0db6\u0dc0 \u0dad\u0dd4\u0dbb\u0dd4\u0dbd\u0dd4 \u0d9a\u0dbb\u0d9c\u0dd9\u0db1 \u0db8\u0dd4\u0db8\u0dd4\u0dab\u0dba\u0dd2: \"\u0d85\u0db3\u0dd4\u0dbb \u0d9a\u0ddc\u0dad\u0dbb\u0db8\u0dca \u0d9c\u0dd0\u0db9\u0dd4\u0dbb\u0dd4 \u0dc0\u0dd4\u0dab\u0dad\u0dca, \u0d94\u0dba\u0dcf \u0db8\u0d9c\u0dda \u0dc4\u0daf\u0dc0\u0dad\u0dda \u0d91\u0d9a\u0db8 \u0d86\u0dbd\u0ddd\u0d9a\u0dba.\"", quoteEn: "Ashen pulls you into his arms under the glowing embers. \"No matter how dark the war gets, you are my only home.\"" },
+        mid: { id: "garala_promise", titleSi: "\ud83c\udf19 \u0db1\u0ddc\u0d9a\u0dd2\u0dba\u0dd6 \u0db4\u0ddc\u0dbb\u0ddc\u0db1\u0dca\u0daf\u0dd4\u0dc0", titleEn: "\ud83c\udf19 The Midnight Promise", quoteSi: "\u0d94\u0dc4\u0dd4 \u0d94\u0db6\u0dda \u0d85\u0dad\u0dda \u0db8\u0dd4\u0daf\u0dd4\u0dc0\u0d9a\u0dca \u0dad\u0db6\u0dba\u0dd2. \"\u0db8\u0dda \u0dbb\u0dd1 \u0d85\u0db4\u0dd2 \u0daf\u0dd9\u0db1\u0dca\u0db1\u0da7 \u0dc0\u0dd2\u0dad\u0dbb\u0d9a\u0dca \u0d85\u0dba\u0dd2\u0dad\u0dd2 \u0dbb\u0dc4\u0dc3\u0d9a\u0dca.\"", quoteEn: "He slips a silver band into your palm. \"Tonight belongs only to the two of us.\"" },
+        low: { id: "garala_tension", titleSi: "\u26a1 \u0dc3\u0dd0\u0d9f\u0dc0\u0dd4\u0dab\u0dd4 \u0d9c\u0dd2\u0db1\u0dd2 \u0db4\u0dd4\u0db4\u0dd4\u0dbb", titleEn: "\u26a1 Unspoken Sparks", quoteSi: "\u0d85\u0dc1\u0dda\u0db1\u0dca \u0dc3\u0dd2\u0db1\u0dcf\u0dc3\u0dd9\u0db8\u0dd2\u0db1\u0dca \u0d86\u0db4\u0dc3\u0dd4 \u0dc4\u0dd0\u0dbb\u0dd9\u0dba\u0dd2. \"\u0dc4\u0dd9\u0da7 \u0dbb\u0dd1\u0dad\u0dca \u0db8\u0dd9\u0dad\u0db1\u0da7 \u0d91\u0db1\u0dca\u0db1.\"", quoteEn: "Ashen smirks softly before stepping back. \"Meet me here tomorrow night... our story isn't finished.\"" }
       }
     },
     {
-      id: "mayawiya_royal",
+      id: "mayawiya",
       matchKeys: ["mayawiya", "\u0db8\u0dcf\u0dba\u0dcf\u0dc0\u0dd2\u0dba\u0dcf"],
       icon: "\ud83d\udd25",
-      nameSi: "\u0db8\u0dcf\u0dba\u0dcf\u0dc0\u0dd2\u0dba\u0dcf \u0d9a\u0dd4\u0db8\u0dbb\u0dd4",
-      nameEn: "Prince of Mayawiya",
+      nameSi: "\u0db8\u0dcf\u0dba\u0dcf\u0dc0\u0dd2\u0dba\u0dcf",
+      nameEn: "Mayawiya",
       seriesSi: "\u0db8\u0dcf\u0dba\u0dcf\u0dc0\u0dd2\u0dba\u0dcf",
       seriesEn: "Mayawiya",
       sceneSi: "\u0dc3\u0db3 \u0d91\u0dc5\u0dd2\u0dba \u0dc0\u0dd0\u0da7\u0dd4\u0dab\u0dd4 \u0dbb\u0dcf\u0da2\u0d9a\u0dd3\u0dba \u0db8\u0dd2\u0daf\u0dd4\u0dbd",
@@ -187,32 +150,16 @@
       liveGreetSi: "\u0dc0\u0dc3\u0dbb \u0db4\u0db1\u0dca\u0dc3\u0dd2\u0dba\u0dba\u0d9a\u0dca \u0d9c\u0dd9\u0dc0\u0dd3 \u0d9c\u0dd2\u0dba\u0dad\u0dca, \u0db8\u0d9c\u0dda \u0d86\u0dad\u0dca\u0db8\u0dba \u0d94\u0db6\u0dda \u0dc4\u0dac \u0dc4\u0db3\u0dd4\u0db1\u0dcf \u0d9c\u0dad\u0dca\u0dad\u0dcf.",
       liveGreetEn: "Even after five hundred years, my soul recognized your voice the moment you stepped into the light.",
       reactions: {
-        hand: {
-          mood: "soft", bpm: 104, xp: 12,
-          si: "\u0d94\u0dc4\u0dd4 \u0d94\u0db6\u0dda \u0d85\u0dad \u0dc3\u0dd2\u0db4\u0d9c\u0db1\u0dd2\u0dba\u0dd2. \"\u0dc1\u0dcf\u0db4\u0dba\u0da7\u0dc0\u0dad\u0dca \u0db8\u0dda \u0d8b\u0dab\u0dd4\u0dc3\u0dd4\u0db8 \u0db8\u0d9a\u0db1\u0dca\u0db1 \u0db6\u0dd0\u0dbb\u0dd2 \u0dc0\u0dd4\u0dab\u0dcf.\"",
-          en: "He gently presses his lips to your knuckles. \"Not even the curse could erase this warmth.\""
-        },
-        tea: {
-          mood: "warm", bpm: 86, xp: 10,
-          si: "\u0dbb\u0db1\u0dca \u0db4\u0dc4\u0db1\u0dca \u0d91\u0dc5\u0dd2\u0dba \u0dba\u0da7 \u0d94\u0dc4\u0dd4 \u0dc3\u0dd2\u0db1\u0dcf\u0dc3\u0dd9\u0dba\u0dd2. \"\u0dbb\u0dcf\u0da2\u0dc3\u0db7\u0dcf\u0dc0\u0dda \u0db1\u0dd0\u0dad\u0dd2 \u0dc3\u0dd0\u0db1\u0dc3\u0dd3\u0db8 \u0d94\u0db6 \u0dc5\u0d9f \u0dad\u0dd2\u0dba\u0dd9\u0db1\u0dc0\u0dcf.\"",
-          en: "Under the golden lanterns, he exhales softly. \"You bring a peace no palace ever gave me.\""
-        },
-        secret: {
-          mood: "blush", bpm: 112, xp: 14,
-          si: "\"\u0d9a\u0dcf\u0dbd\u0dba \u0dc4\u0dbb\u0dc4\u0dcf \u0db8\u0db8 \u0dc4\u0dd9\u0dc0\u0dca\u0dc0\u0dda \u0db8\u0dda \u0d91\u0d9a \u0dc0\u0da0\u0db1\u0dba \u0dc0\u0dd2\u0dad\u0dbb\u0dba\u0dd2...\"",
-          en: "\"Across five centuries, those were the only words I waited to hear...\""
-        },
-        rose: {
-          mood: "intense", bpm: 120, xp: 30,
-          si: "\u0dbb\u0ddd\u0dc3 \u0db4\u0dd9\u0dad\u0dd2 \u0d85\u0dc4\u0dc3\u0dda \u0db4\u0dcf\u0dc0\u0dd9\u0db1\u0dd4 \u0daf\u0dd9\u0dc3 \u0d94\u0dc4\u0dd4 \u0db6\u0dbd\u0dba\u0dd2. \"\u0db8\u0d9c\u0dda \u0d9a\u0dd2\u0dbb\u0dd4\u0dc5\u0da7 \u0dc0\u0da9\u0dcf \u0d94\u0db6 \u0dc0\u0da7\u0dd2\u0db1\u0dc0\u0dcf.\"",
-          en: "Golden petals drift past as he holds the rose. \"My crown means nothing beside you.\""
-        }
+        hand: { mood: "soft", bpm: 104, xp: 12, si: "\u0d94\u0dc4\u0dd4 \u0d94\u0db6\u0dda \u0d85\u0dad \u0dc3\u0dd2\u0db4\u0d9c\u0db1\u0dd2\u0dba\u0dd2. \"\u0dc1\u0dcf\u0db4\u0dba\u0da7\u0dc0\u0dad\u0dca \u0db8\u0dda \u0d8b\u0dab\u0dd4\u0dc3\u0dd4\u0db8 \u0db8\u0d9a\u0db1\u0dca\u0db1 \u0db6\u0dd0\u0dbb\u0dd2 \u0dc0\u0dd4\u0dab\u0dcf.\"", en: "He gently presses his lips to your knuckles. \"Not even the curse could erase this warmth.\"" },
+        tea: { mood: "warm", bpm: 86, xp: 10, si: "\u0dbb\u0db1\u0dca \u0db4\u0dc4\u0db1\u0dca \u0d91\u0dc5\u0dd2\u0dba \u0dba\u0da7 \u0d94\u0dc4\u0dd4 \u0dc3\u0dd2\u0db1\u0dcf\u0dc3\u0dd9\u0dba\u0dd2. \"\u0dbb\u0dcf\u0da2\u0dc3\u0db7\u0dcf\u0dc0\u0dda \u0db1\u0dd0\u0dad\u0dd2 \u0dc3\u0dd0\u0db1\u0dc3\u0dd3\u0db8 \u0d94\u0db6 \u0dc5\u0d9f \u0dad\u0dd2\u0dba\u0dd9\u0db1\u0dc0\u0dcf.\"", en: "Under the golden lanterns, he exhales softly. \"You bring a peace no palace ever gave me.\"" },
+        secret: { mood: "blush", bpm: 112, xp: 14, si: "\"\u0d9a\u0dcf\u0dbd\u0dba \u0dc4\u0dbb\u0dc4\u0dcf \u0db8\u0db8 \u0dc4\u0dd9\u0dc0\u0dca\u0dc0\u0dda \u0db8\u0dda \u0d91\u0d9a \u0dc0\u0da0\u0db1\u0dba \u0dc0\u0dd2\u0dad\u0dbb\u0dba\u0dd2...\"", en: "\"Across five centuries, those were the only words I waited to hear...\"" },
+        rose: { mood: "intense", bpm: 120, xp: 30, si: "\"\u0db8\u0d9c\u0dda \u0d9a\u0dd2\u0dbb\u0dd4\u0dc5\u0da7 \u0dc0\u0da9\u0dcf \u0d94\u0db6 \u0dc0\u0da7\u0dd2\u0db1\u0dc0\u0dcf.\"", en: "Golden petals drift past as he holds the rose. \"My crown means nothing beside you.\"" }
       },
       scenes: [
         {
           mood: "warm", bpm: 86,
           textSi: "\u0dbb\u0db1\u0dca \u0db4\u0dc4\u0db1\u0dca \u0daf\u0dc4\u0dc3\u0d9a\u0dca \u0d85\u0dc4\u0dc3\u0da7 \u0db4\u0dcf\u0dc0\u0dd9\u0db1 \u0dbb\u0dcf\u0dad\u0dca\u200d\u0dbb\u0dd2\u0dba\u0d9a, \u0d94\u0dc4\u0dd4 \u0d94\u0db6 \u0daf\u0dd9\u0dc3 \u0d85\u0daf\u0dc4\u0dcf\u0d9c\u0dad \u0db1\u0ddc\u0dc4\u0dd0\u0d9a\u0dd2\u0dc0 \u0db6\u0dbd\u0dba\u0dd2. \"\u0d94\u0db6 \u0d87\u0dad\u0dca\u0dad\u0da7\u0db8 \u0d86\u0db4\u0dc3\u0dd4 \u0d86\u0dc0\u0daf... \u0db1\u0dd0\u0dad\u0dca\u0db1\u0db8\u0dca \u0db8\u0dda \u0dad\u0dc0\u0dad\u0dca \u0dc3\u0dd2\u0dc4\u0dd2\u0db1\u0dba\u0d9a\u0dca\u0daf?\"",
-          textEn: "Under a thousand floating royal lanterns, he stares at you in breathless disbelief. \"Did you truly return to me... or am I dreaming again?\"",
+          textEn: "Under a thousand floating lanterns, he stares in disbelief. \"Did you truly return to me... or am I dreaming again?\"",
           choices: [
             { si: "\"\u0dc3\u0dd2\u0dc4\u0dd2\u0db1\u0dba\u0d9a\u0dca \u0db1\u0dd9\u0dc0\u0dd9\u0dba\u0dd2... \u0db8\u0db8 \u0d94\u0db6\u0dc0 \u0dc4\u0ddc\u0dba\u0dcf\u0d9c\u0dd9\u0db1 \u0d86\u0dc0\u0dcf.\"", en: "\"It's not a dream... I crossed time to find you.\"", pts: 35, mood: "soft" },
             { si: "\u0d94\u0dc4\u0dd4\u0d9c\u0dda \u0dc4\u0daf\u0dc0\u0dad \u0db8\u0dad \u0d85\u0dad \u0dad\u0db6\u0dcf \u0d9c\u0dd0\u0dc3\u0dca\u0db8 \u0daf\u0dd0\u0db1\u0dd9\u0db1\u0dca\u0db1 \u0daf\u0dd9\u0db1\u0dca\u0db1.", en: "Place your hand over his chest so he feels you're real.", pts: 30, mood: "blush" },
@@ -221,8 +168,8 @@
         },
         {
           mood: "intense", bpm: 104,
-          textSi: "\u0db8\u0dcf\u0dc5\u0dd2\u0d9c\u0dcf \u0daf\u0ddc\u0dbb\u0da7\u0dd4 \u0dc0\u0dd0\u0dc3\u0dd9\u0db1 \u0dc4\u0dac \u0d87\u0dc3\u0dd9\u0dba\u0dd2. \u0d94\u0dc4\u0dd4 \u0d94\u0db6\u0dc0 \u0dc3\u0db3 \u0d91\u0dc5\u0dd2\u0dba \u0dc0\u0dd0\u0da7\u0dd4\u0dab\u0dd4 \u0dc0\u0dd2\u0dc4\u0dcf\u0dbb \u0d9a\u0dd4\u0dbd\u0dd4\u0dab\u0d9a \u0dc3\u0d9f\u0dc0\u0dba\u0dd2. \"\u0dbd\u0ddd\u0d9a\u0dba \u0d85\u0db4\u0da7 \u0dc0\u0dd2\u0dbb\u0dd4\u0daf\u0dca\u0db0 \u0dc0\u0dd4\u0dab\u0dad\u0dca, \u0db8\u0dda \u0db8\u0ddc\u0dc4\u0ddc\u0dad\u0dda \u0d94\u0db6 \u0dad\u0ddd\u0dbb\u0db1\u0dca\u0db1\u0dda \u0d9a\u0dcf\u0dc0\u0daf?\"",
-          textEn: "Palace guards pass beyond the archway as he shields you behind a moonlit pillar. \"Even if the kingdom forbids us, who do you choose tonight?\"",
+          textSi: "\u0d94\u0dc4\u0dd4 \u0d94\u0db6\u0dc0 \u0dc3\u0db3 \u0d91\u0dc5\u0dd2\u0dba \u0dc0\u0dd0\u0da7\u0dd4\u0dab\u0dd4 \u0d9a\u0dd4\u0dbd\u0dd4\u0dab\u0d9a \u0dc3\u0d9f\u0dc0\u0dba\u0dd2. \"\u0dbd\u0ddd\u0d9a\u0dba \u0d85\u0db4\u0da7 \u0dc0\u0dd2\u0dbb\u0dd4\u0daf\u0dca\u0db0 \u0dc0\u0dd4\u0dab\u0dad\u0dca, \u0db8\u0dda \u0db8\u0ddc\u0dc4\u0ddc\u0dad\u0dda \u0d94\u0db6 \u0dad\u0ddd\u0dbb\u0db1\u0dca\u0db1\u0dda \u0d9a\u0dcf\u0dc0\u0daf?\"",
+          textEn: "He shields you behind a moonlit palace pillar. \"Even if the kingdom forbids us, who do you choose tonight?\"",
           choices: [
             { si: "\"\u0d9a\u0dd2\u0dbb\u0dd4\u0dc5 \u0db1\u0dd9\u0dc0\u0dd9\u0dba\u0dd2... \u0db8\u0db8 \u0dad\u0ddd\u0dbb\u0db1\u0dca\u0db1\u0dda \u0d94\u0db6\u0dc0 \u0dc0\u0dd2\u0dad\u0dbb\u0dba\u0dd2.\"", en: "\"Not the throne... only you, in every lifetime.\"", pts: 35, mood: "blush" },
             { si: "\"\u0d85\u0db4\u0dd2 \u0daf\u0dd9\u0db1\u0dca\u0db1\u0db8 \u0db8\u0dda \u0db8\u0dcf\u0dc5\u0dd2\u0d9c\u0dba\u0dd9\u0db1\u0dca \u0db4\u0dd0\u0db1\u0dbd\u0dcf \u0dba\u0db8\u0dd4.\"", en: "\"Run away with me before dawn breaks.\"", pts: 25, mood: "intense" },
@@ -232,7 +179,7 @@
         {
           mood: "blush", bpm: 120,
           textSi: "\u0d94\u0dc4\u0dd4 \u0d94\u0db6\u0dda \u0db1\u0dc5\u0dbd \u0d94\u0dc4\u0dd4\u0d9c\u0dda \u0db1\u0dc5\u0dbd\u0da7 \u0dc5\u0d82 \u0d9a\u0dbb\u0dba\u0dd2. \"\u0db8\u0dda \u0dbb\u0db1\u0dca \u0db4\u0dc4\u0db1\u0dca \u0db1\u0dd2\u0dc0\u0dd9\u0db1\u0dca\u0db1 \u0d9a\u0dbd\u0dd2\u0db1\u0dca... \u0db8\u0d9c\u0dda \u0db1\u0db8 \u0dad\u0dc0 \u0d91\u0d9a \u0dc3\u0dd0\u0dbb\u0dba\u0d9a\u0dca \u0d9a\u0dd2\u0dba\u0db1\u0dca\u0db1.\"",
-          textEn: "He rests his forehead gently against yours. \"Before the lanterns fade into the clouds... say my name one more time.\"",
+          textEn: "He rests his forehead gently against yours. \"Before the lanterns fade... say my name one more time.\"",
           choices: [
             { si: "\u0dc3\u0dd9\u0db8\u0dd2\u0db1\u0dca \u0d94\u0dc4\u0dd4\u0d9c\u0dda \u0db1\u0db8 \u0db8\u0dd4\u0db8\u0dd4\u0dab\u0dcf \u0d94\u0dc4\u0dd4\u0dc0 \u0dad\u0dd4\u0dbb\u0dd4\u0dbd\u0dd4 \u0d9a\u0dbb\u0d9c\u0db1\u0dca\u0db1.", en: "Whisper his name and pull him into a long embrace.", pts: 35, mood: "warm" },
             { si: "\"\u0dc0\u0dc3\u0dbb 500\u0d9a\u0dca \u0db1\u0dd9\u0dc0\u0dd9\u0dba\u0dd2, \u0dc3\u0daf\u0dc4\u0da7\u0db8 \u0d94\u0db6 \u0db8\u0d9c\u0dda.\"", en: "\"Not five hundred years ? forever starts tonight.\"", pts: 30, mood: "blush" },
@@ -241,35 +188,17 @@
         }
       ],
       endings: {
-        high: {
-          id: "mayawiya_soulmate",
-          titleSi: "\ud83d\udc51 \u0dc3\u0d82\u0dc3\u0dcf\u0dbb \u0db6\u0dd0\u0db3\u0dd3\u0db8 (500-Year Soulmate)",
-          titleEn: "\ud83d\udc51 Eternal Royal Bond (Soulmate)",
-          quoteSi: "\u0dbb\u0db1\u0dca \u0db4\u0dc4\u0db1\u0dca \u0dc0\u0dd0\u0dc3\u0dca\u0dc3\u0d9a\u0dca \u0db8\u0dd0\u0daf \u0dc1\u0dcf\u0db4\u0dba \u0db6\u0dd2\u0db3\u0dd3 \u0dba\u0dba\u0dd2. \"\u0d9a\u0dcf\u0dbd\u0dba \u0db4\u0dbb\u0dcf\u0daf \u0dc0\u0dd4\u0dab\u0dcf... \u0d85\u0db4\u0dda \u0d86\u0daf\u0dbb\u0dba \u0daf\u0dd2\u0db1\u0dd4\u0dc0\u0dcf.\"",
-          quoteEn: "As golden lanterns rain down, the ancient curse shatters. \"Time lost ? our love won.\""
-        },
-        mid: {
-          id: "mayawiya_promise",
-          titleSi: "\ud83c\udf19 \u0dc3\u0db3 \u0d91\u0dc5\u0dd2\u0dba\u0dda \u0dbb\u0dc4\u0dc3 (Moonlit Oath)",
-          titleEn: "\ud83c\udf19 Moonlit Courtyard Oath",
-          quoteSi: "\u0d94\u0dc4\u0dd4 \u0dbb\u0dcf\u0da2\u0d9a\u0dd3\u0dba \u0db4\u0dd9\u0db1\u0dca\u0da9\u0db1\u0dca\u0da7\u0dca \u0d91\u0d9a \u0d94\u0db6\u0dda \u0d9c\u0dd9\u0dbd\u0dda \u0db4\u0dc5\u0db3\u0dc0\u0dba\u0dd2. \"\u0db8\u0dd3\u0dc5\u0d9f \u0db4\u0dd4\u0dbb \u0dc4\u0db3\u0dda\u0daf\u0dd3 \u0d85\u0db4\u0dd2 \u0db1\u0dd2\u0daf\u0dc4\u0dc3\u0dca.\"",
-          quoteEn: "He fastens the royal pendant around your neck. \"By the next full moon, we are free.\""
-        },
-        low: {
-          id: "mayawiya_tension",
-          titleSi: "\ud83d\udd25 \u0db1\u0ddc\u0db1\u0dd2\u0dc0\u0dd9\u0db1 \u0d9c\u0dd2\u0db1\u0dca\u0db1 (Forbidden Flame)",
-          titleEn: "\ud83d\udd25 Forbidden Palace Flame",
-          quoteSi: "\"\u0d85\u0db4\u0da7 \u0dad\u0dc0\u0db8 \u0d9a\u0dcf\u0dbd\u0dba \u0dad\u0dd2\u0dba\u0dd9\u0db1\u0dc0\u0dcf... \u0db8\u0d9c\u0dda \u0dc4\u0daf\u0dc0\u0dad \u0d94\u0db6 \u0d91\u0db1\u0dad\u0dd4\u0dbb\u0dd4 \u0db6\u0dbd\u0dcf \u0d89\u0db1\u0dca\u0db1\u0dc0\u0dcf.\"",
-          quoteEn: "\"Our destiny isn't over yet... my heart will wait right here for your return.\""
-        }
+        high: { id: "mayawiya_soulmate", titleSi: "\ud83d\udc51 \u0dc3\u0d82\u0dc3\u0dcf\u0dbb \u0db6\u0dd0\u0db3\u0dd3\u0db8 (Soulmate)", titleEn: "\ud83d\udc51 Eternal Royal Bond (Soulmate)", quoteSi: "\u0dbb\u0db1\u0dca \u0db4\u0dc4\u0db1\u0dca \u0dc0\u0dd0\u0dc3\u0dca\u0dc3\u0d9a\u0dca \u0db8\u0dd0\u0daf \u0dc1\u0dcf\u0db4\u0dba \u0db6\u0dd2\u0db3\u0dd3 \u0dba\u0dba\u0dd2. \"\u0d9a\u0dcf\u0dbd\u0dba \u0db4\u0dbb\u0dcf\u0daf \u0dc0\u0dd4\u0dab\u0dcf... \u0d85\u0db4\u0dda \u0d86\u0daf\u0dbb\u0dba \u0daf\u0dd2\u0db1\u0dd4\u0dc0\u0dcf.\"", quoteEn: "As golden lanterns rain down, the ancient curse shatters. \"Time lost ? our love won.\"" },
+        mid: { id: "mayawiya_promise", titleSi: "\ud83c\udf19 \u0dc3\u0db3 \u0d91\u0dc5\u0dd2\u0dba\u0dda \u0dbb\u0dc4\u0dc3", titleEn: "\ud83c\udf19 Moonlit Courtyard Oath", quoteSi: "\u0d94\u0dc4\u0dd4 \u0dbb\u0dcf\u0da2\u0d9a\u0dd3\u0dba \u0db4\u0dd9\u0db1\u0dca\u0da9\u0db1\u0dca\u0da7\u0dca \u0d91\u0d9a \u0d94\u0db6\u0dda \u0d9c\u0dd9\u0dbd\u0dda \u0db4\u0dc5\u0db3\u0dc0\u0dba\u0dd2.", quoteEn: "He fastens the royal pendant around your neck. \"By the next full moon, we are free.\"" },
+        low: { id: "mayawiya_tension", titleSi: "\ud83d\udd25 \u0db1\u0ddc\u0db1\u0dd2\u0dc0\u0dd9\u0db1 \u0d9c\u0dd2\u0db1\u0dca\u0db1", titleEn: "\ud83d\udd25 Forbidden Palace Flame", quoteSi: "\"\u0db8\u0d9c\u0dda \u0dc4\u0daf\u0dc0\u0dad \u0d94\u0db6 \u0d91\u0db1\u0dad\u0dd4\u0dbb\u0dd4 \u0db6\u0dbd\u0dcf \u0d89\u0db1\u0dca\u0db1\u0dc0\u0dcf.\"", quoteEn: "\"My heart will wait right here for your return.\"" }
       }
     },
     {
-      id: "virala_storm",
+      id: "virala_husma",
       matchKeys: ["virala", "\u0dc0\u0dd2\u0dbb\u0dbd"],
       icon: "\u26c8\ufe0f",
-      nameSi: "\u0dc0\u0dd2\u0dbb\u0dbd",
-      nameEn: "Virala",
+      nameSi: "\u0dc0\u0dd2\u0dbb\u0dbd \u0dc4\u0dd4\u0dc3\u0dca\u0db8",
+      nameEn: "Virala Husma",
       seriesSi: "\u0dc0\u0dd2\u0dbb\u0dbd \u0dc4\u0dd4\u0dc3\u0dca\u0db8",
       seriesEn: "Virala Husma",
       sceneSi: "\u0dc3\u0dd0\u0da9 \u0d9a\u0dd4\u0dab\u0dcf\u0da7\u0dd4\u0dc0 \u0db8\u0dd0\u0daf \u0dc3\u0db3\u0dc5\u0dd4\u0dad\u0dbd\u0dba",
@@ -281,32 +210,16 @@
       liveGreetSi: "\u0dc3\u0dd0\u0da9 \u0d9a\u0dd4\u0dab\u0dcf\u0da7\u0dd4\u0dc0 \u0db8\u0dd0\u0daf \u0db8\u0d9c\u0dda \u0dc4\u0dd2\u0dad \u0dc0\u0dd2\u0dc1\u0dca\u0dc0\u0dcf\u0dc3 \u0d9a\u0dc5 \u0d91\u0d9a\u0db8 \u0db1\u0dd2\u0dc4\u0dac\u0dad\u0dcf\u0dc0\u0dba \u0d94\u0db6\u0dba\u0dd2.",
       liveGreetEn: "In the loudest storm, you were the only silence my heart ever trusted.",
       reactions: {
-        hand: {
-          mood: "soft", bpm: 102, xp: 12,
-          si: "\u0dc0\u0dd0\u0dc3\u0dd2 \u0db6\u0dd2\u0db3\u0dd4 \u0dc0\u0dd0\u0da7\u0dd9\u0daf\u0dca\u0daf\u0dd3 \u0d94\u0dc4\u0dd4 \u0d94\u0db6\u0dda \u0d85\u0dad \u0d8b\u0dab\u0dd4\u0dc3\u0dd4\u0db8\u0dca \u0d9a\u0dbb\u0dba\u0dd2. \"\u0d94\u0dba\u0dcf \u0d9c\u0dd0\u0dc4\u0dd9\u0db1\u0dc0\u0dcf... \u0dc5\u0d9f\u0da7 \u0d91\u0db1\u0dca\u0db1.\"",
-          en: "He wraps both warm hands around yours in the rain. \"You're shivering... come closer.\""
-        },
-        tea: {
-          mood: "warm", bpm: 84, xp: 10,
-          si: "\"\u0d9a\u0dd4\u0dab\u0dcf\u0da7\u0dd4\u0dc0\u0d9a\u0dca \u0db8\u0dd0\u0daf \u0d8b\u0dab\u0dd4 \u0dad\u0dda \u0d9a\u0ddd\u0db4\u0dca\u0db4\u0dba\u0d9a\u0dd4\u0dba\u0dd2 \u0d94\u0dba\u0dcf\u0dba\u0dd2... \u0db8\u0da7 \u0dad\u0dc0 \u0db8\u0ddc\u0db1\u0dc0\u0daf \u0d95\u0db1\u0dda?\"",
-          en: "\"Warm tea and you in the middle of a storm... what else could I ask for?\""
-        },
-        secret: {
-          mood: "blush", bpm: 112, xp: 14,
-          si: "\u0d94\u0dc4\u0dd4 \u0db1\u0dd2\u0dc4\u0dac\u0dc0 \u0d94\u0db6 \u0daf\u0dd9\u0dc3 \u0db6\u0dbd\u0dcf \u0dc3\u0dd2\u0da7\u0dd2\u0dba\u0dd2. \"\u0db8\u0db8 \u0dc0\u0da0\u0db1\u0dd9\u0db1\u0dca \u0db1\u0ddc\u0d9a\u0dd2\u0dc0\u0dca\u0dc0\u0dad\u0dca, \u0db8\u0d9c\u0dda \u0dc4\u0dd0\u0db8 \u0dc4\u0dd4\u0dc3\u0dca\u0db8\u0d9a\u0dca\u0db8 \u0d94\u0dba\u0dcf\u0d9c\u0dda.\"",
-          en: "He looks away, ears turning red. \"Even when I stay quiet, every breath I take is yours.\""
-        },
-        rose: {
-          mood: "intense", bpm: 118, xp: 30,
-          si: "\"\u0d9a\u0dd4\u0dab\u0dcf\u0da7\u0dd4\u0dc0 \u0db1\u0dd0\u0dc0\u0dad\u0dd4\u0dab\u0dcf \u0dc0\u0d9c\u0dda \u0daf\u0dd0\u0db1\u0dd9\u0db1\u0dc0\u0dcf... \u0dc3\u0dca\u0dad\u0dd6\u0dad\u0dd2\u0dba\u0dd2.\"",
-          en: "\"Suddenly the whole storm feels quiet... thank you.\""
-        }
+        hand: { mood: "soft", bpm: 102, xp: 12, si: "\u0d94\u0dc4\u0dd4 \u0d94\u0db6\u0dda \u0d85\u0dad \u0d8b\u0dab\u0dd4\u0dc3\u0dd4\u0db8\u0dca \u0d9a\u0dbb\u0dba\u0dd2. \"\u0d94\u0dba\u0dcf \u0d9c\u0dd0\u0dc4\u0dd9\u0db1\u0dc0\u0dcf... \u0dc5\u0d9f\u0da7 \u0d91\u0db1\u0dca\u0db1.\"", en: "He wraps both warm hands around yours in the rain. \"You're shivering... come closer.\"" },
+        tea: { mood: "warm", bpm: 84, xp: 10, si: "\"\u0d9a\u0dd4\u0dab\u0dcf\u0da7\u0dd4\u0dc0\u0d9a\u0dca \u0db8\u0dd0\u0daf \u0d8b\u0dab\u0dd4 \u0dad\u0dda \u0d9a\u0ddd\u0db4\u0dca\u0db4\u0dba\u0d9a\u0dd4\u0dba\u0dd2 \u0d94\u0dba\u0dcf\u0dba\u0dd2... \u0db8\u0da7 \u0dad\u0dc0 \u0db8\u0ddc\u0db1\u0dc0\u0daf \u0d95\u0db1\u0dda?\"", en: "\"Warm tea and you in the middle of a storm... what else could I ask for?\"" },
+        secret: { mood: "blush", bpm: 112, xp: 14, si: "\"\u0db8\u0db8 \u0dc0\u0da0\u0db1\u0dd9\u0db1\u0dca \u0db1\u0ddc\u0d9a\u0dd2\u0dc0\u0dca\u0dc0\u0dad\u0dca, \u0db8\u0d9c\u0dda \u0dc4\u0dd0\u0db8 \u0dc4\u0dd4\u0dc3\u0dca\u0db8\u0d9a\u0dca\u0db8 \u0d94\u0dba\u0dcf\u0d9c\u0dda.\"", en: "He looks away, ears turning red. \"Even in silence, every breath I take is yours.\"" },
+        rose: { mood: "intense", bpm: 118, xp: 30, si: "\"\u0d9a\u0dd4\u0dab\u0dcf\u0da7\u0dd4\u0dc0 \u0db1\u0dd0\u0dc0\u0dad\u0dd4\u0dab\u0dcf \u0dc0\u0d9c\u0dda \u0daf\u0dd0\u0db1\u0dd9\u0db1\u0dc0\u0dcf...\"", en: "\"Suddenly the whole storm feels quiet... thank you.\"" }
       },
       scenes: [
         {
           mood: "soft", bpm: 88,
-          textSi: "\u0dc0\u0dd2\u0daf\u0dd4\u0dbd\u0dd2 \u0d9a\u0ddc\u0da7\u0db1 \u0d85\u0dc4\u0dc3 \u0dba\u0da7 \u0d94\u0dc4\u0dd4 \u0dc0\u0dd0\u0dc3\u0dca\u0dc3\u0dda \u0dad\u0dd9\u0db8\u0dd9\u0db8\u0dd2\u0db1\u0dca \u0dc3\u0dd2\u0da7\u0dd2\u0dba\u0dd2. \u0d94\u0db6 \u0d9a\u0dd4\u0da9\u0dba \u0d94\u0dc4\u0dd4 \u0dc0\u0dd9\u0dad \u0d85\u0dbd\u0dca\u0dbd\u0daf\u0dca\u0daf\u0dd3 \u0d94\u0dc4\u0dd4 \u0dc4\u0dd0\u0dbb\u0dd3 \u0db6\u0dbd\u0dba\u0dd2: \"\u0d87\u0dba\u0dd2 \u0dc4\u0dd0\u0db8\u0daf\u0dcf\u0db8 \u0db8\u0dcf\u0dc0 \u0dc4\u0ddc\u0dba\u0dcf\u0d9c\u0dd9\u0db1 \u0d91\u0db1\u0dca\u0db1\u0dda?\"",
-          textEn: "Lightning flickers across the sky as he stands soaked in the rain. You tilt your umbrella over him, and he looks up: \"Why do you always come looking for me?\"",
+          textSi: "\u0dc0\u0dd2\u0daf\u0dd4\u0dbd\u0dd2 \u0d9a\u0ddc\u0da7\u0db1 \u0d85\u0dc4\u0dc3 \u0dba\u0da7 \u0d94\u0dc4\u0dd4 \u0dc0\u0dd0\u0dc3\u0dca\u0dc3\u0dda \u0dad\u0dd9\u0db8\u0dd9\u0db8\u0dd2\u0db1\u0dca \u0dc3\u0dd2\u0da7\u0dd2\u0dba\u0dd2. \u0d94\u0db6 \u0d9a\u0dd4\u0da9\u0dba \u0d94\u0dc4\u0dd4 \u0dc0\u0dd9\u0dad \u0d85\u0dbd\u0dca\u0dbd\u0daf\u0dca\u0daf\u0dd3 \u0d94\u0dc4\u0dd4 \u0d85\u0dc3\u0dba\u0dd2: \"\u0d87\u0dba\u0dd2 \u0dc4\u0dd0\u0db8\u0daf\u0dcf\u0db8 \u0db8\u0dcf\u0dc0 \u0dc4\u0ddc\u0dba\u0dcf\u0d9c\u0dd9\u0db1 \u0d91\u0db1\u0dca\u0db1\u0dda?\"",
+          textEn: "Lightning flickers as you tilt your umbrella over him. He looks up: \"Why do you always come looking for me?\"",
           choices: [
             { si: "\"\u0d94\u0dba\u0dcf \u0db1\u0dd2\u0dc4\u0dac \u0dc0\u0dd4\u0dab\u0dcf\u0db8 \u0db8\u0d9c\u0dda \u0dc4\u0dd2\u0dad\u0da7 \u0daf\u0dd0\u0db1\u0dd9\u0db1\u0dc0\u0dcf.\"", en: "\"Because I always feel it when you're hurting in silence.\"", pts: 35, mood: "soft" },
             { si: "\u0d94\u0dc4\u0dd4\u0d9c\u0dda \u0dad\u0dd9\u0dad\u0dca \u0dc0\u0dd4\u0dab\u0dd4 \u0dc4\u0dd2\u0dc3\u0d9a\u0dd9\u0dc3\u0dca \u0d85\u0dad\u0dd2\u0db1\u0dca \u0db4\u0dd2\u0dc3\u0daf\u0db8\u0db1\u0dca\u0db1.", en: "Gently brush the rain off his hair with your fingers.", pts: 30, mood: "blush" },
@@ -315,18 +228,18 @@
         },
         {
           mood: "blush", bpm: 106,
-          textSi: "\u0d9a\u0dd4\u0da9\u0dba \u0dba\u0da7 \u0d94\u0db6 \u0daf\u0dd9\u0daf\u0dd9\u0db1\u0dcf\u0d9c\u0dda \u0d8b\u0dbb\u0dc4\u0dd2\u0dc3\u0dca \u0d9c\u0dd0\u0da7\u0dd9\u0dba\u0dd2. \u0d94\u0dc4\u0dd4 \u0d9c\u0dd0\u0db9\u0dd4\u0dbb\u0dd4 \u0dc4\u0dd4\u0dc3\u0dca\u0db8\u0d9a\u0dca \u0d9c\u0db1\u0dd2\u0db8\u0dd2\u0db1\u0dca \u0db8\u0dd4\u0db8\u0dd4\u0dab\u0dba\u0dd2: \"\u0db8\u0db8 \u0dc4\u0dd2\u0dad\u0dd4\u0dc0\u0dda \u0db8\u0da7 \u0d9a\u0dcf\u0dc0\u0dc0\u0dad\u0dca \u0d95\u0db1\u0dda \u0db1\u0dd1 \u0d9a\u0dd2\u0dba\u0dbd\u0dcf... \u0d94\u0dba\u0dcf \u0d91\u0db1\u0d9a\u0db8\u0dca.\"",
-          textEn: "Your shoulders press together under the single umbrella. He breathes softly: \"I thought I didn't need anyone... until you walked into my storm.\"",
+          textSi: "\u0d9a\u0dd4\u0da9\u0dba \u0dba\u0da7 \u0d94\u0db6 \u0daf\u0dd9\u0daf\u0dd9\u0db1\u0dcf\u0d9c\u0dda \u0d8b\u0dbb\u0dc4\u0dd2\u0dc3\u0dca \u0d9c\u0dd0\u0da7\u0dd9\u0dba\u0dd2. \"\u0db8\u0db8 \u0dc4\u0dd2\u0dad\u0dd4\u0dc0\u0dda \u0db8\u0da7 \u0d9a\u0dcf\u0dc0\u0dc0\u0dad\u0dca \u0d95\u0db1\u0dda \u0db1\u0dd1 \u0d9a\u0dd2\u0dba\u0dbd\u0dcf... \u0d94\u0dba\u0dcf \u0d91\u0db1\u0d9a\u0db8\u0dca.\"",
+          textEn: "Your shoulders press together under the umbrella. \"I thought I didn't need anyone... until you walked into my storm.\"",
           choices: [
             { si: "\"\u0daf\u0dd0\u0db1\u0dca \u0d94\u0dba\u0dcf \u0dad\u0db1\u0dd2\u0dba\u0db8 \u0db1\u0dd9\u0dc0\u0dd9\u0dba\u0dd2.\"", en: "\"You don't have to stand alone anymore.\"", pts: 30, mood: "warm" },
-            { si: "\u0d9a\u0dd4\u0da9\u0dba \u0db4\u0dc4\u0dad \u0dc4\u0dd9\u0dc5\u0dcf \u0d94\u0dc4\u0dd4\u0d9c\u0dda \u0d87\u0dc3\u0dca \u0daf\u0dd9\u0dc3 \u0d91\u0d9a \u0d91\u0dbd\u0dca\u0dbd\u0dda \u0db6\u0dbd\u0db1\u0dca\u0db1.", en: "Lower the umbrella slightly and hold his eyes steady.", pts: 35, mood: "intense" },
+            { si: "\u0d9a\u0dd4\u0da9\u0dba \u0db4\u0dc4\u0dad \u0dc4\u0dd9\u0dc5\u0dcf \u0d94\u0dc4\u0dd4\u0d9c\u0dda \u0d87\u0dc3\u0dca \u0daf\u0dd9\u0dc3 \u0db6\u0dbd\u0db1\u0dca\u0db1.", en: "Lower the umbrella slightly and hold his eyes steady.", pts: 35, mood: "intense" },
             { si: "\"\u0db8\u0da7\u0dad\u0dca \u0d94\u0dba\u0dcf\u0dc0 \u0d95\u0db1\u0dda.\"", en: "\"I need you too ? more than you realize.\"", pts: 30, mood: "blush" }
           ]
         },
         {
           mood: "intense", bpm: 119,
-          textSi: "\u0dc0\u0dd0\u0dc3\u0dca\u0dc3 \u0dad\u0dc0\u0dad\u0dca \u0dc3\u0dd0\u0dbb \u0dc0\u0dd9\u0dba\u0dd2. \u0d94\u0dc4\u0dd4 \u0d94\u0db6\u0dda \u0db8\u0dd0\u0dab\u0dd2\u0d9a\u0dca \u0d9a\u0da7\u0dd4\u0dc0\u0dd9\u0db1\u0dca \u0d85\u0dbd\u0dca\u0dbd\u0dcf \u0dc5\u0d9f\u0da7 \u0d87\u0daf\u0d9c\u0db1\u0dd2\u0dba\u0dd2. \"\u0d85\u0daf \u0dbb\u0dd1 \u0d9c\u0dd9\u0daf\u0dbb \u0dba\u0db1\u0dca\u0db1 \u0d91\u0db4\u0dcf... \u0db8\u0d9c\u0dda \u0dc5\u0d9f \u0d89\u0db1\u0dca\u0db1.\"",
-          textEn: "Thunder rolls in the distance as he catches your wrist and pulls you close. \"Don't go home tonight... stay with me.\"",
+          textSi: "\u0d94\u0dc4\u0dd4 \u0d94\u0db6\u0dda \u0db8\u0dd0\u0dab\u0dd2\u0d9a\u0dca \u0d9a\u0da7\u0dd4\u0dc0\u0dd9\u0db1\u0dca \u0d85\u0dbd\u0dca\u0dbd\u0dcf \u0dc5\u0d9f\u0da7 \u0d87\u0daf\u0d9c\u0db1\u0dd2\u0dba\u0dd2. \"\u0d85\u0daf \u0dbb\u0dd1 \u0d9c\u0dd9\u0daf\u0dbb \u0dba\u0db1\u0dca\u0db1 \u0d91\u0db4\u0dcf... \u0db8\u0d9c\u0dda \u0dc5\u0d9f \u0d89\u0db1\u0dca\u0db1.\"",
+          textEn: "Thunder rolls as he catches your wrist and pulls you close. \"Don't go home tonight... stay with me.\"",
           choices: [
             { si: "\u0d94\u0dc4\u0dd4\u0d9c\u0dda \u0db4\u0db4\u0dd4\u0dc0\u0dda \u0dc4\u0dd2\u0dc3 \u0dad\u0db6\u0dcf \"\u0db8\u0db8 \u0d9a\u0ddc\u0dc4\u0dd9\u0dc0\u0dad\u0dca \u0dba\u0db1\u0dca\u0db1\u0dda \u0db1\u0dd1\" \u0d9a\u0dd2\u0dba\u0db1\u0dca\u0db1.", en: "Rest your head against his chest. \"I'm not going anywhere.\"", pts: 35, mood: "soft" },
             { si: "\"\u0d94\u0dba\u0dcf \u0db8\u0da7 \u0d86\u0daf\u0dbb\u0dd9\u0dba\u0dd2 \u0d9a\u0dd2\u0dba\u0dbd\u0dcf \u0d9a\u0dd2\u0dba\u0db1\u0dca\u0db1...\"", en: "\"Say you want me here... out loud.\"", pts: 30, mood: "blush" },
@@ -335,35 +248,68 @@
         }
       ],
       endings: {
-        high: {
-          id: "virala_soulmate",
-          titleSi: "\u26c8\ufe0f \u0d9a\u0dd4\u0dab\u0dcf\u0da7\u0dd4\u0dc0 \u0db8\u0dd0\u0daf \u0d91\u0d9a\u0db8 \u0dc4\u0dd4\u0dc3\u0dca\u0db8 (Soulmate)",
-          titleEn: "\u26c8\ufe0f One Breath in the Storm (Soulmate)",
-          quoteSi: "\u0dc0\u0dd0\u0dc3\u0dd2 \u0dc4\u0dac \u0db8\u0dd0\u0daf \u0d94\u0dc4\u0dd4 \u0d94\u0db6\u0dc0 \u0dad\u0dd4\u0dbb\u0dd4\u0dbd\u0dd4 \u0d9a\u0dbb\u0d9c\u0db1\u0dd2\u0dba\u0dd2. \"\u0d94\u0dba\u0dcf \u0dad\u0db8\u0dba\u0dd2 \u0db8\u0d9c\u0dda \u0dc0\u0dd2\u0dbb\u0dbd \u0dc4\u0dd4\u0dc3\u0dca\u0db8.\"",
-          quoteEn: "Wrapped in warmth while rain beats against the glass, he whispers: \"You are the breath that keeps me alive.\""
-        },
-        mid: {
-          id: "virala_promise",
-          titleSi: "\ud83c\udf27\ufe0f \u0d91\u0d9a\u0db8 \u0d9a\u0dd4\u0da9\u0dba \u0dba\u0da7 (Shelter Together)",
-          titleEn: "\ud83c\udf27\ufe0f Shelter Under One Umbrella",
-          quoteSi: "\"\u0d9a\u0dd4\u0dab\u0dcf\u0da7\u0dd4\u0dc0 \u0d89\u0dc0\u0dbb \u0dc0\u0dd9\u0db1\u0d9a\u0db8\u0dca \u0d85\u0db4\u0dd2 \u0db8\u0dd9\u0dc4\u0dd9\u0db8 \u0d89\u0db8\u0dd4.\"",
-          quoteEn: "\"Let's stay right like this until the rain stops.\""
-        },
-        low: {
-          id: "virala_tension",
-          titleSi: "\u26a1 \u0dc0\u0dd2\u0daf\u0dd4\u0dbd\u0dd2 \u0dbb\u0dda\u0d9b\u0dcf\u0dc0 (Quiet Spark)",
-          titleEn: "\u26a1 Silent Lightning",
-          quoteSi: "\u0d94\u0dc4\u0dd4 \u0dc0\u0da0\u0db1 \u0db1\u0dd0\u0dad\u0dd2\u0dc0 \u0d94\u0db6\u0dda \u0d8b\u0dbb\u0dc4\u0dd2\u0dc3\u0dda \u0dc4\u0dd2\u0dc3 \u0dad\u0db6\u0dcf \u0dc3\u0dd2\u0da7\u0dd2\u0dba\u0dd2.",
-          quoteEn: "Without saying another word, he quietly leans his head on your shoulder."
-        }
+        high: { id: "virala_soulmate", titleSi: "\u26c8\ufe0f \u0d9a\u0dd4\u0dab\u0dcf\u0da7\u0dd4\u0dc0 \u0db8\u0dd0\u0daf \u0d91\u0d9a\u0db8 \u0dc4\u0dd4\u0dc3\u0dca\u0db8 (Soulmate)", titleEn: "\u26c8\ufe0f One Breath in the Storm (Soulmate)", quoteSi: "\"\u0d94\u0dba\u0dcf \u0dad\u0db8\u0dba\u0dd2 \u0db8\u0d9c\u0dda \u0dc0\u0dd2\u0dbb\u0dbd \u0dc4\u0dd4\u0dc3\u0dca\u0db8.\"", quoteEn: "Wrapped in warmth while rain beats against the glass: \"You are the breath that keeps me alive.\"" },
+        mid: { id: "virala_promise", titleSi: "\ud83c\udf27\ufe0f \u0d91\u0d9a\u0db8 \u0d9a\u0dd4\u0da9\u0dba \u0dba\u0da7", titleEn: "\ud83c\udf27\ufe0f Shelter Under One Umbrella", quoteSi: "\"\u0d9a\u0dd4\u0dab\u0dcf\u0da7\u0dd4\u0dc0 \u0d89\u0dc0\u0dbb \u0dc0\u0dd9\u0db1\u0d9a\u0db8\u0dca \u0d85\u0db4\u0dd2 \u0db8\u0dd9\u0dc4\u0dd9\u0db8 \u0d89\u0db8\u0dd4.\"", quoteEn: "\"Let's stay right like this until the rain stops.\"" },
+        low: { id: "virala_tension", titleSi: "\u26a1 \u0dc0\u0dd2\u0daf\u0dd4\u0dbd\u0dd2 \u0dbb\u0dda\u0d9b\u0dcf\u0dc0", titleEn: "\u26a1 Silent Lightning", quoteSi: "\u0d94\u0dc4\u0dd4 \u0dc0\u0da0\u0db1 \u0db1\u0dd0\u0dad\u0dd2\u0dc0 \u0d94\u0db6\u0dda \u0d8b\u0dbb\u0dc4\u0dd2\u0dc3\u0dda \u0dc4\u0dd2\u0dc3 \u0dad\u0db6\u0dcf \u0dc3\u0dd2\u0da7\u0dd2\u0dba\u0dd2.", quoteEn: "Without saying another word, he quietly leans his head on your shoulder." }
       }
+    },
+    {
+      id: "ghattanaya",
+      matchKeys: ["ghattanaya", "\u0d9d\u0da7\u0dca\u0da7\u0db1\u0dba", "collision"],
+      icon: "\u26a1",
+      nameSi: "\u0d9d\u0da7\u0dca\u0da7\u0db1\u0dba",
+      nameEn: "Ghattanaya",
+      seriesSi: "\u0d9d\u0da7\u0dca\u0da7\u0db1\u0dba",
+      seriesEn: "Ghattanaya",
+      sceneSi: "\u0db1\u0d9c\u0dbb \u0d86\u0dbd\u0ddd\u0d9a \u0dc3\u0db3\u0dc5\u0dd4\u0dad\u0dbd\u0dba",
+      sceneEn: "Neon City Rooftop",
+      weather: "embers",
+      accent: "#f59e0b",
+      accent2: "#ec4899",
+      gradient: "radial-gradient(circle at 50% 20%, rgba(245, 158, 11, 0.34), rgba(34, 12, 42, 0.94) 68%, #070512 100%)",
+      liveGreetSi: "\u0d85\u0db4\u0dd2 \u0dc3\u0dad\u0dd4\u0dbb\u0db1\u0dca \u0dc0\u0d9c\u0dda \u0d9c\u0dd0\u0da7\u0dd4\u0dab\u0dda, \u0d94\u0db6\u0da7 \u0d86\u0daf\u0dbb\u0dda \u0d9a\u0dbb\u0db1\u0dca\u0db1 \u0db8\u0d9c\u0dda \u0dc4\u0dd2\u0dad \u0db6\u0dba \u0dc0\u0dd4\u0dab\u0dd4 \u0db1\u0dd2\u0dc3\u0dba\u0dd2.",
+      liveGreetEn: "We fought like enemies only because falling for you terrified me."
+    },
+    {
+      id: "o_positive",
+      matchKeys: ["o positive", "o+", "o_positive", "badulla"],
+      icon: "\ud83e\ude78",
+      nameSi: "O+ (\u0db6\u0daf\u0dd4\u0dbd\u0dca\u0dbd)",
+      nameEn: "O Positive",
+      seriesSi: "O+",
+      seriesEn: "O Positive",
+      sceneSi: "\u0db6\u0daf\u0dd4\u0dbd\u0dca\u0dbd\u0dda \u0dc3\u0dd3\u0dad\u0dbd \u0db8\u0dd3\u0daf\u0dd4\u0db8\u0dca \u0d9a\u0db3\u0dd4\u0d9a\u0dbb\u0dba",
+      sceneEn: "Misty Badulla Hills",
+      weather: "rain",
+      accent: "#fb7185",
+      accent2: "#38bdf8",
+      gradient: "radial-gradient(circle at 50% 20%, rgba(251, 113, 133, 0.34), rgba(18, 22, 46, 0.94) 68%, #070614 100%)",
+      liveGreetSi: "\u0d85\u0db4\u0dd2 \u0d91\u0d9a \u0dc0\u0da0\u0db1\u0dba\u0d9a\u0dca\u0dc0\u0dad\u0dca \u0d9a\u0dad\u0dcf \u0d9a\u0dbb\u0db1\u0dca\u0db1 \u0d9a\u0dbd\u0dd2\u0db1\u0dca, \u0daf\u0ddb\u0dc0\u0dba \u0d85\u0db4\u0dda \u0db1\u0db8\u0dca \u0db8\u0dd3\u0daf\u0dd4\u0db8\u0dda \u0dbd\u0dd2\u0dba\u0dbd\u0dcf \u0dad\u0dd2\u0db6\u0dd4\u0dab\u0dcf.",
+      liveGreetEn: "Fate wrote our names in the Badulla mist before we ever spoke a single word."
+    },
+    {
+      id: "black_tattoo",
+      matchKeys: ["black tattoo", "\u0d9a\u0dc5\u0dd4 \u0db4\u0dcf\u0da7 \u0da7\u0dd0\u0da7\u0dd6", "duruthu", "ayur"],
+      icon: "\ud83d\udda4",
+      nameSi: "\u0daf\u0dd4\u0dbb\u0dd4\u0dad\u0dd4 & \u0d85\u0dba\u0dd4\u0dbb\u0dca",
+      nameEn: "Duruthu & Ayur",
+      seriesSi: "\u0d9a\u0dc5\u0dd4 \u0db4\u0dcf\u0da7 \u0da7\u0dd0\u0da7\u0dd6",
+      seriesEn: "The Black Tattoo",
+      sceneSi: "\u0db8\u0db0\u0dca\u200d\u0dba\u0db8 \u0dbb\u0dcf\u0dad\u0dca\u200d\u0dbb\u0dd3 \u0da7\u0dd0\u0da7\u0dd6 \u0d9a\u0dbd\u0dcf\u0d9c\u0dcf\u0dbb\u0dba",
+      sceneEn: "Midnight Ink Studio",
+      weather: "lanterns",
+      accent: "#c084fc",
+      accent2: "#f43f5e",
+      gradient: "radial-gradient(circle at 50% 20%, rgba(192, 132, 252, 0.34), rgba(16, 10, 30, 0.95) 68%, #05040c 100%)",
+      liveGreetSi: "\u0dc3\u0db8\u0dc4\u0dbb \u0db8\u0dad\u0d9a\u0dba\u0db1\u0dca \u0dc3\u0db8\u0dda \u0d87\u0db3\u0dd4\u0dab\u0dd4 \u0da7\u0dd0\u0da7\u0dd6 \u0d91\u0d9a\u0d9a\u0da7\u0dad\u0dca \u0dc0\u0da9\u0dcf \u0d9c\u0dd0\u0db9\u0dd4\u0dbb\u0dd2\u0db1\u0dca \u0dc4\u0daf\u0dc0\u0dad\u0dda \u0dbb\u0dd0\u0db3\u0dd9\u0db1\u0dc0\u0dcf.",
+      liveGreetEn: "Some memories are inked deeper than skin ? they stay in the heart forever."
     },
     {
       id: "hanthane_kavindu",
       matchKeys: ["hanthane", "hanthani", "\u0dc4\u0db1\u0dca\u0dad\u0dcf\u0db1\u0dda", "kavindu"],
       icon: "\ud83c\udf27\ufe0f",
-      nameSi: "\u0d9a\u0dc0\u0dd2\u0db3\u0dd4",
-      nameEn: "Kavindu",
+      nameSi: "\u0d9a\u0dc0\u0dd2\u0db3\u0dd4 (\u0dc4\u0db1\u0dca\u0dad\u0dcf\u0db1)",
+      nameEn: "Kavindu (Hanthane)",
       seriesSi: "\u0dc4\u0db1\u0dca\u0dad\u0dcf\u0db1\u0dda \u0db1\u0ddc\u0db1\u0dd2\u0db8\u0dd2 \u0dc0\u0dd0\u0dc3\u0dca\u0dc3",
       seriesEn: "Hanthane Nonimi Wessa",
       sceneSi: "\u0db4\u0dda\u0dbb\u0dcf\u0daf\u0dd9\u0dab\u0dd2\u0dba\u0dda \u0dc0\u0dd0\u0dc3\u0dd2 \u0db6\u0dc3\u0dca \u0db1\u0dd0\u0dc0\u0dad\u0dd4\u0db8",
@@ -373,93 +319,134 @@
       accent2: "#38bdf8",
       gradient: "radial-gradient(circle at 50% 20%, rgba(244, 114, 182, 0.34), rgba(20, 14, 46, 0.94) 68%, #080614 100%)",
       liveGreetSi: "\u0dc4\u0db1\u0dca\u0dad\u0dcf\u0db1\u0dda \u0dc0\u0dd0\u0dc3\u0dca\u0dc3 \u0dc0\u0dc4\u0dd2\u0db1 \u0dc4\u0dd0\u0db8 \u0dc4\u0dd0\u0db1\u0dca\u0daf\u0dd1\u0dc0\u0d9a\u0db8 \u0db8\u0da7 \u0db8\u0dad\u0d9a\u0dca \u0dc0\u0dd9\u0db1\u0dca\u0db1\u0dda \u0d94\u0dba\u0dcf\u0dc0 \u0dc0\u0dd2\u0dad\u0dbb\u0dba\u0dd2.",
-      liveGreetEn: "Every evening the rain falls over Hanthane, you're the only person my heart calls for.",
-      reactions: {
-        hand: {
-          mood: "blush", bpm: 105, xp: 12,
-          si: "\u0d9a\u0dc0\u0dd2\u0db3\u0dd4 \u0dbd\u0dd0\u0da2\u0dca\u0da2\u0dcf\u0dc0\u0dd9\u0db1\u0dca \u0dc3\u0dd2\u0db1\u0dcf\u0dc3\u0dd3 \u0d94\u0db6\u0dda \u0d85\u0dad \u0d94\u0dc4\u0dd4\u0d9c\u0dda \u0da2\u0dd0\u0d9a\u0da7\u0dca \u0dc3\u0dcf\u0d9a\u0dca\u0d9a\u0dd4\u0dc0\u0da7 \u0daf\u0db8\u0dba\u0dd2. \"\u0d85\u0dad\u0dca \u0dc3\u0dd3\u0dad\u0dbd \u0dc0\u0dd9\u0dbd\u0dcf \u0db1\u0dda...\"",
-          en: "Kavindu blushes and tucks your hand inside his warm coat pocket. \"Your fingers are freezing...\""
-        },
-        tea: {
-          mood: "warm", bpm: 88, xp: 10,
-          si: "\"\u0dc4\u0db1\u0dca\u0dad\u0dcf\u0db1\u0dda \u0dc3\u0dd3\u0dad\u0dbd\u0da7 \u0d8b\u0dab\u0dd4 \u0dad\u0dda \u0d9a\u0ddd\u0db4\u0dca\u0db4\u0dba\u0d9a\u0dca \u0dc0\u0d9c\u0dda \u0d94\u0dba\u0dcf\u0d9c\u0dda \u0dc4\u0dd2\u0db1\u0dcf\u0dc0.\"",
-          en: "\"Your smile warms up this chilly Kandy evening better than hot tea.\""
-        },
-        secret: {
-          mood: "soft", bpm: 110, xp: 14,
-          si: "\"\u0db8\u0d9c\u0dda \u0d9a\u0dc0\u0dd2 \u0db4\u0ddc\u0dad\u0dda \u0dc4\u0dd0\u0db8 \u0db4\u0dd2\u0da7\u0dd4\u0dc0\u0d9a\u0db8 \u0dbd\u0dd2\u0dba\u0dc0\u0dd4\u0dab\u0dda \u0d94\u0dba\u0dcf \u0d9c\u0dd0\u0db1 \u0dc0\u0dd2\u0dad\u0dbb\u0dba\u0dd2.\"",
-          en: "\"Every single poem in my notebook was secretly written about you.\""
-        },
-        rose: {
-          mood: "blush", bpm: 120, xp: 30,
-          si: "\u0d9a\u0dc0\u0dd2\u0db3\u0dd4 \u0dbb\u0ddd\u0dc3 \u0db8\u0dbd \u0db4\u0ddc\u0dad \u0d85\u0dc3\u0dca\u0dc3\u0dda \u0db4\u0dbb\u0dd2\u0dc3\u0dca\u0dc3\u0db8\u0dd2\u0db1\u0dca \u0dad\u0db6\u0dba\u0dd2. \"\u0db8\u0dda\u0d9a \u0dc3\u0daf\u0dc4\u0da7\u0db8 \u0db8\u0d9c\u0dda \u0dc5\u0d9f \u0dad\u0dd2\u0dba\u0dd9\u0dba\u0dd2.\"",
-          en: "Kavindu carefully presses the rose inside his journal. \"I'll keep this forever.\""
-        }
-      },
-      scenes: [
-        {
-          mood: "warm", bpm: 84,
-          textSi: "\u0dc4\u0dd0\u0db1\u0dca\u0daf\u0dd1 6:40 \u0dba\u0dd2. \u0db4\u0dda\u0dbb\u0dcf\u0daf\u0dd9\u0dab\u0dd2\u0dba\u0dda \u0db6\u0dc3\u0dca \u0db1\u0dd0\u0dc0\u0dad\u0dd4\u0db8\u0dda \u0dc0\u0dd0\u0dc3\u0dca\u0dc3 \u0db1\u0dd2\u0dc3\u0dcf \u0dc4\u0dd2\u0dbb\u0dc0\u0dd3 \u0dc3\u0dd2\u0da7\u0dd2\u0db1 \u0d9a\u0dc0\u0dd2\u0db3\u0dd4 \u0d94\u0db6\u0da7 \u0d9a\u0dc5\u0dd4 \u0d9a\u0dd4\u0da9\u0dba \u0daf\u0dd2\u0d9c\u0dd4 \u0d9a\u0dbb\u0dba\u0dd2. \"\u0d85\u0db1\u0dca\u0dad\u0dd2\u0db8 \u0db6\u0dc3\u0dca \u0d91\u0d9a\u0dad\u0dca \u0d9c\u0dd2\u0dba\u0dcf... \u0d85\u0db4\u0dd2 \u0d91\u0d9a\u0da7 \u0db4\u0dba\u0dd2\u0db1\u0dca \u0dba\u0db8\u0dd4\u0daf?\"",
-          textEn: "6:40 PM. Trapped by sudden rain at the Peradeniya bus stop, Kavindu holds out a single black umbrella. \"The last bus just left... walk with me?\"",
-          choices: [
-            { si: "\"\u0d94\u0dba\u0dcf \u0d91\u0d9a\u0dca\u0d9a \u0dc0\u0dd0\u0dc3\u0dca\u0dc3\u0dda \u0d87\u0dc0\u0dd2\u0daf\u0dd2\u0db1\u0dca\u0db1 \u0db8\u0db8 \u0d9a\u0dd0\u0db8\u0dad\u0dd2\u0dba\u0dd2.\"", en: "\"Walking in the rain with you sounds perfect.\"", pts: 30, mood: "warm" },
-            { si: "\u0d9a\u0dd4\u0da9\u0dba \u0dba\u0da7\u0da7 \u0db4\u0dd0\u0db1 \u0d94\u0dc4\u0dd4\u0d9c\u0dda \u0d85\u0dad \u0d85\u0dbd\u0dca\u0dbd\u0dcf \u0d9c\u0db1\u0dca\u0db1.", en: "Step under the umbrella and loop your arm through his.", pts: 35, mood: "blush" },
-            { si: "\"\u0dad\u0dc0 \u0da7\u0dd2\u0d9a\u0d9a\u0dca \u0db8\u0dd9\u0dad\u0db1 \u0d89\u0db3\u0dbd\u0dcf \u0dc0\u0dd0\u0dc3\u0dca\u0dc3 \u0db6\u0dbd\u0db8\u0dd4.\"", en: "\"Let's sit here a little longer and watch the rain.\"", pts: 25, mood: "soft" }
-          ]
-        },
-        {
-          mood: "blush", bpm: 102,
-          textSi: "\u0db8\u0dcf\u0dbb \u0d9c\u0dc3\u0dca \u0dba\u0da7\u0dd2\u0db1\u0dca \u0d87\u0dc0\u0dd2\u0daf\u0dd2\u0db1 \u0d85\u0dad\u0dbb \u0d9a\u0dc0\u0dd2\u0db3\u0dd4 \u0db1\u0dc0\u0dad\u0dd3 \u0d94\u0db6 \u0daf\u0dd9\u0dc3 \u0db6\u0dbd\u0dba\u0dd2. \u0dc0\u0dd3\u0daf\u0dd2 \u0db4\u0dc4\u0db1\u0dca \u0d91\u0dc5\u0dd2\u0dba \u0d94\u0dc4\u0dd4\u0d9c\u0dda \u0d87\u0dc3\u0dca\u0dc0\u0dbd \u0daf\u0dd2\u0dc5\u0dd2\u0dc3\u0dd9\u0dba\u0dd2. \"\u0d94\u0dba\u0dcf \u0daf\u0db1\u0dca\u0db1\u0dc0\u0daf... \u0db8\u0db8 \u0d85\u0daf \u0d94\u0dba\u0dcf \u0d91\u0db1\u0d9a\u0db8\u0dca \u0dc4\u0dd2\u0dad\u0dcf\u0db8\u0dad\u0dcf\u0db8 \u0db6\u0dc3\u0dca \u0d91\u0d9a \u0db8\u0d9f\u0dc4\u0dd0\u0dbb\u0d9c\u0dad\u0dca\u0dad\u0dcf.\"",
-          textEn: "Under the golden streetlamps along the tree-lined road, Kavindu stops and confesses softly: \"Truth is... I missed the bus on purpose just to walk with you.\"",
-          choices: [
-            { si: "\"\u0db8\u0db8\u0dad\u0dca \u0db6\u0dbd\u0dcf\u0d9c\u0dd9\u0db1 \u0dc4\u0dd2\u0da7\u0dd2\u0dba\u0dda \u0d94\u0dba\u0dcf \u0d91\u0d9a\u0dca\u0d9a \u0dad\u0db1\u0dd2\u0dc0\u0dd9\u0db1\u0dca\u0db1.\"", en: "\"I was hoping to be alone with you too.\"", pts: 35, mood: "blush" },
-            { si: "\u0dc3\u0dd2\u0db1\u0dcf\u0dc3\u0dd9\u0db8\u0dd2\u0db1\u0dca \u0d94\u0dc4\u0dd4\u0d9c\u0dda \u0d9a\u0db8\u0dca\u0db8\u0dd4\u0dbd \u0dc3\u0dd2\u0db4\u0d9c\u0db1\u0dca\u0db1.", en: "Smile and press a soft kiss to his cheek.", pts: 35, mood: "warm" },
-            { si: "\"\u0d92\u0d9a \u0d9a\u0dd2\u0dba\u0db1\u0dca\u0db1 \u0db8\u0dd9\u0da0\u0dca\u0da0\u0dbb \u0d9a\u0dbd\u0dca \u0d9c\u0dad\u0dca\u0dad\u0dda \u0d87\u0dba\u0dd2?\"", en: "\"What took you so long to tell me?\"", pts: 25, mood: "soft" }
-          ]
-        },
-        {
-          mood: "soft", bpm: 118,
-          textSi: "\u0d94\u0db6 \u0daf\u0dd9\u0daf\u0dd9\u0db1\u0dcf \u0db1\u0dd0\u0dc0\u0dad\u0dd4\u0db8 \u0d85\u0dc3\u0dbd \u0d9a\u0dd4\u0da9\u0dcf \u0dad\u0dda \u0d9a\u0da9\u0dba \u0dc5\u0d9f \u0db1\u0dc0\u0dad\u0dd2\u0dba\u0dd2. \u0d9a\u0dc0\u0dd2\u0db3\u0dd4 \u0d94\u0db6\u0dda \u0d85\u0dad\u0dca \u0daf\u0dd9\u0d9a\u0db8 \u0d85\u0dbd\u0dca\u0dbd\u0dcf \u0d9c\u0db1\u0dd2\u0dba\u0dd2: \"\u0dc4\u0db1\u0dca\u0dad\u0dcf\u0db1\u0dda \u0dc0\u0dd0\u0dc3\u0dca\u0dc3 \u0db1\u0dc0\u0dad\u0dd2\u0db1\u0dca\u0db1\u0dda \u0db1\u0dd0\u0dad\u0dd2 \u0dc0\u0dd4\u0dab\u0dad\u0dca, \u0db8\u0d9c\u0dda \u0d85\u0dad \u0d85\u0dbd\u0dca\u0dbd\u0d9c\u0dd9\u0db1 \u0dc4\u0dd0\u0db8\u0daf\u0dcf\u0db8 \u0d89\u0db1\u0dca\u0db1\u0dc0\u0daf?\"",
-          textEn: "Pausing outside the glowing tea shop, Kavindu takes both of your hands. \"Even if the Hanthane rain never stops, will you keep holding my hand?\"",
-          choices: [
-            { si: "\"\u0dc4\u0dd0\u0db8 \u0dc0\u0dd0\u0dc3\u0dca\u0dc3\u0d9a\u0db8 \u0d94\u0dba\u0dcf \u0dc5\u0d9f \u0d89\u0db1\u0dca\u0db1\u0db8\u0dca \u0d9a\u0dc0\u0dd2\u0db3\u0dd4.\"", en: "\"Through every rainy season, Kavindu.\"", pts: 35, mood: "warm" },
-            { si: "\u0d94\u0dc4\u0dd4\u0d9c\u0dda \u0daf\u0dd9\u0dad\u0ddc\u0dbd\u0dca \u0dc5\u0d9f\u0da7\u0db8 \u0dc5\u0d82 \u0dc0\u0dd9\u0db1\u0dca\u0db1.", en: "Step closer under the umbrella until your foreheads touch.", pts: 35, mood: "blush" },
-            { si: "\"\u0d89\u0dc3\u0dca\u0dc3\u0dd9\u0dbd\u0dca\u0dbd\u0dcf \u0d8b\u0dab\u0dd4 \u0dad\u0dda \u0db6\u0dd3\u0dbd\u0dcf \u0db4\u0ddc\u0dbb\u0ddc\u0db1\u0dca\u0daf\u0dd4 \u0dc0\u0dd9\u0db8\u0dd4!\"", en: "\"Promise me over two cups of hot ginger tea first!\"", pts: 25, mood: "warm" }
-          ]
-        }
-      ],
-      endings: {
-        high: {
-          id: "hanthane_soulmate",
-          titleSi: "\ud83c\udf27\ufe0f \u0db1\u0ddc\u0db1\u0dd2\u0db8\u0dd2 \u0dc0\u0dd0\u0dc3\u0dca\u0dc3\u0dda \u0d86\u0daf\u0dbb\u0dba (Soulmate)",
-          titleEn: "\ud83c\udf27\ufe0f Endless Rain Soulmates",
-          quoteSi: "\u0dc0\u0dd3\u0daf\u0dd2 \u0db4\u0dc4\u0db1\u0dca \u0d91\u0dc5\u0dd2\u0dba \u0dba\u0da7 \u0d9a\u0dc0\u0dd2\u0db3\u0dd4 \u0d94\u0db6\u0dc0 \u0dad\u0dd4\u0dbb\u0dd4\u0dbd\u0dd4 \u0d9a\u0dbb\u0d9c\u0db1\u0dd2\u0dba\u0dd2. \"\u0db8\u0dda \u0dc0\u0dd0\u0dc3\u0dca\u0dc3 \u0db8\u0da7 \u0daf\u0dd4\u0db1\u0dca\u0db1 \u0dbd\u0dc3\u0dca\u0dc3\u0db1\u0db8 \u0dad\u0dd1\u0d9c\u0dca\u0d9c \u0d94\u0dba\u0dcf.\"",
-          quoteEn: "Under the warm amber streetlight, Kavindu pulls you close. \"You're the sweetest gift this rain ever brought me.\""
-        },
-        mid: {
-          id: "hanthane_promise",
-          titleSi: "\u2615 \u0d8b\u0dab\u0dd4 \u0dad\u0dda \u0dc3\u0dc4 \u0db4\u0ddc\u0dbb\u0ddc\u0db1\u0dca\u0daf\u0dd4\u0dc0 (Warm Promise)",
-          titleEn: "\u2615 Midnight Tea & Poems",
-          quoteSi: "\u0d9a\u0dc0\u0dd2\u0db3\u0dd4 \u0d94\u0db6\u0dda \u0db1\u0db8 \u0dad\u0db8\u0db1\u0dca\u0d9c\u0dda \u0d9a\u0dc0\u0dd2 \u0db4\u0ddc\u0dad\u0dda \u0db8\u0dd4\u0dbd\u0dca \u0db4\u0dd2\u0da7\u0dd4\u0dc0\u0dda \u0dbd\u0dd2\u0dba\u0dba\u0dd2.",
-          quoteEn: "Kavindu writes your name across the very first page of his poetry notebook."
-        },
-        low: {
-          id: "hanthane_tension",
-          titleSi: "\ud83d\udc8c \u0dc3\u0dcf\u0d9a\u0dca\u0d9a\u0dd4\u0dc0\u0dda \u0dad\u0dd0\u0db6\u0dd6 \u0dbd\u0dd2\u0db4\u0dd2\u0dba (Secret Note)",
-          titleEn: "\ud83d\udc8c The Pocket Note",
-          quoteSi: "\u0d9c\u0dd9\u0daf\u0dbb \u0d9c\u0dd2\u0dba\u0dcf\u0db8 \u0d94\u0db6\u0dda \u0dc3\u0dcf\u0d9a\u0dca\u0d9a\u0dd4\u0dc0\u0dda \u0db4\u0dd4\u0d82\u0da0\u0dd2 \u0d9a\u0dc0\u0dd2\u0dba\u0d9a\u0dca \u0dc4\u0db8\u0dd4\u0dc0\u0dd9\u0dba\u0dd2: \"\u0dc4\u0dd9\u0da7\u0dad\u0dca \u0d9a\u0dd4\u0da9\u0dba \u0d85\u0db8\u0dad\u0d9a \u0d9a\u0dbb\u0db1\u0dca\u0db1.\"",
-          quoteEn: "Later that night you find a folded note in your pocket: \"Forget your umbrella tomorrow too.\""
-        }
-      }
+      liveGreetEn: "Every evening the rain falls over Hanthane, you're the only person my heart calls for."
     }
   ];
 
+  // ---------------- Dynamic Story & Reaction Builder for Every Drama ----------------
+  const PALETTES = [
+    { weather: "rain", icon: "\ud83c\udf27\ufe0f", accent: "#f472b6", accent2: "#38bdf8", gradient: "radial-gradient(circle at 50% 20%, rgba(244, 114, 182, 0.34), rgba(20, 14, 46, 0.94) 68%, #080614 100%)" },
+    { weather: "embers", icon: "\u2728", accent: "#34d399", accent2: "#a855f7", gradient: "radial-gradient(circle at 50% 20%, rgba(52, 211, 153, 0.34), rgba(22, 10, 44, 0.94) 68%, #070512 100%)" },
+    { weather: "lanterns", icon: "\ud83c\udf19", accent: "#fbbf24", accent2: "#ec4899", gradient: "radial-gradient(circle at 50% 18%, rgba(251, 191, 36, 0.34), rgba(38, 14, 48, 0.94) 68%, #090514 100%)" },
+    { weather: "storm", icon: "\u26a1", accent: "#38bdf8", accent2: "#a855f7", gradient: "radial-gradient(circle at 50% 22%, rgba(56, 189, 248, 0.34), rgba(16, 18, 44, 0.94) 68%, #060814 100%)" }
+  ];
+
+  function slugId(raw) {
+    return String(raw || "drama")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9\u0d80-\u0dff]+/g, "_")
+      .replace(/^_|_$/g, "")
+      .slice(0, 48) || "drama";
+  }
+
+  function buildDefaultReactions(nameSi, nameEn) {
+    return {
+      hand: {
+        mood: "blush", bpm: 106, xp: 12,
+        si: `${nameSi} \u0d94\u0db6\u0dda \u0d85\u0dad \u0dad\u0daf\u0dd2\u0db1\u0dca \u0d85\u0dbd\u0dca\u0dbd\u0dcf \u0d9c\u0db1\u0dd2\u0dba\u0dd2. "\u0db8\u0dda \u0dbb\u0dd1 \u0db8\u0d9c\u0dda \u0d85\u0dad \u0d85\u0dad\u0dc4\u0dbb\u0dd2\u0db1\u0dca\u0db1 \u0d91\u0db4\u0dcf..."`,
+        en: `${nameEn} laces his fingers gently through yours. "Don't let go of my hand tonight..."`
+      },
+      tea: {
+        mood: "warm", bpm: 88, xp: 10,
+        si: `${nameSi} \u0dc3\u0dd2\u0dc4\u0dd2\u0db1\u0dca \u0dc3\u0dd2\u0db1\u0dc4\u0dc0\u0d9a\u0dd2\u0db1\u0dca \u0d8b\u0dab\u0dd4 \u0dad\u0dda \u0d9a\u0ddd\u0db4\u0dca\u0db4\u0dba \u0d9c\u0db1\u0dd2\u0dba\u0dd2. "\u0d94\u0dba\u0dcf \u0dc5\u0d9f \u0d89\u0db1\u0dca\u0db1\u0d9a\u0ddc\u0da7 \u0db8\u0d9c\u0dda \u0dc4\u0dd2\u0dad \u0db1\u0dd2\u0dc0\u0dd9\u0db1\u0dc0\u0dcf."`,
+        en: `${nameEn} smiles softly as he takes the warm cup. "Everything feels calmer when you're here."`
+      },
+      secret: {
+        mood: "soft", bpm: 112, xp: 14,
+        si: `${nameSi} \u0d94\u0db6 \u0dc5\u0d9f\u0da7 \u0db1\u0dd0\u0db9\u0dd4\u0dbb\u0dd4 \u0dc0\u0dd9\u0dba\u0dd2. "\u0d85\u0db4\u0dd2 \u0daf\u0dd9\u0db1\u0dca\u0db1\u0da7 \u0dc0\u0dd2\u0dad\u0dbb\u0d9a\u0dca \u0d85\u0dba\u0dd2\u0dad\u0dd2 \u0dbb\u0dc4\u0dc3 \u0db8\u0db8 \u0dc4\u0daf\u0dc0\u0dad\u0dda \u0dbb\u0d9a\u0dd2\u0db1\u0dca\u0db1\u0db8\u0dca."`,
+        en: `${nameEn} leans close, voice dropping to a whisper. "I'll keep our secret locked in my heart."`
+      },
+      rose: {
+        mood: "intense", bpm: 120, xp: 30,
+        si: `${nameSi} \u0dbb\u0ddd\u0dc3 \u0db8\u0dbd \u0daf\u0dd9\u0dc3 \u0d86\u0daf\u0dbb\u0dba\u0dd9\u0db1\u0dca \u0db6\u0dbd\u0dba\u0dd2. "\u0db8\u0dda \u0d9a\u0dad\u0dcf\u0dc0\u0dda \u0dbd\u0dc3\u0dca\u0dc3\u0db1\u0db8 \u0db8\u0ddc\u0dc4\u0ddc\u0dad \u0d94\u0dba\u0dcf."`,
+        en: `${nameEn} holds the rose with glowing eyes. "You're the best chapter of my entire story."`
+      }
+    };
+  }
+
+  function buildDefaultScenes(ch) {
+    const sSi = ch.seriesSi || ch.nameSi;
+    const sEn = ch.seriesEn || ch.nameEn;
+    const nSi = ch.nameSi || sSi;
+    const nEn = ch.nameEn || sEn;
+    return [
+      {
+        mood: "warm", bpm: 86,
+        textSi: `\u0db8\u0db0\u0dca\u200d\u0dba\u0db8 \u0dbb\u0dcf\u0dad\u0dca\u200d\u0dbb\u0dd2\u0dba\u0dda ${sSi} \u0dbd\u0ddd\u0d9a\u0dba\u0dda \u0d94\u0db6 \u0dc4\u0db8\u0dd4\u0dc0\u0dd9\u0db1 ${nSi} \u0dc3\u0dd9\u0db8\u0dd2\u0db1\u0dca \u0dc4\u0dd0\u0dbb\u0dd3 \u0db6\u0dbd\u0dba\u0dd2. "\u0db8\u0dda \u0dbb\u0dd1 \u0db8\u0dcf\u0dc0 \u0dc4\u0ddc\u0dba\u0dcf\u0d9c\u0dd9\u0db1 \u0d86\u0dc0\u0dda \u0d87\u0dba\u0dd2?"`,
+        textEn: `Deep inside the midnight world of ${sEn}, ${nEn} turns slowly toward you. "Why did you come looking for me tonight?"`,
+        choices: [
+          { si: "\"\u0d94\u0dba\u0dcf\u0dc0 \u0dad\u0db1\u0dd2\u0dba\u0db8 \u0dad\u0dd2\u0dba\u0dbd\u0dcf \u0dba\u0db1\u0dca\u0db1 \u0db8\u0d9c\u0dda \u0dc4\u0dd2\u0dad \u0d89\u0da9 \u0daf\u0dd4\u0db1\u0dca\u0db1\u0dda \u0db1\u0dd1.\"", en: "\"My heart wouldn't let me leave you alone tonight.\"", pts: 30, mood: "soft" },
+          { si: "\u0dc0\u0da0\u0db1\u0dba\u0d9a\u0dca\u0dc0\u0dad\u0dca \u0db1\u0ddc\u0d9a\u0dd2\u0dba\u0dcf \u0dc5\u0d9f\u0da7 \u0d9c\u0dd2\u0dc4\u0dd2\u0db1\u0dca \u0d85\u0dad \u0d85\u0dbd\u0dca\u0dbd\u0dcf \u0d9c\u0db1\u0dca\u0db1.", en: "Say nothing ? step close and reach for his hand.", pts: 35, mood: "blush" },
+          { si: "\"\u0d85\u0db4\u0dd2 \u0daf\u0dd9\u0db1\u0dca\u0db1\u0da7 \u0d9a\u0dad\u0dcf \u0d9a\u0dbb\u0db1\u0dca\u0db1 \u0d9c\u0ddc\u0da9\u0d9a\u0dca \u0daf\u0dda\u0dc0\u0dbd\u0dca \u0dad\u0dd2\u0dba\u0dd9\u0db1\u0dc0\u0dcf.\"", en: "\"There's still so much left unsaid between us.\"", pts: 20, mood: "intense" }
+        ]
+      },
+      {
+        mood: "blush", bpm: 104,
+        textSi: `${nSi} \u0d94\u0db6 \u0dc5\u0d9f\u0da7 \u0db4\u0dd2\u0dba\u0dc0\u0dbb\u0d9a\u0dca \u0dad\u0db6\u0dba\u0dd2. "\u0dc4\u0dd0\u0db8\u0ddd\u0db8 \u0d85\u0db4\u0dda \u0d9a\u0dad\u0dcf\u0dc0 \u0daf\u0dd2\u0dc4\u0dcf \u0db6\u0dbd\u0dcf\u0d9c\u0dd9\u0db1 \u0dc4\u0dd2\u0da7\u0dd2\u0dba\u0dad\u0dca, \u0db8\u0d9c\u0dda \u0dc4\u0daf\u0dc0\u0dad \u0dad\u0ddd\u0dbb\u0d9c\u0dad\u0dca\u0dad\u0dda \u0d94\u0dba\u0dcf\u0dc0 \u0dc0\u0dd2\u0dad\u0dbb\u0dba\u0dd2..."`,
+        textEn: `${nEn} takes a quiet step closer. "Even with the whole world watching our story, my heart only ever chose you..."`,
+        choices: [
+          { si: "\"\u0db8\u0d9c\u0dda \u0dc4\u0daf\u0dc0\u0dad\u0dad\u0dca \u0d94\u0dba\u0dcf\u0dc0 \u0dad\u0ddd\u0dbb\u0d9c\u0dad\u0dca\u0dad\u0dcf.\"", en: "\"And my heart chose you right back.\"", pts: 35, mood: "warm" },
+          { si: "\u0d94\u0dc4\u0dd4\u0d9c\u0dda \u0d87\u0dc3\u0dca \u0daf\u0dd9\u0dc3 \u0d91\u0d9a \u0d91\u0dbd\u0dca\u0dbd\u0dda \u0db6\u0dbd\u0dcf \u0dc3\u0dd2\u0db1\u0dcf\u0dc3\u0dd9\u0db1\u0dca\u0db1.", en: "Hold his gaze steadily and smile.", pts: 30, mood: "blush" },
+          { si: "\"\u0d85\u0db4\u0dd2 \u0d9a\u0dcf\u0da7\u0dc0\u0dad\u0dca \u0db6\u0dba \u0dc0\u0dd9\u0db1\u0dca\u0db1 \u0d95\u0db1\u0dda \u0db1\u0dd1.\"", en: "\"We don't need to be afraid of anyone.\"", pts: 25, mood: "intense" }
+        ]
+      },
+      {
+        mood: "intense", bpm: 118,
+        textSi: `\u0dbb\u0dcf\u0dad\u0dca\u200d\u0dbb\u0dd3 \u0dc3\u0dd4\u0dc5\u0d9f \u0db8\u0dd0\u0daf ${nSi} \u0d94\u0db6\u0dda \u0d85\u0dad \u0d94\u0dc4\u0dd4\u0d9c\u0dda \u0dc4\u0daf\u0dc0\u0dad \u0db8\u0dad \u0dad\u0db6\u0dba\u0dd2. "\u0d85\u0daf \u0dbb\u0dd1 \u0db8\u0d9c\u0dda \u0dc5\u0d9f \u0db1\u0dc0\u0dad\u0dd2\u0db1\u0dc0\u0daf?"`,
+        textEn: `Under the quiet night sky, ${nEn} presses your palm over his racing heart. "Will you stay with me tonight?"`,
+        choices: [
+          { si: "\"\u0dc4\u0dd0\u0db8\u0daf\u0dcf\u0db8 \u0d94\u0dba\u0dcf \u0dc5\u0d9f \u0d89\u0db1\u0dca\u0db1\u0db8\u0dca...\"", en: "\"Always...\" (Step into his arms)", pts: 35, mood: "soft" },
+          { si: "\u0d94\u0dc4\u0dd4\u0d9c\u0dda \u0d9a\u0db8\u0dca\u0db8\u0dd4\u0dbd \u0dc3\u0dd9\u0db8\u0dd2\u0db1\u0dca \u0dc3\u0dca\u0db4\u0dbb\u0dca\u0dc1 \u0d9a\u0dbb\u0db1\u0dca\u0db1.", en: "Brush your fingers softly across his cheek.", pts: 30, mood: "blush" },
+          { si: "\"\u0d85\u0db4\u0dda \u0d9a\u0dad\u0dcf\u0dc0 \u0daf\u0dd0\u0db1\u0dca \u0dad\u0db8\u0dba\u0dd2 \u0db4\u0da7\u0db1\u0dca \u0d9c\u0dad\u0dca\u0dad\u0dda.\"", en: "\"Our story is only just beginning.\"", pts: 25, mood: "warm" }
+        ]
+      }
+    ];
+  }
+
+  function buildDefaultEndings(ch) {
+    const sSi = ch.seriesSi || ch.nameSi;
+    const sEn = ch.seriesEn || ch.nameEn;
+    return {
+      high: {
+        id: `${ch.id}_soulmate`,
+        titleSi: `\ud83d\udc96 ${sSi} \u2022 \u0dc4\u0daf\u0dc0\u0dad\u0dda \u0db6\u0dd0\u0db3\u0dd3\u0db8 (Soulmate)`,
+        titleEn: `\ud83d\udc96 ${sEn} \u2022 Soulmate Ending`,
+        quoteSi: `"\u0db8\u0dda \u0dbd\u0ddd\u0d9a\u0dba\u0dda \u0db8\u0da7 \u0dbd\u0dd0\u0db6\u0dd4\u0dab\u0dd4 \u0dc0\u0da7\u0dd2\u0db1\u0dcf\u0db8 \u0dad\u0dd1\u0d9c\u0dca\u0d9c \u0d94\u0dba\u0dcf \u0dc0\u0dd2\u0dad\u0dbb\u0dba\u0dd2."`,
+        quoteEn: `"In every version of ${sEn}, my heart always finds its way back to you."`
+      },
+      mid: {
+        id: `${ch.id}_promise`,
+        titleSi: `\ud83c\udf19 ${sSi} \u2022 \u0dbb\u0dc4\u0dc3\u0dca \u0db4\u0ddc\u0dbb\u0ddc\u0db1\u0dca\u0daf\u0dd4\u0dc0`,
+        titleEn: `\ud83c\udf19 ${sEn} \u2022 Midnight Promise`,
+        quoteSi: `"\u0d85\u0daf \u0dbb\u0dd1 \u0d85\u0db4\u0dd2 \u0daf\u0dd9\u0db1\u0dca\u0db1\u0da7 \u0dc0\u0dd2\u0dad\u0dbb\u0d9a\u0dca \u0d85\u0dba\u0dd2\u0dad\u0dd2 \u0db8\u0dad\u0d9a\u0dba\u0d9a\u0dca."`,
+        quoteEn: `"Tonight is a promise that belongs only to the two of us."`
+      },
+      low: {
+        id: `${ch.id}_tension`,
+        titleSi: `\u26a1 ${sSi} \u2022 \u0db1\u0ddc\u0d9a\u0dd2\u0dba\u0dd6 \u0d86\u0daf\u0dbb\u0dba`,
+        titleEn: `\u26a1 ${sEn} \u2022 Unspoken Spark`,
+        quoteSi: `"\u0dc4\u0dd9\u0da7 \u0dbb\u0dd1\u0dad\u0dca \u0d91\u0db1\u0dca\u0db1... \u0d85\u0db4\u0dda \u0d9a\u0dad\u0dcf\u0dc0 \u0dad\u0dc0\u0db8 \u0d89\u0dc0\u0dbb \u0db1\u0dd1."`,
+        quoteEn: `"Come back tomorrow night... our story is far from over."`
+      }
+    };
+  }
+
+  function hydrateCharacter(raw) {
+    const c = Object.assign({}, raw);
+    if (!c.reactions) c.reactions = buildDefaultReactions(c.nameSi || c.seriesSi, c.nameEn || c.seriesEn);
+    if (!Array.isArray(c.scenes) || !c.scenes.length) c.scenes = buildDefaultScenes(c);
+    if (!c.endings) c.endings = buildDefaultEndings(c);
+    return c;
+  }
+
   // ---------------- State & Unified Viewer Identity ----------------
   let saveState = { crystals: 30, lastCheckin: "", bonds: {}, memories: {} };
+  let cloudOverrides = {};
   let trailerCache = null;
   let modalEl = null;
-  let activeChar = CHARACTERS[0];
-  let activeTab = "story"; // story | live | mem
+  let activeChar = hydrateCharacter(BASE_CHARACTERS[0]);
+  let activeTab = "story"; // story | live | mem | admin
   let sceneIdx = 0;
   let routeScore = 0;
   let currentMood = "warm";
@@ -472,7 +459,6 @@
   let soundOn = false;
   let audioCtx = null;
   let audioNodes = [];
-  let heartInterval = null;
 
   function isSi() {
     try {
@@ -522,6 +508,158 @@
     return g;
   }
 
+  function isAdminViewer() {
+    return Number(getUid()) === ADMIN_ID;
+  }
+
+  // ---------------- Auto-Discover EVERY Drama in the App ----------------
+  function harvestAppDramas() {
+    const discovered = [];
+    const seen = new Set();
+
+    const addCandidate = (titleEn, titleSi, posterUrl) => {
+      const en = String(titleEn || "").trim();
+      const si = String(titleSi || "").trim();
+      const hay = `${en} ${si}`.toLowerCase();
+      if (!en && !si) return;
+      if (/coming soon|new original series|\u0db1\u0dc0 \u0d9a\u0dad\u0dcf \u0db8\u0dcf\u0dbd\u0dcf\u0dc0|join vip|episode\s*\d+/i.test(hay)) return;
+      const k = slugId(en || si);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      discovered.push({ id: k, titleEn: en || si, titleSi: si || en, posterUrl: posterUrl || "" });
+    };
+
+    // 1. Check JS DRAMAS / HH_CUSTOM_DRAMAS arrays if globally readable
+    const lists = [];
+    try { if (typeof DRAMAS !== "undefined" && Array.isArray(DRAMAS)) lists.push(DRAMAS); } catch (e) {}
+    if (Array.isArray(window.DRAMAS)) lists.push(window.DRAMAS);
+    if (Array.isArray(window.HH_CUSTOM_DRAMAS)) lists.push(window.HH_CUSTOM_DRAMAS);
+    lists.forEach((arr) => {
+      arr.forEach((d) => {
+        if (!d || typeof d !== "object") return;
+        addCandidate(d.titleEn, d.titleSi, d.posterUrl || d.slideUrl || "");
+      });
+    });
+
+    // 2. Harvest live DOM drama cards (#drama-grid & short dramas) so 100% of visible dramas appear
+    document.querySelectorAll("#drama-grid > *, #hh-short-dramas-section .hh-sd-card").forEach((card) => {
+      if (card.classList.contains("empty-search")) return;
+      const img = card.querySelector("img");
+      const poster = img && img.src && !img.src.startsWith("data:") ? img.src : "";
+      let tEn = "";
+      let tSi = "";
+      card.querySelectorAll("h2, h3, h4, .drama-title, .card-title, .hh-sd-title, div, span").forEach((el) => {
+        if (el.children.length > 0) return;
+        const txt = (el.textContent || "").trim();
+        if (!txt || txt.length < 2 || txt.length > 56) return;
+        if (/^(?:vip|free|18\+|new|ongoing|completed|watch|play|\d+\s*ep|season|s\d+)/i.test(txt)) return;
+        if (/^[\u2764\ud83d\udc41\ud83d\udd25\u2b50\d\s.,KM+-]+$/.test(txt)) return;
+        if (!tSi && /[\u0D80-\u0DFF]/.test(txt)) tSi = txt;
+        if (!tEn && /[A-Za-z]{2,}/.test(txt) && !/episode|chapter|coming soon/i.test(txt)) tEn = txt;
+      });
+      if (tEn || tSi) addCandidate(tEn, tSi, poster);
+    });
+
+    return discovered;
+  }
+
+  function applyCloudOverride(baseChar, ov) {
+    if (!ov || typeof ov !== "object") return baseChar;
+    const merged = Object.assign({}, baseChar);
+    ["nameSi", "nameEn", "seriesSi", "seriesEn", "sceneSi", "sceneEn", "weather", "icon", "accent", "accent2", "posterUrl", "videoUrl", "trailerFileId", "liveGreetSi", "liveGreetEn"].forEach((k) => {
+      if (ov[k] !== undefined && ov[k] !== null && String(ov[k]).trim() !== "") {
+        merged[k] = ov[k];
+      }
+    });
+    if (ov.hidden === true) merged.hidden = true;
+    if (ov.pinned === true) merged.pinned = true;
+    if (Array.isArray(ov.scenes) && ov.scenes.length) {
+      merged.scenes = ov.scenes;
+    } else if (ov.scene1TextSi || ov.scene1TextEn) {
+      const cloned = (merged.scenes || []).map((s) => Object.assign({}, s, { choices: (s.choices || []).map((c) => Object.assign({}, c)) }));
+      if (cloned[0]) {
+        if (ov.scene1TextSi) cloned[0].textSi = ov.scene1TextSi;
+        if (ov.scene1TextEn) cloned[0].textEn = ov.scene1TextEn;
+        [0, 1, 2].forEach((ci) => {
+          if (cloned[0].choices[ci]) {
+            if (ov[`scene1Choice${ci + 1}Si`]) cloned[0].choices[ci].si = ov[`scene1Choice${ci + 1}Si`];
+            if (ov[`scene1Choice${ci + 1}En`]) cloned[0].choices[ci].en = ov[`scene1Choice${ci + 1}En`];
+          }
+        });
+      }
+      merged.scenes = cloned;
+    }
+    return merged;
+  }
+
+  function getCharactersList(includeHidden) {
+    const out = BASE_CHARACTERS.map((c) => hydrateCharacter(c));
+    const appDramas = harvestAppDramas();
+
+    let palIdx = 0;
+    appDramas.forEach((d) => {
+      const hay = `${d.id} ${d.titleEn} ${d.titleSi}`.toLowerCase();
+      const existing = out.find((c) => (c.matchKeys || []).some((k) => hay.includes(k.toLowerCase())));
+      if (existing) {
+        if (!existing.posterUrl && d.posterUrl) existing.posterUrl = d.posterUrl;
+        return;
+      }
+      const pal = PALETTES[palIdx % PALETTES.length];
+      palIdx += 1;
+      out.push(hydrateCharacter({
+        id: "drama_" + d.id,
+        matchKeys: [d.id, d.titleEn, d.titleSi].filter(Boolean),
+        icon: pal.icon,
+        nameSi: d.titleSi,
+        nameEn: d.titleEn,
+        seriesSi: d.titleSi,
+        seriesEn: d.titleEn,
+        sceneSi: `${d.titleSi} \u2022 \u0db8\u0db0\u0dca\u200d\u0dba\u0db8 \u0dbb\u0dcf\u0dad\u0dca\u200d\u0dbb\u0dd3 \u0dc4\u0db8\u0dd4\u0dc0`,
+        sceneEn: `${d.titleEn} \u2022 Midnight World`,
+        weather: pal.weather,
+        accent: pal.accent,
+        accent2: pal.accent2,
+        gradient: pal.gradient,
+        posterUrl: d.posterUrl,
+        liveGreetSi: `${d.titleSi} \u0dbd\u0ddd\u0d9a\u0dba\u0da7 \u0d86\u0dba\u0dd4\u0db6\u0ddd\u0dc0\u0db1\u0dca... \u0d85\u0daf \u0dbb\u0dd1 \u0db8\u0dcf\u0dad\u0dca \u0d91\u0d9a\u0dca\u0d9a \u0d89\u0db1\u0dca\u0db1.`,
+        liveGreetEn: `Welcome into the world of ${d.titleEn}... stay with me tonight.`
+      }));
+    });
+
+    // Apply Firebase cloud overrides & also add any brand-new cloud-only characters
+    const byId = new Map(out.map((c) => [c.id, c]));
+    Object.entries(cloudOverrides || {}).forEach(([cid, ov]) => {
+      if (!ov || typeof ov !== "object") return;
+      if (byId.has(cid)) {
+        const idx = out.findIndex((x) => x.id === cid);
+        if (idx >= 0) out[idx] = hydrateCharacter(applyCloudOverride(out[idx], ov));
+      } else if (ov.nameEn || ov.nameSi) {
+        const pal = PALETTES[out.length % PALETTES.length];
+        out.push(hydrateCharacter(applyCloudOverride({
+          id: cid,
+          matchKeys: [cid, ov.seriesEn || ov.nameEn, ov.seriesSi || ov.nameSi].filter(Boolean),
+          icon: ov.icon || pal.icon,
+          nameSi: ov.nameSi || ov.nameEn,
+          nameEn: ov.nameEn || ov.nameSi,
+          seriesSi: ov.seriesSi || ov.nameSi || ov.nameEn,
+          seriesEn: ov.seriesEn || ov.nameEn || ov.nameSi,
+          sceneSi: ov.sceneSi || "\u0db8\u0db0\u0dca\u200d\u0dba\u0db8 \u0dbb\u0dcf\u0dad\u0dca\u200d\u0dbb\u0dd3 \u0dbd\u0ddd\u0d9a\u0dba",
+          sceneEn: ov.sceneEn || "Midnight World",
+          weather: ov.weather || pal.weather,
+          accent: pal.accent,
+          accent2: pal.accent2,
+          gradient: pal.gradient,
+          liveGreetSi: ov.liveGreetSi || "\u0d85\u0daf \u0dbb\u0dd1 \u0db8\u0d9c\u0dda \u0dc5\u0d9f \u0d89\u0db1\u0dca\u0db1...",
+          liveGreetEn: ov.liveGreetEn || "Stay with me tonight..."
+        }, ov)));
+      }
+    });
+
+    const filtered = includeHidden ? out : out.filter((c) => !c.hidden);
+    return filtered.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+  }
+
+  // ---------------- Cloud Save & Live Overrides Sync ----------------
   function loadLocalSave() {
     try {
       const raw = localStorage.getItem(SAVE_CACHE_KEY);
@@ -537,6 +675,13 @@
         }
       }
     } catch (e) {}
+    try {
+      const ovRaw = localStorage.getItem(OVERRIDES_CACHE_KEY);
+      if (ovRaw) {
+        const parsed = JSON.parse(ovRaw);
+        if (parsed && typeof parsed === "object") cloudOverrides = parsed;
+      }
+    } catch (e) {}
   }
 
   function persistSave() {
@@ -550,8 +695,51 @@
     }).catch(() => {});
   }
 
+  async function fetchCloudOverrides() {
+    try {
+      const res = await fetch(`${DB_URL}/blworld/games_content.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && typeof data === "object") {
+        cloudOverrides = data;
+        try { localStorage.setItem(OVERRIDES_CACHE_KEY, JSON.stringify(cloudOverrides)); } catch (e) {}
+        try { window.dispatchEvent(new CustomEvent("hh:games-state-updated", { detail: saveState })); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+
+  async function saveCharacterOverride(charId, payload) {
+    if (!isAdminViewer()) return false;
+    const clean = Object.assign({ updatedAt: Date.now() }, payload);
+    const res = await fetch(`${DB_URL}/blworld/games_content/${encodeURIComponent(charId)}.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(clean)
+    });
+    if (!res.ok) return false;
+    cloudOverrides[charId] = clean;
+    try { localStorage.setItem(OVERRIDES_CACHE_KEY, JSON.stringify(cloudOverrides)); } catch (e) {}
+    const updated = getCharactersList(true).find((c) => c.id === charId);
+    if (updated) activeChar = updated;
+    try { window.dispatchEvent(new CustomEvent("hh:games-state-updated", { detail: saveState })); } catch (e) {}
+    return true;
+  }
+
+  async function resetCharacterOverride(charId) {
+    if (!isAdminViewer()) return false;
+    const res = await fetch(`${DB_URL}/blworld/games_content/${encodeURIComponent(charId)}.json`, { method: "DELETE" });
+    if (!res.ok) return false;
+    delete cloudOverrides[charId];
+    try { localStorage.setItem(OVERRIDES_CACHE_KEY, JSON.stringify(cloudOverrides)); } catch (e) {}
+    const updated = getCharactersList(true).find((c) => c.id === charId);
+    if (updated) activeChar = updated;
+    try { window.dispatchEvent(new CustomEvent("hh:games-state-updated", { detail: saveState })); } catch (e) {}
+    return true;
+  }
+
   async function syncCloudSave() {
     loadLocalSave();
+    fetchCloudOverrides();
     const uid = getUid();
     try {
       const res = await fetch(`${DB_URL}/blworld/games_realm/${encodeURIComponent(uid)}.json?t=${Date.now()}`, { cache: "no-store" });
@@ -594,10 +782,10 @@
     persistSave();
   }
 
-  // ---------------- Dynamic Artwork & Future-Proof Trailer Vault Loops ----------------
+  // ---------------- Artwork & Trailer Vault Video Resolver ----------------
   function findArtworkForChar(ch) {
-    const keys = (ch.matchKeys || []).map((k) => k.toLowerCase());
-    // 1. Check novel catalog
+    if (ch && ch.posterUrl) return ch.posterUrl;
+    const keys = ((ch && ch.matchKeys) || []).map((k) => String(k).toLowerCase());
     const catalogs = [];
     if (Array.isArray(window.HH_CUSTOM_NOVELS)) catalogs.push(...window.HH_CUSTOM_NOVELS);
     try { if (typeof NOVELS_CATALOG !== "undefined" && Array.isArray(NOVELS_CATALOG)) catalogs.push(...NOVELS_CATALOG); } catch (e) {}
@@ -605,11 +793,10 @@
       const hay = `${n.id || ""} ${n.titleEn || ""} ${n.titleSi || ""}`.toLowerCase();
       if (n.coverUrl && keys.some((k) => hay.includes(k))) return n.coverUrl;
     }
-    // 2. Check live DOM cards (dramas & novels)
-    const cards = document.querySelectorAll("#drama-grid > *, #hh-novels-section .hh-nov-card-v2, #hh-novels-section [data-novel-id]");
+    const cards = document.querySelectorAll("#drama-grid > *, #hh-short-dramas-section .hh-sd-card, #hh-novels-section .hh-nov-card-v2");
     for (const c of cards) {
       const txt = (c.textContent || "").toLowerCase();
-      if (keys.some((k) => txt.includes(k))) {
+      if (keys.some((k) => k.length >= 2 && txt.includes(k))) {
         const img = c.querySelector("img");
         if (img && img.src && !img.src.startsWith("data:")) return img.src;
       }
@@ -620,7 +807,7 @@
   async function fetchTrailerVaultLoops() {
     if (trailerCache !== null) return trailerCache;
     trailerCache = [];
-    for (const path of ["blworld/game_loops.json", "blworld/live_trailers.json"]) {
+    for (const path of ["blworld/live_trailers.json", "blworld/game_loops.json"]) {
       try {
         const res = await fetch(`${DB_URL}/${path}?t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) continue;
@@ -634,15 +821,26 @@
     return trailerCache;
   }
 
+  function extractTrailerStreamUrl(item) {
+    if (!item || typeof item !== "object") return "";
+    for (const k of ["videoUrl", "streamUrl", "url", "mp4Url"]) {
+      if (item[k] && /^https?:\/\//i.test(String(item[k]))) return String(item[k]);
+    }
+    const fid = item.fileId || item.file_id || item.telegramFileId || item.tgFileId;
+    if (fid) return `${HF_STREAM_BASE}/${encodeURIComponent(String(fid))}`;
+    return "";
+  }
+
   function resolveVideoLoopForChar(ch, loops) {
+    if (ch && ch.videoUrl && /^https?:\/\//i.test(ch.videoUrl)) return ch.videoUrl;
+    if (ch && ch.trailerFileId) return `${HF_STREAM_BASE}/${encodeURIComponent(String(ch.trailerFileId))}`;
     if (!Array.isArray(loops) || !loops.length) return "";
-    const keys = [ch.id, ...(ch.matchKeys || [])].map((k) => String(k).toLowerCase());
+    const keys = [ch.id, ch.seriesEn, ch.seriesSi, ...(ch.matchKeys || [])].filter(Boolean).map((k) => String(k).toLowerCase());
     for (const item of loops) {
-      const hay = `${item.charId || ""} ${item.id || ""} ${item.titleEn || ""} ${item.titleSi || ""} ${item.series || ""}`.toLowerCase();
-      if (!keys.some((k) => hay.includes(k))) continue;
-      if (item.videoUrl && /^https?:\/\//i.test(item.videoUrl)) return item.videoUrl;
-      if (item.streamUrl && /^https?:\/\//i.test(item.streamUrl)) return item.streamUrl;
-      if (item.fileId || item.file_id) return `${HF_STREAM_BASE}/${encodeURIComponent(item.fileId || item.file_id)}`;
+      const hay = `${item.charId || ""} ${item.id || ""} ${item.titleEn || ""} ${item.titleSi || ""} ${item.title || ""} ${item.series || ""}`.toLowerCase();
+      if (!keys.some((k) => k.length >= 3 && hay.includes(k))) continue;
+      const u = extractTrailerStreamUrl(item);
+      if (u) return u;
     }
     return "";
   }
@@ -650,10 +848,6 @@
   // ---------------- Pure Web Audio Ambient Rain + Dreamy Pad ----------------
   function stopAmbientAudio() {
     soundOn = false;
-    if (heartInterval) {
-      clearInterval(heartInterval);
-      heartInterval = null;
-    }
     audioNodes.forEach((n) => {
       try { if (n.stop) n.stop(); } catch (e) {}
       try { if (n.disconnect) n.disconnect(); } catch (e) {}
@@ -676,7 +870,6 @@
       master.connect(audioCtx.destination);
       audioNodes.push(master);
 
-      // Soft filtered rain noise buffer
       const bufSize = audioCtx.sampleRate * 2;
       const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
       const out = noiseBuf.getChannelData(0);
@@ -700,7 +893,6 @@
       noise.start();
       audioNodes.push(noise, filter, rainGain);
 
-      // Warm dreamy chord pad (Am9 / Cmaj7 shimmer)
       [220, 261.63, 329.63, 392.0].forEach((freq, idx) => {
         const osc = audioCtx.createOscillator();
         const g = audioCtx.createGain();
@@ -712,7 +904,6 @@
         osc.start();
         audioNodes.push(osc, g);
       });
-
       soundOn = true;
     } catch (e) {
       stopAmbientAudio();
@@ -772,13 +963,10 @@
     if (canvasRaf) cancelAnimationFrame(canvasRaf);
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const resize = () => {
-      const r = canvas.getBoundingClientRect();
-      canvas.width = Math.max(300, Math.floor(r.width));
-      canvas.height = Math.max(400, Math.floor(r.height));
-      initWeatherParticles(canvas.width, canvas.height, activeChar.weather);
-    };
-    resize();
+    const r = canvas.getBoundingClientRect();
+    canvas.width = Math.max(300, Math.floor(r.width));
+    canvas.height = Math.max(400, Math.floor(r.height));
+    initWeatherParticles(canvas.width, canvas.height, activeChar.weather);
 
     let flashAlpha = 0;
     const draw = (ts) => {
@@ -807,8 +995,7 @@
           ctx.stroke();
           if (p.y > h + 20) { p.y = -20; p.x = Math.random() * (w + 120); }
         } else if (mode === "lanterns") {
-          const sway = Math.sin(ts * 0.0014 + p.phase) * 0.6;
-          p.x += sway;
+          p.x += Math.sin(ts * 0.0014 + p.phase) * 0.6;
           const grd = ctx.createRadialGradient(p.x, p.y, 0.5, p.x, p.y, p.size * 3.2);
           grd.addColorStop(0, `rgba(254, 240, 138, ${p.alpha})`);
           grd.addColorStop(0.4, `rgba(251, 146, 60, ${p.alpha * 0.55})`);
@@ -819,7 +1006,6 @@
           ctx.fill();
           if (p.y < -30) { p.y = h + 20; p.x = Math.random() * w; }
         } else {
-          // embers / fireflies
           const pulse = 0.55 + 0.45 * Math.sin(ts * 0.003 + p.phase);
           const grd = ctx.createRadialGradient(p.x, p.y, 0.5, p.x, p.y, p.size * 3);
           grd.addColorStop(0, `rgba(52, 211, 153, ${p.alpha * pulse})`);
@@ -849,7 +1035,6 @@
         ctx.fillText(b.char, b.x, b.y);
         ctx.restore();
       }
-
       canvasRaf = requestAnimationFrame(draw);
     };
     canvasRaf = requestAnimationFrame(draw);
@@ -857,9 +1042,13 @@
 
   // ---------------- Styles ----------------
   function injectStyles() {
-    if (document.getElementById("hh-lwh-css")) return;
+    const old = document.getElementById("hh-lwh-css");
+    if (old && old.dataset.ver === "2") return;
+    if (old) old.remove();
+
     const st = document.createElement("style");
     st.id = "hh-lwh-css";
+    st.dataset.ver = "2";
     st.textContent = `
       #hh-lwh-modal {
         position: fixed !important;
@@ -873,362 +1062,133 @@
         font-family: inherit !important;
         animation: hhLwhFadeIn 0.28s ease !important;
       }
-      @keyframes hhLwhFadeIn {
-        from { opacity: 0; transform: scale(1.02); }
-        to { opacity: 1; transform: scale(1); }
-      }
-      @keyframes hhLwhBreathe {
-        0%, 100% { transform: scale(1.04) translate3d(0, 0, 0); }
-        50% { transform: scale(1.10) translate3d(0, -6px, 0); }
-      }
-      @keyframes hhLwhPulse {
-        0%, 100% { transform: scale(1); }
-        50% { transform: scale(1.16); }
-      }
-      .hh-lwh-bg {
-        position: absolute;
-        inset: 0;
-        overflow: hidden;
-        z-index: 0;
-      }
+      @keyframes hhLwhFadeIn { from { opacity: 0; transform: scale(1.02); } to { opacity: 1; transform: scale(1); } }
+      @keyframes hhLwhBreathe { 0%, 100% { transform: scale(1.04) translate3d(0, 0, 0); } 50% { transform: scale(1.10) translate3d(0, -6px, 0); } }
+      @keyframes hhLwhPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
+      .hh-lwh-bg { position: absolute; inset: 0; overflow: hidden; z-index: 0; }
       .hh-lwh-bg-media {
-        position: absolute;
-        inset: -12px;
-        width: calc(100% + 24px);
-        height: calc(100% + 24px);
-        object-fit: cover;
-        object-position: center 22%;
-        opacity: 0.48;
-        filter: saturate(1.18) contrast(1.06);
-        animation: hhLwhBreathe 11s ease-in-out infinite;
+        position: absolute; inset: -12px; width: calc(100% + 24px); height: calc(100% + 24px);
+        object-fit: cover; object-position: center 22%; opacity: 0.48;
+        filter: saturate(1.18) contrast(1.06); animation: hhLwhBreathe 11s ease-in-out infinite;
       }
       .hh-lwh-bg-vignette {
-        position: absolute;
-        inset: 0;
+        position: absolute; inset: 0;
         background: linear-gradient(180deg, rgba(7, 5, 18, 0.80) 0%, rgba(7, 5, 18, 0.24) 38%, rgba(7, 5, 18, 0.88) 76%, rgba(7, 5, 18, 0.98) 100%);
       }
-      .hh-lwh-canvas {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        z-index: 1;
-        pointer-events: none;
-      }
+      .hh-lwh-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
       .hh-lwh-shell {
-        position: relative;
-        z-index: 2;
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-        width: 100%;
-        max-width: 680px;
-        margin: 0 auto;
-        padding: 12px 14px 16px;
-        box-sizing: border-box;
+        position: relative; z-index: 2; display: flex; flex-direction: column;
+        height: 100%; width: 100%; max-width: 680px; margin: 0 auto;
+        padding: 12px 14px 16px; box-sizing: border-box;
       }
-      .hh-lwh-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        flex-wrap: wrap;
-      }
-      .hh-lwh-top-pills {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        flex-wrap: wrap;
-      }
+      .hh-lwh-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+      .hh-lwh-top-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
       .hh-lwh-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        padding: 5px 11px;
-        border-radius: 999px;
-        font-size: 11px;
-        font-weight: 800;
-        background: rgba(15, 10, 32, 0.78);
-        border: 1px solid rgba(255, 255, 255, 0.16);
-        backdrop-filter: blur(10px);
-        color: #f8fafc;
+        display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px;
+        border-radius: 999px; font-size: 11px; font-weight: 800;
+        background: rgba(15, 10, 32, 0.78); border: 1px solid rgba(255, 255, 255, 0.16);
+        backdrop-filter: blur(10px); color: #f8fafc;
       }
       .hh-lwh-pill.is-crys { border-color: rgba(52, 211, 153, 0.55); color: #a7f3d0; }
       .hh-lwh-pill.is-btn { cursor: pointer; font-family: inherit; }
-      .hh-lwh-pill.is-btn:active { transform: scale(0.95); }
+      .hh-lwh-pill.is-adm { border-color: rgba(251, 191, 36, 0.65); background: rgba(251, 191, 36, 0.20); color: #fde68a; }
       .hh-lwh-pill.is-close { border-color: rgba(244, 114, 182, 0.55); background: rgba(236, 72, 153, 0.20); }
 
-      .hh-lwh-chars {
-        display: flex;
-        gap: 7px;
-        overflow-x: auto;
-        padding: 10px 0 6px;
-        scrollbar-width: none;
-      }
+      .hh-lwh-chars { display: flex; gap: 7px; overflow-x: auto; padding: 10px 0 6px; scrollbar-width: none; }
       .hh-lwh-chars::-webkit-scrollbar { display: none; }
       .hh-lwh-char-btn {
-        flex: 0 0 auto;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 6px 12px;
-        border-radius: 999px;
-        border: 1px solid rgba(255, 255, 255, 0.16);
-        background: rgba(15, 10, 32, 0.72);
-        color: rgba(226, 232, 240, 0.85);
-        font-family: inherit;
-        font-size: 11.5px;
-        font-weight: 800;
-        cursor: pointer;
-        backdrop-filter: blur(8px);
+        flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
+        padding: 4px 11px 4px 5px; border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(15, 10, 32, 0.76);
+        color: rgba(226, 232, 240, 0.86); font-family: inherit; font-size: 11.5px; font-weight: 800;
+        cursor: pointer; backdrop-filter: blur(8px);
       }
       .hh-lwh-char-btn.is-active {
-        color: #ffffff;
-        border-color: var(--c-acc, #34d399);
-        background: linear-gradient(135deg, rgba(168, 85, 247, 0.42), rgba(52, 211, 153, 0.28));
+        color: #ffffff; border-color: var(--c-acc, #34d399);
+        background: linear-gradient(135deg, rgba(168, 85, 247, 0.44), rgba(52, 211, 153, 0.28));
         box-shadow: 0 0 16px rgba(52, 211, 153, 0.30);
+      }
+      .hh-lwh-char-mini {
+        width: 22px; height: 22px; border-radius: 50%; object-fit: cover; object-position: center 20%;
+        display: inline-flex; align-items: center; justify-content: center; background: #1e123c; font-size: 12px;
       }
 
       .hh-lwh-stage {
-        flex: 1;
-        min-height: 120px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        position: relative;
-        cursor: pointer;
-        user-select: none;
+        flex: 1; min-height: 110px; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; position: relative; cursor: pointer; user-select: none;
       }
       .hh-lwh-avatar-ring {
-        width: 126px;
-        height: 126px;
-        border-radius: 50%;
-        padding: 4px;
+        width: 118px; height: 118px; border-radius: 50%; padding: 4px;
         background: linear-gradient(135deg, var(--c-acc, #34d399), var(--c-acc2, #a855f7));
         box-shadow: 0 0 34px rgba(168, 85, 247, 0.45), 0 12px 28px rgba(0, 0, 0, 0.65);
-        position: relative;
         transition: transform 0.25s ease;
       }
       .hh-lwh-avatar-ring:active { transform: scale(0.94); }
-      .hh-lwh-avatar-img {
-        width: 100%;
-        height: 100%;
-        border-radius: 50%;
-        object-fit: cover;
-        object-position: center 20%;
-        display: block;
-        background: #140b29;
-      }
-      .hh-lwh-avatar-fallback {
-        width: 100%;
-        height: 100%;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 46px;
-        background: linear-gradient(135deg, #1e123c, #0f172a);
-      }
-      .hh-lwh-scene-tag {
-        margin-top: 10px;
-        padding: 4px 12px;
-        border-radius: 999px;
-        font-size: 11px;
-        font-weight: 800;
-        background: rgba(11, 8, 26, 0.78);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        color: #e2e8f0;
-      }
-      .hh-lwh-hud {
-        margin-top: 8px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-        justify-content: center;
-      }
-      .hh-lwh-bpm {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        padding: 4px 10px;
-        border-radius: 999px;
-        font-size: 11px;
-        font-weight: 900;
-        background: rgba(236, 72, 153, 0.20);
-        border: 1px solid rgba(244, 114, 182, 0.55);
-        color: #fbcfe8;
-      }
+      .hh-lwh-avatar-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: center 20%; display: block; background: #140b29; }
+      .hh-lwh-avatar-fallback { width: 100%; height: 100%; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 44px; background: linear-gradient(135deg, #1e123c, #0f172a); }
+      .hh-lwh-scene-tag { margin-top: 9px; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(11, 8, 26, 0.78); border: 1px solid rgba(255, 255, 255, 0.14); color: #e2e8f0; text-align: center; }
+      .hh-lwh-hud { margin-top: 7px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+      .hh-lwh-bpm { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 900; background: rgba(236, 72, 153, 0.20); border: 1px solid rgba(244, 114, 182, 0.55); color: #fbcfe8; }
       .hh-lwh-bpm-ico { display: inline-block; animation: hhLwhPulse 0.9s infinite; }
-      .hh-lwh-mood {
-        padding: 4px 10px;
-        border-radius: 999px;
-        font-size: 11px;
-        font-weight: 800;
-        background: rgba(52, 211, 153, 0.16);
-        border: 1px solid rgba(52, 211, 153, 0.45);
-        color: #a7f3d0;
-      }
-      .hh-lwh-tap-hint {
-        margin-top: 6px;
-        font-size: 10px;
-        font-weight: 700;
-        color: rgba(226, 232, 240, 0.55);
-      }
+      .hh-lwh-mood { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(52, 211, 153, 0.16); border: 1px solid rgba(52, 211, 153, 0.45); color: #a7f3d0; }
+      .hh-lwh-tap-hint { margin-top: 5px; font-size: 10px; font-weight: 700; color: rgba(226, 232, 240, 0.55); }
 
-      .hh-lwh-bond-wrap {
-        width: 100%;
-        margin: 6px 0 8px;
-        background: rgba(15, 10, 32, 0.72);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        border-radius: 14px;
-        padding: 8px 12px;
-        backdrop-filter: blur(10px);
-      }
-      .hh-lwh-bond-row {
-        display: flex;
-        justify-content: space-between;
-        font-size: 11px;
-        font-weight: 800;
-        margin-bottom: 5px;
-        color: #e2e8f0;
-      }
-      .hh-lwh-bond-track {
-        height: 6px;
-        border-radius: 99px;
-        background: rgba(255, 255, 255, 0.12);
-        overflow: hidden;
-      }
-      .hh-lwh-bond-fill {
-        height: 100%;
-        border-radius: 99px;
-        background: linear-gradient(90deg, #34d399, #a855f7, #ec4899);
-        transition: width 0.35s ease;
-      }
+      .hh-lwh-bond-wrap { width: 100%; margin: 6px 0 8px; background: rgba(15, 10, 32, 0.72); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 14px; padding: 8px 12px; backdrop-filter: blur(10px); }
+      .hh-lwh-bond-row { display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; margin-bottom: 5px; color: #e2e8f0; }
+      .hh-lwh-bond-track { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+      .hh-lwh-bond-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #34d399, #a855f7, #ec4899); transition: width 0.35s ease; }
 
-      .hh-lwh-tabs {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 6px;
-        margin-bottom: 8px;
-      }
-      .hh-lwh-tab {
-        padding: 8px 6px;
-        border-radius: 12px;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        background: rgba(14, 10, 30, 0.80);
-        color: rgba(226, 232, 240, 0.78);
-        font-family: inherit;
-        font-size: 11.5px;
-        font-weight: 900;
-        cursor: pointer;
-      }
-      .hh-lwh-tab.is-active {
-        color: #ffffff;
-        border-color: rgba(52, 211, 153, 0.65);
-        background: linear-gradient(135deg, rgba(168, 85, 247, 0.34), rgba(52, 211, 153, 0.24));
-      }
+      .hh-lwh-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+      .hh-lwh-tab { padding: 8px 6px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(14, 10, 30, 0.80); color: rgba(226, 232, 240, 0.78); font-family: inherit; font-size: 11.5px; font-weight: 900; cursor: pointer; }
+      .hh-lwh-tab.is-active { color: #ffffff; border-color: rgba(52, 211, 153, 0.65); background: linear-gradient(135deg, rgba(168, 85, 247, 0.34), rgba(52, 211, 153, 0.24)); }
 
       .hh-lwh-panel {
-        background: rgba(12, 8, 28, 0.90);
-        border: 1px solid rgba(168, 85, 247, 0.35);
-        border-radius: 20px;
-        padding: 14px;
-        backdrop-filter: blur(14px);
-        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
-        max-height: 44vh;
-        overflow-y: auto;
+        background: rgba(12, 8, 28, 0.92); border: 1px solid rgba(168, 85, 247, 0.38);
+        border-radius: 20px; padding: 14px; backdrop-filter: blur(14px);
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65); max-height: 46vh; overflow-y: auto;
       }
-      .hh-lwh-speaker {
-        font-size: 12px;
-        font-weight: 900;
-        color: var(--c-acc, #34d399);
-        margin-bottom: 5px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-      .hh-lwh-dialog {
-        font-size: 13.5px;
-        line-height: 1.58;
-        font-weight: 600;
-        color: #f8fafc;
-        margin-bottom: 12px;
-        min-height: 44px;
-      }
-      .hh-lwh-choices {
-        display: flex;
-        flex-direction: column;
-        gap: 7px;
-      }
+      .hh-lwh-speaker { font-size: 12px; font-weight: 900; color: var(--c-acc, #34d399); margin-bottom: 5px; display: flex; align-items: center; justify-content: space-between; }
+      .hh-lwh-dialog { font-size: 13.5px; line-height: 1.56; font-weight: 600; color: #f8fafc; margin-bottom: 12px; min-height: 42px; }
+      .hh-lwh-choices { display: flex; flex-direction: column; gap: 7px; }
       .hh-lwh-choice {
-        width: 100%;
-        text-align: left;
-        padding: 10px 13px;
-        border-radius: 13px;
+        width: 100%; text-align: left; padding: 10px 13px; border-radius: 13px;
         border: 1px solid rgba(168, 85, 247, 0.38);
         background: linear-gradient(135deg, rgba(30, 18, 60, 0.88), rgba(16, 12, 36, 0.92));
-        color: #f8fafc;
-        font-family: inherit;
-        font-size: 12.5px;
-        font-weight: 700;
-        line-height: 1.38;
-        cursor: pointer;
-        transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+        color: #f8fafc; font-family: inherit; font-size: 12.5px; font-weight: 700; line-height: 1.38; cursor: pointer;
       }
-      .hh-lwh-choice:hover {
-        border-color: rgba(52, 211, 153, 0.72);
-        background: linear-gradient(135deg, rgba(168, 85, 247, 0.30), rgba(52, 211, 153, 0.20));
-      }
-      .hh-lwh-choice:active { transform: scale(0.98); }
-
-      .hh-lwh-actions-grid {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 8px;
-      }
-      .hh-lwh-act-btn {
-        padding: 11px 10px;
-        border-radius: 14px;
-        border: 1px solid rgba(52, 211, 153, 0.38);
-        background: linear-gradient(135deg, rgba(24, 16, 52, 0.92), rgba(14, 24, 38, 0.90));
-        color: #ffffff;
-        font-family: inherit;
-        font-size: 12px;
-        font-weight: 800;
-        cursor: pointer;
-      }
-      .hh-lwh-act-btn:active { transform: scale(0.95); }
-
-      .hh-lwh-end-card {
-        padding: 12px;
-        border-radius: 15px;
-        background: linear-gradient(135deg, rgba(168, 85, 247, 0.24), rgba(52, 211, 153, 0.16));
-        border: 1px solid rgba(52, 211, 153, 0.55);
-        margin-bottom: 10px;
-      }
-      .hh-lwh-end-badge {
-        font-size: 10px;
-        font-weight: 900;
-        letter-spacing: 0.12em;
-        color: #6ee7b7;
-      }
-      .hh-lwh-end-title {
-        font-size: 15px;
-        font-weight: 900;
-        margin: 4px 0 6px;
-        color: #ffffff;
-      }
-      .hh-lwh-mem-item {
-        padding: 10px 12px;
-        border-radius: 13px;
-        background: rgba(24, 16, 48, 0.85);
-        border: 1px solid rgba(168, 85, 247, 0.34);
-        margin-bottom: 8px;
-      }
+      .hh-lwh-choice:hover { border-color: rgba(52, 211, 153, 0.72); }
+      .hh-lwh-actions-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+      .hh-lwh-act-btn { padding: 11px 10px; border-radius: 14px; border: 1px solid rgba(52, 211, 153, 0.38); background: linear-gradient(135deg, rgba(24, 16, 52, 0.92), rgba(14, 24, 38, 0.90)); color: #ffffff; font-family: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+      .hh-lwh-end-card { padding: 12px; border-radius: 15px; background: linear-gradient(135deg, rgba(168, 85, 247, 0.24), rgba(52, 211, 153, 0.16)); border: 1px solid rgba(52, 211, 153, 0.55); margin-bottom: 10px; }
+      .hh-lwh-end-badge { font-size: 10px; font-weight: 900; letter-spacing: 0.12em; color: #6ee7b7; }
+      .hh-lwh-end-title { font-size: 15px; font-weight: 900; margin: 4px 0 6px; color: #ffffff; }
+      .hh-lwh-mem-item { padding: 10px 12px; border-radius: 13px; background: rgba(24, 16, 48, 0.85); border: 1px solid rgba(168, 85, 247, 0.34); margin-bottom: 8px; }
       .hh-lwh-mem-title { font-size: 12.5px; font-weight: 900; color: #a7f3d0; margin-bottom: 4px; }
       .hh-lwh-mem-quote { font-size: 12px; line-height: 1.45; color: #e2e8f0; }
+
+      /* Admin Game Studio Form */
+      .hh-lwh-adm-form { display: flex; flex-direction: column; gap: 8px; }
+      .hh-lwh-adm-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+      .hh-lwh-adm-lbl { font-size: 10px; font-weight: 800; color: #fde68a; margin-bottom: 3px; display: block; }
+      .hh-lwh-adm-inp, .hh-lwh-adm-sel, .hh-lwh-adm-ta {
+        width: 100%; box-sizing: border-box; padding: 7px 9px; border-radius: 10px;
+        border: 1px solid rgba(251, 191, 36, 0.36); background: rgba(20, 14, 40, 0.95);
+        color: #ffffff; font-family: inherit; font-size: 12px; font-weight: 600; outline: none;
+      }
+      .hh-lwh-adm-ta { min-height: 54px; resize: vertical; }
+      .hh-lwh-adm-checks { display: flex; gap: 14px; font-size: 11.5px; font-weight: 800; color: #e2e8f0; padding: 3px 0; }
+      .hh-lwh-adm-btns { display: flex; gap: 8px; margin-top: 4px; }
+      .hh-lwh-adm-save {
+        flex: 1; padding: 9px 12px; border-radius: 999px; border: none;
+        background: linear-gradient(135deg, #10b981, #8b5cf6); color: #ffffff;
+        font-family: inherit; font-size: 12px; font-weight: 900; cursor: pointer;
+      }
+      .hh-lwh-adm-rst {
+        padding: 9px 12px; border-radius: 999px; border: 1px solid rgba(244, 114, 182, 0.55);
+        background: rgba(236, 72, 153, 0.16); color: #fbcfe8;
+        font-family: inherit; font-size: 11.5px; font-weight: 800; cursor: pointer;
+      }
+      .hh-lwh-adm-status { font-size: 11px; font-weight: 800; color: #6ee7b7; text-align: center; }
     `;
     document.head.appendChild(st);
   }
@@ -1249,28 +1209,161 @@
     }, 18);
   }
 
+  async function renderAdminEditor(panel, ch) {
+    const trailers = await fetchTrailerVaultLoops();
+    const ov = (cloudOverrides && cloudOverrides[ch.id]) || {};
+    const curVid = ov.videoUrl || ch.videoUrl || "";
+    const sc0 = (ch.scenes && ch.scenes[0]) || {};
+
+    const trailerOpts = [
+      `<option value="">-- Auto / Use Series Poster --</option>`,
+      ...trailers.map((tr, i) => {
+        const u = extractTrailerStreamUrl(tr);
+        if (!u) return "";
+        const label = tr.titleEn || tr.titleSi || tr.title || `Trailer #${i + 1}`;
+        return `<option value="${escHtml(u)}" ${curVid === u ? "selected" : ""}>\ud83c\udfac ${escHtml(label)}</option>`;
+      })
+    ].join("");
+
+    panel.innerHTML = `
+      <div class="hh-lwh-speaker">
+        <span>\u2699\ufe0f Admin Live Studio \u2022 ${escHtml(ch.id)}</span>
+        <button type="button" class="hh-lwh-pill is-btn" id="hh-lwh-adm-back">\u2190 Back</button>
+      </div>
+      <div class="hh-lwh-adm-form">
+        <div class="hh-lwh-adm-row">
+          <div>
+            <label class="hh-lwh-adm-lbl">Name (Sinhala)</label>
+            <input class="hh-lwh-adm-inp" id="adm-nameSi" value="${escHtml(ch.nameSi)}" />
+          </div>
+          <div>
+            <label class="hh-lwh-adm-lbl">Name (English)</label>
+            <input class="hh-lwh-adm-inp" id="adm-nameEn" value="${escHtml(ch.nameEn)}" />
+          </div>
+        </div>
+        <div class="hh-lwh-adm-row">
+          <div>
+            <label class="hh-lwh-adm-lbl">Scene Place (SI)</label>
+            <input class="hh-lwh-adm-inp" id="adm-sceneSi" value="${escHtml(ch.sceneSi)}" />
+          </div>
+          <div>
+            <label class="hh-lwh-adm-lbl">Scene Place (EN)</label>
+            <input class="hh-lwh-adm-inp" id="adm-sceneEn" value="${escHtml(ch.sceneEn)}" />
+          </div>
+        </div>
+        <div class="hh-lwh-adm-row">
+          <div>
+            <label class="hh-lwh-adm-lbl">Weather Animation</label>
+            <select class="hh-lwh-adm-sel" id="adm-weather">
+              ${["embers", "lanterns", "storm", "rain"].map((w) => `<option value="${w}" ${ch.weather === w ? "selected" : ""}>${w.toUpperCase()}</option>`).join("")}
+            </select>
+          </div>
+          <div>
+            <label class="hh-lwh-adm-lbl">Trailer Vault Loop (${trailers.length})</label>
+            <select class="hh-lwh-adm-sel" id="adm-vidSel">${trailerOpts}</select>
+          </div>
+        </div>
+        <div>
+          <label class="hh-lwh-adm-lbl">Custom Video URL (optional)</label>
+          <input class="hh-lwh-adm-inp" id="adm-vidUrl" value="${escHtml(curVid)}" placeholder="https://...mp4" />
+        </div>
+        <div>
+          <label class="hh-lwh-adm-lbl">Live Room Greeting (Sinhala)</label>
+          <textarea class="hh-lwh-adm-ta" id="adm-greetSi">${escHtml(ch.liveGreetSi)}</textarea>
+        </div>
+        <div>
+          <label class="hh-lwh-adm-lbl">Scene 1 Dialogue (Sinhala)</label>
+          <textarea class="hh-lwh-adm-ta" id="adm-sc1Si">${escHtml(sc0.textSi || "")}</textarea>
+        </div>
+        <div>
+          <label class="hh-lwh-adm-lbl">Scene 1 Dialogue (English)</label>
+          <textarea class="hh-lwh-adm-ta" id="adm-sc1En">${escHtml(sc0.textEn || "")}</textarea>
+        </div>
+        <div class="hh-lwh-adm-checks">
+          <label><input type="checkbox" id="adm-pin" ${ch.pinned ? "checked" : ""} /> \ud83d\udccc Pin to #1</label>
+          <label><input type="checkbox" id="adm-hide" ${ch.hidden ? "checked" : ""} /> \ud83d\ude48 Hide from users</label>
+        </div>
+        <div class="hh-lwh-adm-btns">
+          <button type="button" class="hh-lwh-adm-save" id="hh-lwh-adm-save">\ud83d\udcbe Save Live to Firebase</button>
+          <button type="button" class="hh-lwh-adm-rst" id="hh-lwh-adm-rst">\u21ba Reset</button>
+        </div>
+        <div class="hh-lwh-adm-status" id="hh-lwh-adm-msg"></div>
+      </div>
+    `;
+
+    panel.querySelector("#hh-lwh-adm-back").addEventListener("click", () => {
+      activeTab = "story";
+      renderModalContent();
+    });
+    const vidSel = panel.querySelector("#adm-vidSel");
+    const vidInp = panel.querySelector("#adm-vidUrl");
+    vidSel.addEventListener("change", () => { vidInp.value = vidSel.value; });
+
+    panel.querySelector("#hh-lwh-adm-save").addEventListener("click", async () => {
+      const msg = panel.querySelector("#hh-lwh-adm-msg");
+      msg.textContent = "Saving to Firebase...";
+      const payload = {
+        nameSi: panel.querySelector("#adm-nameSi").value.trim(),
+        nameEn: panel.querySelector("#adm-nameEn").value.trim(),
+        sceneSi: panel.querySelector("#adm-sceneSi").value.trim(),
+        sceneEn: panel.querySelector("#adm-sceneEn").value.trim(),
+        weather: panel.querySelector("#adm-weather").value,
+        videoUrl: vidInp.value.trim(),
+        liveGreetSi: panel.querySelector("#adm-greetSi").value.trim(),
+        scene1TextSi: panel.querySelector("#adm-sc1Si").value.trim(),
+        scene1TextEn: panel.querySelector("#adm-sc1En").value.trim(),
+        pinned: panel.querySelector("#adm-pin").checked,
+        hidden: panel.querySelector("#adm-hide").checked
+      };
+      const ok = await saveCharacterOverride(ch.id, payload);
+      if (ok) {
+        msg.textContent = "\u2705 Saved live for all users!";
+        const bgWrap = modalEl && modalEl.querySelector(".hh-lwh-bg");
+        if (bgWrap) bgWrap.dataset.cid = "";
+        setTimeout(() => { activeTab = "story"; renderModalContent(); }, 700);
+      } else {
+        msg.textContent = "\u26a0\ufe0f Save failed (check Firebase rules/network).";
+      }
+    });
+
+    panel.querySelector("#hh-lwh-adm-rst").addEventListener("click", async () => {
+      const msg = panel.querySelector("#hh-lwh-adm-msg");
+      msg.textContent = "Resetting...";
+      await resetCharacterOverride(ch.id);
+      const bgWrap = modalEl && modalEl.querySelector(".hh-lwh-bg");
+      if (bgWrap) bgWrap.dataset.cid = "";
+      activeTab = "story";
+      renderModalContent();
+    });
+  }
+
   function renderModalContent() {
     if (!modalEl) return;
     const si = isSi();
     const t = si ? TXT.si : TXT.en;
+    const admin = isAdminViewer();
+    const allChars = getCharactersList(admin);
+    const refreshedActive = allChars.find((x) => x.id === activeChar.id) || allChars[0];
+    if (refreshedActive) activeChar = refreshedActive;
+
     const ch = activeChar;
     const bond = getBondInfo(ch.id);
     const rankName = t.ranks[Math.min(t.ranks.length - 1, bond.lvl - 1)];
     const artUrl = findArtworkForChar(ch);
     const moodText = (t.moods && t.moods[currentMood]) || t.moods.warm;
 
-    modalEl.style.setProperty("--c-acc", ch.accent);
-    modalEl.style.setProperty("--c-acc2", ch.accent2);
+    modalEl.style.setProperty("--c-acc", ch.accent || "#34d399");
+    modalEl.style.setProperty("--c-acc2", ch.accent2 || "#a855f7");
 
     const bgWrap = modalEl.querySelector(".hh-lwh-bg");
-    if (bgWrap && bgWrap.dataset.cid !== ch.id) {
-      bgWrap.dataset.cid = ch.id;
+    const bgSig = `${ch.id}|${ch.videoUrl || ""}|${artUrl}`;
+    if (bgWrap && bgWrap.dataset.cid !== bgSig) {
+      bgWrap.dataset.cid = bgSig;
       bgWrap.style.background = ch.gradient;
       bgWrap.innerHTML = `
         ${artUrl ? `<img class="hh-lwh-bg-media" src="${escHtml(artUrl)}" alt="" />` : ""}
         <div class="hh-lwh-bg-vignette"></div>
       `;
-      // Upgrade seamlessly to looping Trailer Vault video if one matches this character
       fetchTrailerVaultLoops().then((loops) => {
         if (!modalEl || activeChar.id !== ch.id) return;
         const vidUrl = resolveVideoLoopForChar(ch, loops);
@@ -1284,7 +1377,7 @@
         v.playsInline = true;
         v.setAttribute("playsinline", "");
         v.addEventListener("canplay", () => {
-          if (!bgWrap.isConnected || bgWrap.dataset.cid !== ch.id) return;
+          if (!bgWrap.isConnected || bgWrap.dataset.cid !== bgSig) return;
           const oldImg = bgWrap.querySelector("img.hh-lwh-bg-media");
           if (oldImg) oldImg.replaceWith(v);
           else bgWrap.prepend(v);
@@ -1292,24 +1385,29 @@
       });
     }
 
-    // Top bar stats
     const crysEl = modalEl.querySelector("#hh-lwh-crys-val");
     if (crysEl) crysEl.textContent = String(saveState.crystals || 0);
     const sndBtn = modalEl.querySelector("#hh-lwh-snd-btn");
     if (sndBtn) sndBtn.textContent = soundOn ? t.soundOn : t.soundOff;
 
-    // Character selector pills
     const charsBar = modalEl.querySelector(".hh-lwh-chars");
     if (charsBar) {
-      charsBar.innerHTML = CHARACTERS.map((c) => `
-        <button type="button" class="hh-lwh-char-btn ${c.id === ch.id ? "is-active" : ""}" data-cid="${c.id}">
-          <span>${c.icon}</span>
-          <span>${escHtml(si ? c.nameSi : c.nameEn)}</span>
-        </button>
-      `).join("");
+      charsBar.innerHTML = allChars.map((c) => {
+        const cArt = findArtworkForChar(c);
+        const mini = cArt
+          ? `<img class="hh-lwh-char-mini" src="${escHtml(cArt)}" alt="" />`
+          : `<span class="hh-lwh-char-mini">${c.icon}</span>`;
+        const hidTag = c.hidden ? " \ud83d\ude48" : "";
+        return `
+          <button type="button" class="hh-lwh-char-btn ${c.id === ch.id ? "is-active" : ""}" data-cid="${escHtml(c.id)}">
+            ${mini}
+            <span>${escHtml((si ? c.nameSi : c.nameEn) + hidTag)}</span>
+          </button>
+        `;
+      }).join("");
       charsBar.querySelectorAll(".hh-lwh-char-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
-          const next = CHARACTERS.find((x) => x.id === btn.dataset.cid);
+          const next = allChars.find((x) => x.id === btn.dataset.cid);
           if (!next || next.id === activeChar.id) return;
           activeChar = next;
           sceneIdx = 0;
@@ -1325,7 +1423,6 @@
       });
     }
 
-    // Center living portrait & HUD
     const avWrap = modalEl.querySelector(".hh-lwh-avatar-ring");
     if (avWrap) {
       avWrap.innerHTML = artUrl
@@ -1339,7 +1436,6 @@
     const moodVal = modalEl.querySelector("#hh-lwh-mood-val");
     if (moodVal) moodVal.textContent = moodText;
 
-    // Bond progress bar
     const bondLbl = modalEl.querySelector("#hh-lwh-bond-lbl");
     if (bondLbl) bondLbl.textContent = `${t.bond} Lv.${bond.lvl} \u2022 ${rankName}`;
     const bondXp = modalEl.querySelector("#hh-lwh-bond-xp");
@@ -1347,7 +1443,6 @@
     const bondFill = modalEl.querySelector(".hh-lwh-bond-fill");
     if (bondFill) bondFill.style.width = `${bond.pct}%`;
 
-    // Tabs
     const tabsEl = modalEl.querySelector(".hh-lwh-tabs");
     if (tabsEl) {
       tabsEl.innerHTML = [
@@ -1364,9 +1459,13 @@
       });
     }
 
-    // Bottom interactive panel
     const panel = modalEl.querySelector(".hh-lwh-panel");
     if (!panel) return;
+
+    if (activeTab === "admin" && admin) {
+      renderAdminEditor(panel, ch);
+      return;
+    }
 
     if (activeTab === "story") {
       if (sceneIdx < ch.scenes.length) {
@@ -1428,15 +1527,10 @@
           </div>
         `;
         panel.querySelector("#hh-lwh-replay-btn").addEventListener("click", () => {
-          sceneIdx = 0;
-          routeScore = 0;
-          currentBpm = 84;
-          currentMood = "warm";
-          renderModalContent();
+          sceneIdx = 0; routeScore = 0; currentBpm = 84; currentMood = "warm"; renderModalContent();
         });
         panel.querySelector("#hh-lwh-golive-btn").addEventListener("click", () => {
-          activeTab = "live";
-          renderModalContent();
+          activeTab = "live"; renderModalContent();
         });
       }
     } else if (activeTab === "live") {
@@ -1502,9 +1596,13 @@
     loadLocalSave();
     syncCloudSave();
 
+    const admin = isAdminViewer();
+    const allChars = getCharactersList(admin);
     if (charId) {
-      const found = CHARACTERS.find((c) => c.id === charId);
+      const found = allChars.find((c) => c.id === charId);
       if (found) activeChar = found;
+    } else if (allChars.length) {
+      activeChar = allChars[0];
     }
     activeTab = startTab || "story";
     sceneIdx = 0;
@@ -1530,6 +1628,7 @@
             <span class="hh-lwh-pill is-crys">\ud83d\udc8e <span id="hh-lwh-crys-val">${saveState.crystals || 0}</span></span>
           </div>
           <div class="hh-lwh-top-pills">
+            ${admin ? `<button type="button" class="hh-lwh-pill is-btn is-adm" id="hh-lwh-adm-btn">\u2699\ufe0f Edit</button>` : ""}
             <button type="button" class="hh-lwh-pill is-btn" id="hh-lwh-snd-btn">${escHtml(t.soundOff)}</button>
             <button type="button" class="hh-lwh-pill is-btn is-close" id="hh-lwh-close-btn">\u2715 ${escHtml(t.close)}</button>
           </div>
@@ -1565,6 +1664,13 @@
       else startAmbientAudio();
       renderModalContent();
     });
+    const admBtn = modalEl.querySelector("#hh-lwh-adm-btn");
+    if (admBtn) {
+      admBtn.addEventListener("click", () => {
+        activeTab = activeTab === "admin" ? "story" : "admin";
+        renderModalContent();
+      });
+    }
 
     const stage = modalEl.querySelector(".hh-lwh-stage");
     stage.addEventListener("click", (ev) => {
@@ -1599,7 +1705,8 @@
     close: closeGame,
     getState: () => { loadLocalSave(); return saveState; },
     claimDailyBonus,
-    getCharacters: () => CHARACTERS,
+    getCharacters: () => getCharactersList(false),
+    isAdmin: isAdminViewer,
     findArtworkForChar
   };
 })();
