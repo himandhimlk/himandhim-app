@@ -68,6 +68,26 @@
         sub: "Original Sinhala BL Web Novels",
         short: "Novels"
       }
+    },
+    games: {
+      key: "games",
+      divId: "hh-realm-div-games",
+      icon: "\ud83c\udfae",
+      accent: "#34d399",
+      accent2: "#a855f7",
+      glow: "rgba(52, 211, 153, 0.34)",
+      si: {
+        tag: "REALM IV \u2022 BL LIVE WORLD",
+        title: "\u0d9a\u0dca\u200d\u0dbb\u0dd3\u0da9\u0dcf \u0dbd\u0ddd\u0d9a\u0dba",
+        sub: "\u0dc3\u0da2\u0dd3\u0dc0\u0dd3 BL \u0d9a\u0dca\u200d\u0dbb\u0dd3\u0da9\u0dcf \u0dc3\u0dc4 \u0da0\u0dbb\u0dd2\u0dad \u0dc4\u0db8\u0dd4\u0dc0",
+        short: "\u0d9a\u0dca\u200d\u0dbb\u0dd3\u0da9\u0dcf"
+      },
+      en: {
+        tag: "REALM IV \u2022 BL LIVE WORLD",
+        title: "BL Live World",
+        sub: "Interactive Animated BL Games",
+        short: "Games"
+      }
     }
   };
 
@@ -104,12 +124,12 @@
 
   function injectRealmSectionStyles() {
     const oldSt = document.getElementById("hh-fantasy-realms-css");
-    if (oldSt && oldSt.dataset.ver === "3") return;
+    if (oldSt && oldSt.dataset.ver === "4") return;
     if (oldSt) oldSt.remove();
 
     const st = document.createElement("style");
     st.id = "hh-fantasy-realms-css";
-    st.dataset.ver = "3";
+    st.dataset.ver = "4";
     st.textContent = `
       .hh-realm-divider-host {
         display: block !important;
@@ -197,6 +217,19 @@
           linear-gradient(180deg, rgba(40, 22, 18, 0.44) 0%, rgba(18, 10, 28, 0.38) 100%) !important;
         border: 1px solid rgba(251, 191, 36, 0.30) !important;
         box-shadow: inset 0 2px 0 rgba(253, 224, 71, 0.30), 0 12px 32px rgba(0, 0, 0, 0.28) !important;
+      }
+
+      .hh-realm-zone.hh-realm-games {
+        background:
+          radial-gradient(ellipse 85% 44% at 50% 0%, rgba(52, 211, 153, 0.16), transparent 72%),
+          radial-gradient(ellipse 65% 45% at 0% 100%, rgba(168, 85, 247, 0.16), transparent 70%),
+          linear-gradient(180deg, rgba(16, 14, 42, 0.56) 0%, rgba(10, 8, 28, 0.46) 100%) !important;
+        border: 1px solid rgba(52, 211, 153, 0.34) !important;
+        box-shadow: inset 0 2px 0 rgba(52, 211, 153, 0.34), 0 12px 32px rgba(0, 0, 0, 0.30) !important;
+      }
+      .hh-realm-zone.hh-realm-games.is-realm-active {
+        border-color: rgba(52, 211, 153, 0.64) !important;
+        box-shadow: inset 0 2px 0 rgba(52, 211, 153, 0.62), 0 0 30px rgba(52, 211, 153, 0.18), 0 14px 36px rgba(0, 0, 0, 0.38) !important;
       }
       .hh-realm-zone.hh-realm-novels.is-realm-active {
         border-color: rgba(253, 224, 71, 0.58) !important;
@@ -299,8 +332,9 @@
     const songsAnchor = (songTop5 && songTop5.parentElement) ? songTop5 : audioSec;
 
     const novelsSec = document.getElementById("hh-novels-section");
+    const gamesSec = document.getElementById("hh-games-realm-section");
 
-    return { dramasSec, shortSec, songTop5, audioSec, songsAnchor, novelsSec };
+    return { dramasSec, shortSec, songTop5, audioSec, songsAnchor, novelsSec, gamesSec };
   }
 
   function ensurePortalDivider(cfg, anchorEl) {
@@ -320,7 +354,7 @@
 
   function mountRealms() {
     injectRealmSectionStyles();
-    const { dramasSec, shortSec, audioSec, songsAnchor, novelsSec } = findRealmTargets();
+    const { dramasSec, shortSec, audioSec, songsAnchor, novelsSec, gamesSec } = findRealmTargets();
 
     if (dramasSec) {
       dramasSec.classList.add("hh-realm-zone", "hh-realm-dramas");
@@ -332,6 +366,10 @@
     if (novelsSec) {
       novelsSec.classList.add("hh-realm-zone", "hh-realm-novels");
       ensurePortalDivider(REALMS.novels, novelsSec);
+    }
+    if (gamesSec) {
+      gamesSec.classList.add("hh-realm-zone", "hh-realm-games");
+      ensurePortalDivider(REALMS.games, gamesSec);
     }
 
     ensureSideIconRail();
@@ -346,8 +384,8 @@
     const cfg = REALMS[key];
     if (!cfg) return;
     const divEl = document.getElementById(cfg.divId);
-    const { dramasSec, songsAnchor, novelsSec } = findRealmTargets();
-    const target = divEl || (key === "dramas" ? dramasSec : key === "songs" ? songsAnchor : novelsSec);
+    const { dramasSec, songsAnchor, novelsSec, gamesSec } = findRealmTargets();
+    const target = divEl || (key === "dramas" ? dramasSec : key === "songs" ? songsAnchor : key === "games" ? gamesSec : novelsSec);
     if (!target) return;
 
     const navBar = document.querySelector(".navbar");
@@ -370,7 +408,7 @@
     if (lastLangKey === langKey && host.shadowRoot.querySelector(".rail-dock")) return host;
     lastLangKey = langKey;
 
-    const keys = ["dramas", "songs", "novels"];
+    const keys = ["dramas", "songs", "novels", "games"];
     const topTip = si ? "\u0d89\u0dc4\u0dc5\u0da7" : "Top";
 
     host.shadowRoot.innerHTML = `
@@ -435,6 +473,7 @@
         .ibtn[data-k="dramas"] { --r-acc: #ee5db7; --r-glow: rgba(238, 93, 183, 0.30); --r-bg: rgba(238, 93, 183, 0.22); --r-bd: rgba(244, 114, 182, 0.58); }
         .ibtn[data-k="songs"] { --r-acc: #2ee6d6; --r-glow: rgba(46, 230, 214, 0.30); --r-bg: rgba(46, 230, 214, 0.20); --r-bd: rgba(46, 230, 214, 0.58); }
         .ibtn[data-k="novels"] { --r-acc: #fbbf24; --r-glow: rgba(251, 191, 36, 0.30); --r-bg: rgba(251, 191, 36, 0.20); --r-bd: rgba(253, 224, 71, 0.60); }
+        .ibtn[data-k="games"] { --r-acc: #34d399; --r-glow: rgba(52, 211, 153, 0.34); --r-bg: rgba(52, 211, 153, 0.20); --r-bd: rgba(110, 231, 183, 0.62); }
         .sep { width: 14px; height: 1px; background: rgba(255, 255, 255, 0.14); margin: 1px 0; }
         .ibtn.top-btn { font-size: 12px; font-weight: 900; color: rgba(226, 232, 240, 0.62); }
         .tip {
@@ -499,11 +538,12 @@
   }
 
   function applyActiveRealmVisuals(nextKey) {
-    const { dramasSec, shortSec, audioSec, novelsSec } = findRealmTargets();
+    const { dramasSec, shortSec, audioSec, novelsSec, gamesSec } = findRealmTargets();
     if (dramasSec) dramasSec.classList.toggle("is-realm-active", nextKey === "dramas");
     if (shortSec) shortSec.classList.toggle("is-realm-active", nextKey === "dramas");
     if (audioSec) audioSec.classList.toggle("is-realm-active", nextKey === "songs");
     if (novelsSec) novelsSec.classList.toggle("is-realm-active", nextKey === "novels");
+    if (gamesSec) gamesSec.classList.toggle("is-realm-active", nextKey === "games");
 
     const host = document.getElementById("hh-realm-compass-host");
     if (host && host.shadowRoot) {
@@ -527,12 +567,14 @@
     const dEl = document.getElementById(REALMS.dramas.divId) || document.getElementById("drama-grid");
     const sEl = document.getElementById(REALMS.songs.divId) || document.getElementById("hh-audio-albums-section");
     const nEl = document.getElementById(REALMS.novels.divId) || document.getElementById("hh-novels-section");
+    const gEl = document.getElementById(REALMS.games.divId) || document.getElementById("hh-games-realm-section");
 
     const probeY = window.scrollY + navH + Math.min(240, window.innerHeight * 0.36);
     const items = [
       { key: "dramas", el: dEl },
       { key: "songs", el: sEl },
-      { key: "novels", el: nEl }
+      { key: "novels", el: nEl },
+      { key: "games", el: gEl }
     ]
       .filter((x) => x.el && x.el.isConnected)
       .map((x) => ({ key: x.key, top: window.scrollY + x.el.getBoundingClientRect().top }))
@@ -588,14 +630,16 @@
 
     const obs = new MutationObserver(() => {
       syncLanguageIfChanged();
-      const { dramasSec, songsAnchor, novelsSec } = findRealmTargets();
+      const { dramasSec, songsAnchor, novelsSec, gamesSec } = findRealmTargets();
       const dDiv = document.getElementById(REALMS.dramas.divId);
       const sDiv = document.getElementById(REALMS.songs.divId);
       const nDiv = document.getElementById(REALMS.novels.divId);
+      const gDiv = document.getElementById(REALMS.games.divId);
       const needFix =
         (dramasSec && (!dDiv || dDiv.nextElementSibling !== dramasSec)) ||
         (songsAnchor && (!sDiv || sDiv.nextElementSibling !== songsAnchor)) ||
-        (novelsSec && (!nDiv || nDiv.nextElementSibling !== novelsSec));
+        (novelsSec && (!nDiv || nDiv.nextElementSibling !== novelsSec)) ||
+        (gamesSec && (!gDiv || gDiv.nextElementSibling !== gamesSec));
       if (needFix) scheduleMount(120);
     });
     if (document.body) obs.observe(document.body, { childList: true, subtree: true });
