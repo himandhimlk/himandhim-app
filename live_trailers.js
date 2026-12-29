@@ -4,6 +4,37 @@
   window.__HH_LIVE_TRAILER_WALL_V4__ = true;
 
   const FB_TRAILERS_URL = "https://himandhim-novels-default-rtdb.asia-southeast1.firebasedatabase.app/blworld/live_trailers.json";
+  // === HH_TRAILERS_ADONLY_FILTER_V1 ===
+  const _hhOrigTrailersFetch = window.fetch.bind(window);
+  function _hhFilterPublicTrailers(data) {
+    const isPublic = (it) => Boolean(it && typeof it === "object" && !it.adOnly && !it.hideFromWall);
+    if (Array.isArray(data)) return data.filter(isPublic);
+    if (data && typeof data === "object") {
+      const out = {};
+      Object.entries(data).forEach(([k, v]) => {
+        if (isPublic(v)) out[k] = v;
+      });
+      return out;
+    }
+    return data;
+  }
+  const fetch = async function (input, init) {
+    const res = await _hhOrigTrailersFetch(input, init);
+    try {
+      const u = typeof input === "string" ? input : (input && input.url) || "";
+      if (res.ok && u.indexOf("/blworld/live_trailers.json") !== -1) {
+        const raw = await res.clone().json();
+        const filtered = _hhFilterPublicTrailers(raw);
+        return new Response(JSON.stringify(filtered), {
+          status: res.status,
+          statusText: res.statusText,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+    } catch (e) {}
+    return res;
+  };
+  // === END_HH_TRAILERS_ADONLY_FILTER_V1 ===
   const HF_STREAM_BASE = "https://pixilondesign-hima-voice.hf.space/api/trailers/stream";
   const JOIN_VIP_URL = "https://t.me/himandhim_vip_bot?start=plans";
 
