@@ -1,12 +1,13 @@
 /* ==========================================================================
-   Him & Him - Startup Advertisement & Announcement Slider Board (ad_board.js V1)
+   Him & Him - Startup Advertisement & Announcement Slider Board (ad_board.js V2)
    - Reads live config from Firebase: /blworld/ad_board.json
-   - Multi-slide image + text carousel with touch swipe, arrows, dots & auto-slide
-   - Appears once per campaign version (or daily / every open), with Close button
+   - Supports Images, GIFs, Animated WebP & Short Looping Videos (MP4 / WebM)
+   - Smart playback: plays video only on active slide, pauses on swipe/close
    - Managed 100% live from VIP Bot (/adboard or Admin Panel -> Ad / Popup Board)
    ========================================================================== */
-(function initHHAdBoard() {
-  if (typeof window === "undefined" || window.__HH_AD_BOARD_V1__) return;
+(function initHHAdBoardV2() {
+  if (typeof window === "undefined" || window.__HH_AD_BOARD_V2__) return;
+  window.__HH_AD_BOARD_V2__ = true;
   window.__HH_AD_BOARD_V1__ = true;
 
   const DB_URL = "https://himandhim-novels-default-rtdb.asia-southeast1.firebasedatabase.app/blworld/ad_board.json";
@@ -41,6 +42,22 @@
     return String(s || "").replace(/[&<>"']/g, (c) => (
       { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
     ));
+  }
+
+  function resolveSlideMedia(sl) {
+    const url = String((sl && (sl.mediaUrl || sl.imageUrl)) || "").trim();
+    if (!url) return { url: "", type: "none" };
+    const explicit = String((sl && sl.mediaType) || "").toLowerCase().trim();
+    if (explicit === "video" || explicit === "gif" || explicit === "image") {
+      return { url, type: explicit };
+    }
+    if (/\.(?:mp4|webm|mov|m4v)(?:[?#]|$)/i.test(url) || /\/api\/trailers\/stream\//i.test(url)) {
+      return { url, type: "video" };
+    }
+    if (/\.gif(?:[?#]|$)/i.test(url)) {
+      return { url, type: "gif" };
+    }
+    return { url, type: "image" };
   }
 
   function todaySlDate() {
@@ -126,9 +143,13 @@
   }
 
   function injectStyles() {
-    if (document.getElementById("hh-adboard-css")) return;
+    const old = document.getElementById("hh-adboard-css");
+    if (old && old.dataset.ver === "2") return;
+    if (old) old.remove();
+
     const st = document.createElement("style");
     st.id = "hh-adboard-css";
+    st.dataset.ver = "2";
     st.textContent = `
       #hh-adboard-overlay {
         position: fixed !important;
@@ -144,10 +165,7 @@
         box-sizing: border-box !important;
         animation: hhAdFadeIn 0.28s ease !important;
       }
-      @keyframes hhAdFadeIn {
-        from { opacity: 0; }
-        to { opacity: 1; }
-      }
+      @keyframes hhAdFadeIn { from { opacity: 0; } to { opacity: 1; } }
       @keyframes hhAdPopIn {
         from { opacity: 0; transform: translateY(14px) scale(0.96); }
         to { opacity: 1; transform: translateY(0) scale(1); }
@@ -243,7 +261,9 @@
         min-height: 210px;
         max-height: 46vh;
         overflow: hidden;
-        background: #090514;
+        background:
+          radial-gradient(circle at 50% 45%, rgba(139, 92, 246, 0.22), rgba(9, 5, 20, 0.96) 72%),
+          #090514;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -263,7 +283,8 @@
         transform: scale(1.08);
         pointer-events: none;
       }
-      .hh-adb-media-img {
+      .hh-adb-media-img,
+      .hh-adb-media-vid {
         position: relative;
         z-index: 1;
         max-width: 100%;
@@ -273,16 +294,43 @@
         object-fit: contain;
         display: block;
       }
-      .hh-adb-media-wrap.is-image-only .hh-adb-media-img {
+      .hh-adb-media-wrap.is-image-only .hh-adb-media-img,
+      .hh-adb-media-wrap.is-image-only .hh-adb-media-vid {
         max-height: 66vh;
       }
-      .hh-adb-body {
-        padding: 16px 18px 14px;
+      .hh-adb-mute-btn {
+        position: absolute;
+        right: 10px;
+        bottom: 10px;
+        z-index: 4;
+        height: 32px;
+        min-width: 32px;
+        padding: 0 9px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        background: rgba(12, 8, 26, 0.78);
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        backdrop-filter: blur(8px);
+      }
+      .hh-adb-mute-btn:active { transform: scale(0.92); }
+      .hh-adb-vid-fallback {
+        position: relative;
+        z-index: 2;
+        padding: 20px;
+        font-size: 12px;
+        font-weight: 700;
+        color: rgba(226, 232, 240, 0.78);
         text-align: center;
       }
-      .hh-adb-body.is-text-only {
-        padding: 54px 20px 26px;
-      }
+      .hh-adb-body { padding: 16px 18px 14px; text-align: center; }
+      .hh-adb-body.is-text-only { padding: 54px 20px 26px; }
       .hh-adb-badge {
         display: inline-block;
         margin-bottom: 8px;
@@ -330,7 +378,6 @@
         box-shadow: 0 8px 22px rgba(236, 72, 153, 0.36);
       }
       .hh-adb-cta:active { transform: scale(0.97); }
-
       .hh-adb-nav-arrow {
         position: absolute;
         top: 42%;
@@ -352,7 +399,6 @@
       }
       .hh-adb-nav-arrow.is-prev { left: 8px; }
       .hh-adb-nav-arrow.is-next { right: 8px; }
-
       .hh-adb-footer {
         display: flex;
         align-items: center;
@@ -362,12 +408,7 @@
         border-top: 1px solid rgba(255, 255, 255, 0.10);
         background: rgba(9, 5, 20, 0.92);
       }
-      .hh-adb-dots {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        flex-wrap: wrap;
-      }
+      .hh-adb-dots { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
       .hh-adb-dot {
         width: 7px;
         height: 7px;
@@ -398,6 +439,25 @@
     document.head.appendChild(st);
   }
 
+  function syncSlideVideos(activeIdx) {
+    if (!modalEl) return;
+    modalEl.querySelectorAll(".hh-adb-slide").forEach((slideEl, i) => {
+      const vid = slideEl.querySelector("video.hh-adb-media-vid");
+      if (!vid) return;
+      if (i === activeIdx) {
+        const p = vid.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } else {
+        try {
+          vid.pause();
+          vid.muted = true;
+          const mBtn = slideEl.querySelector(".hh-adb-mute-btn");
+          if (mBtn) mBtn.textContent = "\ud83d\udd07";
+        } catch (e) {}
+      }
+    });
+  }
+
   function stopAutoSlide() {
     if (autoTimer) {
       clearInterval(autoTimer);
@@ -424,11 +484,17 @@
     modalEl.querySelectorAll(".hh-adb-dot").forEach((d, i) => {
       d.classList.toggle("is-active", i === currentIdx);
     });
+    syncSlideVideos(currentIdx);
     if (resetTimer) startAutoSlide();
   }
 
   function closeBoard() {
     stopAutoSlide();
+    if (modalEl) {
+      modalEl.querySelectorAll("video").forEach((vid) => {
+        try { vid.pause(); } catch (e) {}
+      });
+    }
     if (boardConfig) markSeen(boardConfig.version || 1);
     if (modalEl) {
       modalEl.remove();
@@ -449,7 +515,8 @@
     const multi = activeSlides.length > 1;
 
     const slidesHtml = activeSlides.map((sl, i) => {
-      const imgUrl = String(sl.imageUrl || "").trim();
+      const media = resolveSlideMedia(sl);
+      const posterUrl = String(sl.posterUrl || "").trim();
       const title = String((si ? (sl.titleSi || sl.titleEn) : (sl.titleEn || sl.titleSi)) || "").trim();
       const text = String((si ? (sl.textSi || sl.textEn) : (sl.textEn || sl.textSi)) || "").trim();
       const badge = String(sl.badge || "").trim();
@@ -457,15 +524,26 @@
       const btnLbl = String((si ? (sl.btnLabelSi || sl.btnLabelEn) : (sl.btnLabelEn || sl.btnLabelSi)) || (si ? "\u0dc0\u0dd2\u0dc3\u0dca\u0dad\u0dbb \u0db6\u0dbd\u0db1\u0dca\u0db1" : "Learn More")).trim();
       const hasText = Boolean(title || text || btnUrl);
 
-      const mediaHtml = imgUrl ? `
-        <div class="hh-adb-media-wrap ${hasText ? "" : "is-image-only"}">
-          <img class="hh-adb-media-blur" src="${escHtml(imgUrl)}" alt="" />
-          <img class="hh-adb-media-img" src="${escHtml(imgUrl)}" alt="${escHtml(title || "Announcement")}" />
-        </div>
-      ` : "";
+      let mediaHtml = "";
+      if (media.type === "video") {
+        mediaHtml = `
+          <div class="hh-adb-media-wrap ${hasText ? "" : "is-image-only"}">
+            ${posterUrl ? `<img class="hh-adb-media-blur" src="${escHtml(posterUrl)}" alt="" />` : ""}
+            <video class="hh-adb-media-vid" src="${escHtml(media.url)}" ${posterUrl ? `poster="${escHtml(posterUrl)}"` : ""} autoplay loop muted playsinline webkit-playsinline preload="metadata"></video>
+            <button type="button" class="hh-adb-mute-btn" aria-label="Toggle sound">\ud83d\udd07</button>
+          </div>
+        `;
+      } else if (media.url) {
+        mediaHtml = `
+          <div class="hh-adb-media-wrap ${hasText ? "" : "is-image-only"}">
+            <img class="hh-adb-media-blur" src="${escHtml(media.url)}" alt="" />
+            <img class="hh-adb-media-img" src="${escHtml(media.url)}" alt="${escHtml(title || "Announcement")}" />
+          </div>
+        `;
+      }
 
       const bodyHtml = hasText ? `
-        <div class="hh-adb-body ${imgUrl ? "" : "is-text-only"}">
+        <div class="hh-adb-body ${media.url ? "" : "is-text-only"}">
           ${badge ? `<div class="hh-adb-badge">${escHtml(badge)}</div>` : ""}
           ${title ? `<h3 class="hh-adb-title">${escHtml(title)}</h3>` : ""}
           ${text ? `<p class="hh-adb-text">${escHtml(text)}</p>` : ""}
@@ -502,14 +580,40 @@
 
     document.body.appendChild(modalEl);
     document.body.style.overflow = "hidden";
-
-    // Mark seen immediately on open so closing or refreshing won't repeat it
     if (boardConfig) markSeen(boardConfig.version || 1);
 
     modalEl.querySelector("#hh-adb-x").addEventListener("click", closeBoard);
     modalEl.querySelector("#hh-adb-dismiss").addEventListener("click", closeBoard);
     modalEl.addEventListener("click", (ev) => {
       if (ev.target === modalEl) closeBoard();
+    });
+
+    modalEl.querySelectorAll(".hh-adb-mute-btn").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const wrap = btn.closest(".hh-adb-media-wrap");
+        const vid = wrap && wrap.querySelector("video.hh-adb-media-vid");
+        if (!vid) return;
+        vid.muted = !vid.muted;
+        btn.textContent = vid.muted ? "\ud83d\udd07" : "\ud83d\udd0a";
+        if (!vid.muted) {
+          const p = vid.play();
+          if (p && typeof p.catch === "function") p.catch(() => {});
+        }
+      });
+    });
+
+    modalEl.querySelectorAll("video.hh-adb-media-vid").forEach((vid) => {
+      vid.addEventListener("error", () => {
+        const wrap = vid.closest(".hh-adb-media-wrap");
+        if (!wrap) return;
+        const mBtn = wrap.querySelector(".hh-adb-mute-btn");
+        if (mBtn) mBtn.remove();
+        vid.replaceWith(Object.assign(document.createElement("div"), {
+          className: "hh-adb-vid-fallback",
+          textContent: "Animated clip unavailable"
+        }));
+      }, { once: true });
     });
 
     modalEl.querySelectorAll(".hh-adb-cta").forEach((btn) => {
@@ -520,6 +624,8 @@
       });
     });
 
+    syncSlideVideos(0);
+
     if (multi) {
       const prevBtn = modalEl.querySelector("#hh-adb-prev");
       const nextBtn = modalEl.querySelector("#hh-adb-next");
@@ -529,7 +635,6 @@
         dot.addEventListener("click", () => goToSlide(Number(dot.dataset.didx), true));
       });
 
-      // Touch swipe support
       const vp = modalEl.querySelector(".hh-adb-viewport");
       let startX = 0;
       let startY = 0;
@@ -571,13 +676,12 @@
 
       activeSlides = rawSlides.filter((s) =>
         s && typeof s === "object" && s.enabled !== false &&
-        Boolean(s.imageUrl || s.titleSi || s.titleEn || s.textSi || s.textEn)
+        Boolean(s.mediaUrl || s.imageUrl || s.titleSi || s.titleEn || s.textSi || s.textEn)
       );
 
       if (!activeSlides.length) return;
       if (!forceOpen && !shouldAutoShow(data)) return;
 
-      // Wait politely if 18+ gate or splash screen is currently open
       let waited = 0;
       const tryShow = () => {
         if (modalEl) return;
