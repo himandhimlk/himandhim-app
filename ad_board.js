@@ -1,12 +1,14 @@
 /* ==========================================================================
-   Him & Him - Startup Advertisement & Announcement Slider Board (ad_board.js V2)
+   Him & Him - Startup Advertisement & Announcement Slider Board (ad_board.js V3)
    - Reads live config from Firebase: /blworld/ad_board.json
    - Supports Images, GIFs, Animated WebP & Short Looping Videos (MP4 / WebM)
-   - Smart playback: plays video only on active slide, pauses on swipe/close
-   - Managed 100% live from VIP Bot (/adboard or Admin Panel -> Ad / Popup Board)
+   - Optional Start & End Date scheduling (Sri Lanka Time +05:30) for both
+     the whole board and individual slides
+   - Automatically re-shows once when a newly scheduled slide activates
    ========================================================================== */
-(function initHHAdBoardV2() {
-  if (typeof window === "undefined" || window.__HH_AD_BOARD_V2__) return;
+(function initHHAdBoardV3() {
+  if (typeof window === "undefined" || window.__HH_AD_BOARD_V3__) return;
+  window.__HH_AD_BOARD_V3__ = true;
   window.__HH_AD_BOARD_V2__ = true;
   window.__HH_AD_BOARD_V1__ = true;
 
@@ -15,6 +17,7 @@
 
   let boardConfig = null;
   let activeSlides = [];
+  let activeCampaignSig = "";
   let currentIdx = 0;
   let modalEl = null;
   let autoTimer = null;
@@ -42,6 +45,38 @@
     return String(s || "").replace(/[&<>"']/g, (c) => (
       { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
     ));
+  }
+
+  function parseSlTimeMs(raw, isEnd) {
+    const s = String(raw || "").trim();
+    if (!s) return null;
+    if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
+      const ts = Date.parse(s.replace(" ", "T"));
+      return Number.isFinite(ts) ? ts : null;
+    }
+    const mDateOnly = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (mDateOnly) {
+      const tail = isEnd ? "T23:59:59+05:30" : "T00:00:00+05:30";
+      const ts = Date.parse(`${mDateOnly[1]}-${mDateOnly[2]}-${mDateOnly[3]}${tail}`);
+      return Number.isFinite(ts) ? ts : null;
+    }
+    const mDateTime = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/);
+    if (mDateTime) {
+      const sec = mDateTime[6] || (isEnd ? "59" : "00");
+      const iso = `${mDateTime[1]}-${mDateTime[2]}-${mDateTime[3]}T${mDateTime[4]}:${mDateTime[5]}:${sec}+05:30`;
+      const ts = Date.parse(iso);
+      return Number.isFinite(ts) ? ts : null;
+    }
+    const fallback = Date.parse(s);
+    return Number.isFinite(fallback) ? fallback : null;
+  }
+
+  function isWithinSchedule(startAt, endAt, nowMs) {
+    const startMs = parseSlTimeMs(startAt, false);
+    const endMs = parseSlTimeMs(endAt, true);
+    if (startMs !== null && nowMs < startMs) return false;
+    if (endMs !== null && nowMs > endMs) return false;
+    return true;
   }
 
   function resolveSlideMedia(sl) {
@@ -82,29 +117,37 @@
         if (parsed && typeof parsed === "object") return parsed;
       }
     } catch (e) {}
-    return { version: 0, date: "" };
+    return { version: 0, sig: "", date: "" };
   }
 
-  function markSeen(versionNum) {
+  function markSeen(versionNum, sig) {
     try {
       localStorage.setItem(SEEN_KEY, JSON.stringify({
         version: Number(versionNum || 1),
+        sig: String(sig || ""),
         date: todaySlDate(),
         ts: Date.now()
       }));
     } catch (e) {}
   }
 
-  function shouldAutoShow(cfg) {
+  function buildCampaignSig(cfg, slides) {
+    const ver = Number((cfg && cfg.version) || 1);
+    const ids = (slides || []).map((s, idx) => String(s.id || idx)).join(",");
+    return `v${ver}|${ids}`;
+  }
+
+  function shouldAutoShow(cfg, sig) {
     if (!cfg || cfg.enabled !== true) return false;
     const mode = String(cfg.displayMode || "once").toLowerCase();
     const ver = Number(cfg.version || 1);
     const seen = getSeenRecord();
     if (mode === "always") return !hasOpenedThisLoad;
     if (mode === "daily") {
-      return seen.date !== todaySlDate() || Number(seen.version || 0) !== ver;
+      if (seen.date !== todaySlDate()) return true;
+      return seen.sig ? seen.sig !== sig : Number(seen.version || 0) !== ver;
     }
-    return Number(seen.version || 0) !== ver;
+    return seen.sig ? seen.sig !== sig : Number(seen.version || 0) !== ver;
   }
 
   function openLinkSmart(url) {
@@ -144,12 +187,12 @@
 
   function injectStyles() {
     const old = document.getElementById("hh-adboard-css");
-    if (old && old.dataset.ver === "2") return;
+    if (old && old.dataset.ver === "3") return;
     if (old) old.remove();
 
     const st = document.createElement("style");
     st.id = "hh-adboard-css";
-    st.dataset.ver = "2";
+    st.dataset.ver = "3";
     st.textContent = `
       #hh-adboard-overlay {
         position: fixed !important;
@@ -495,7 +538,7 @@
         try { vid.pause(); } catch (e) {}
       });
     }
-    if (boardConfig) markSeen(boardConfig.version || 1);
+    if (boardConfig) markSeen(boardConfig.version || 1, activeCampaignSig);
     if (modalEl) {
       modalEl.remove();
       modalEl = null;
@@ -580,7 +623,7 @@
 
     document.body.appendChild(modalEl);
     document.body.style.overflow = "hidden";
-    if (boardConfig) markSeen(boardConfig.version || 1);
+    if (boardConfig) markSeen(boardConfig.version || 1, activeCampaignSig);
 
     modalEl.querySelector("#hh-adb-x").addEventListener("click", closeBoard);
     modalEl.querySelector("#hh-adb-dismiss").addEventListener("click", closeBoard);
@@ -670,17 +713,22 @@
       if (!data || typeof data !== "object") return;
       boardConfig = data;
 
+      const nowMs = Date.now();
+      if (!forceOpen && !isWithinSchedule(data.startAt, data.endAt, nowMs)) return;
+
       const rawSlides = Array.isArray(data.slides)
         ? data.slides
         : (data.slides && typeof data.slides === "object" ? Object.values(data.slides) : []);
 
       activeSlides = rawSlides.filter((s) =>
         s && typeof s === "object" && s.enabled !== false &&
-        Boolean(s.mediaUrl || s.imageUrl || s.titleSi || s.titleEn || s.textSi || s.textEn)
+        Boolean(s.mediaUrl || s.imageUrl || s.titleSi || s.titleEn || s.textSi || s.textEn) &&
+        (forceOpen || isWithinSchedule(s.startAt, s.endAt, nowMs))
       );
 
       if (!activeSlides.length) return;
-      if (!forceOpen && !shouldAutoShow(data)) return;
+      activeCampaignSig = buildCampaignSig(data, activeSlides);
+      if (!forceOpen && !shouldAutoShow(data, activeCampaignSig)) return;
 
       let waited = 0;
       const tryShow = () => {
