@@ -391,10 +391,19 @@
 
       .hh-gb-genres {
         display: flex;
+        flex-wrap: nowrap;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
         gap: 7px;
         overflow-x: auto;
+        overflow-y: hidden;
         padding: 2px 2px 10px;
         scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-x;
+        overscroll-behavior-x: contain;
+        cursor: grab;
         flex-shrink: 0;
       }
       .hh-gb-genres::-webkit-scrollbar { display: none; }
@@ -583,6 +592,16 @@
     });
 
     const gBar = modalEl.querySelector(".hh-gb-genres");
+    const prevGBarScroll = gBar.scrollLeft;
+    if (gBar.dataset.slideWired !== "1") {
+      gBar.dataset.slideWired = "1";
+      gBar.addEventListener("touchstart", (e) => { e.stopPropagation(); }, { passive: true });
+      gBar.addEventListener("touchmove", (e) => { e.stopPropagation(); }, { passive: true });
+      gBar.addEventListener("wheel", (e) => {
+        if (gBar.scrollWidth <= gBar.clientWidth + 4) return;
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); gBar.scrollLeft += e.deltaY; }
+      }, { passive: false });
+    }
     gBar.innerHTML = [
       `<button type="button" class="hh-gb-gpill ${activeGenre === "ALL" ? "is-active" : ""}" data-gk="ALL">
         <span>\u2728</span><span>${escHtml(si ? "\u0dc3\u0dd2\u0dba\u0dbd\u0dca\u0dbd" : "All Genres")}</span><span>(${byQuery.length})</span>
@@ -593,6 +612,7 @@
         </button>
       `)
     ].join("");
+    gBar.scrollLeft = prevGBarScroll;
     gBar.querySelectorAll(".hh-gb-gpill").forEach((b) => {
       b.addEventListener("click", () => {
         activeGenre = b.dataset.gk;

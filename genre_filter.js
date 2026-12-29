@@ -1,13 +1,13 @@
 /* ==========================================================================
-   Him & Him - Netflix-Style Main Genre Filter (genre_filter.js V1)
-   - Adds horizontal main Genre filter pills for both Dramas and Novels
-   - Syncs live genre assignments from Firebase:
-       /blworld/live_catalog.json (Dramas)
-       /blworld/live_novels.json  (Novels)
-   - Non-destructive CSS filtering (plays cleanly with search & status tabs)
+   Him & Him - Netflix-Style Main Genre Filter (genre_filter.js V2)
+   - Fixes MutationObserver snap-back loop by ignoring self-mutations and
+     skipping DOM rebuilds when counts/selection haven't changed
+   - Smooth horizontal sliding on mobile touch, PC mouse-drag, wheel & arrows
+   - Preserves scrollLeft position when selecting genres
    ========================================================================== */
-(function initHHGenreFilter() {
-  if (typeof window === "undefined" || window.__HH_GENRE_FILTER_V1__) return;
+(function initHHGenreFilterV2() {
+  if (typeof window === "undefined" || window.__HH_GENRE_FILTER_V2__) return;
+  window.__HH_GENRE_FILTER_V2__ = true;
   window.__HH_GENRE_FILTER_V1__ = true;
 
   const DB_BASE = "https://himandhim-novels-default-rtdb.asia-southeast1.firebasedatabase.app/blworld";
@@ -25,7 +25,6 @@
     { key: "Crime",         icon: "\u26a1",       en: "Crime",         si: "\u0db4\u0dcf\u0dad\u0dcf\u0dbd" }
   ];
 
-  // Built-in default genre profiles (overridden live whenever edited in VIP Bot)
   const DEFAULT_DRAMA_GENRES = [
     { keys: ["garala", "\u0d9c\u0dbb\u0dc5"], genres: ["Fantasy", "Action", "Romance", "Mystery"] },
     { keys: ["virala husma", "virala", "\u0dc0\u0dd2\u0dbb\u0dbd"], genres: ["Romance", "Drama", "Emotional"] },
@@ -51,6 +50,27 @@
   let activeNovelGenre = "ALL";
   let lastLangSi = null;
   let refreshTimer = null;
+
+  // Single global mouse-drag tracker (zero listener leaks)
+  const drag = { bar: null, startX: 0, startLeft: 0, moved: false };
+  window.addEventListener("mousemove", (e) => {
+    if (!drag.bar) return;
+    const dx = e.clientX - drag.startX;
+    if (Math.abs(dx) > 5) drag.moved = true;
+    if (drag.moved) {
+      e.preventDefault();
+      drag.bar.scrollLeft = drag.startLeft - dx;
+    }
+  });
+  window.addEventListener("mouseup", () => {
+    if (!drag.bar) return;
+    drag.bar.classList.remove("is-dragging");
+    if (drag.moved) {
+      drag.bar.dataset.suppressClick = String(Date.now() + 180);
+    }
+    drag.bar = null;
+    drag.moved = false;
+  });
 
   function isSi() {
     try {
@@ -88,9 +108,7 @@
         if (!out.includes(k)) out.push(k);
       } else {
         for (const g of GENRES) {
-          if (s.includes(g.key.toLowerCase())) {
-            if (!out.includes(g.key)) out.push(g.key);
-          }
+          if (s.includes(g.key.toLowerCase()) && !out.includes(g.key)) out.push(g.key);
         }
       }
     });
@@ -98,25 +116,71 @@
   }
 
   function injectStyles() {
-    if (document.getElementById("hh-genre-filter-css")) return;
+    const old = document.getElementById("hh-genre-filter-css");
+    if (old && old.dataset.ver === "2") return;
+    if (old) old.remove();
+
     const st = document.createElement("style");
     st.id = "hh-genre-filter-css";
+    st.dataset.ver = "2";
     st.textContent = `
       .hh-gf-wrap {
         width: 100%;
+        max-width: 100%;
+        min-width: 0;
         margin: 8px 0 12px;
         box-sizing: border-box;
       }
-      .hh-gf-bar {
+      .hh-gf-rail {
+        position: relative;
         display: flex;
         align-items: center;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+      }
+      .hh-gf-bar {
+        flex: 1 1 auto;
+        min-width: 0;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        flex-wrap: nowrap;
         gap: 7px;
         overflow-x: auto;
-        padding: 3px 2px 6px;
+        overflow-y: hidden;
+        padding: 4px 4px 8px;
         scrollbar-width: none;
         -webkit-overflow-scrolling: touch;
+        touch-action: pan-x;
+        overscroll-behavior-x: contain;
+        cursor: grab;
+        user-select: none;
+        -webkit-user-select: none;
       }
+      .hh-gf-bar.is-dragging { cursor: grabbing; }
       .hh-gf-bar::-webkit-scrollbar { display: none; }
+      .hh-gf-arrow {
+        flex: 0 0 auto;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        background: rgba(16, 12, 34, 0.90);
+        color: #ffffff;
+        font-size: 16px;
+        font-weight: 900;
+        line-height: 1;
+        cursor: pointer;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 4px;
+        z-index: 2;
+      }
+      .hh-gf-arrow.is-show { display: inline-flex; }
+      .hh-gf-arrow.is-left { margin-right: 4px; }
+      .hh-gf-arrow.is-right { margin-left: 4px; }
       .hh-gf-pill {
         flex: 0 0 auto;
         display: inline-flex;
@@ -134,11 +198,9 @@
         backdrop-filter: blur(8px);
         transition: transform 0.14s ease, border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
         white-space: nowrap;
+        touch-action: pan-x;
       }
-      .hh-gf-pill:hover {
-        border-color: rgba(244, 114, 182, 0.65);
-        color: #ffffff;
-      }
+      .hh-gf-pill:hover { border-color: rgba(244, 114, 182, 0.65); color: #ffffff; }
       .hh-gf-pill:active { transform: scale(0.95); }
       .hh-gf-pill.is-active {
         color: #ffffff;
@@ -179,11 +241,64 @@
         font-weight: 900;
         cursor: pointer;
       }
-      [data-hh-gf-hide="1"] {
-        display: none !important;
-      }
+      [data-hh-gf-hide="1"] { display: none !important; }
     `;
     document.head.appendChild(st);
+  }
+
+  function updateArrowVisibility(rail) {
+    if (!rail) return;
+    const bar = rail.querySelector(".hh-gf-bar");
+    const leftBtn = rail.querySelector(".hh-gf-arrow.is-left");
+    const rightBtn = rail.querySelector(".hh-gf-arrow.is-right");
+    if (!bar || !leftBtn || !rightBtn) return;
+    const maxScroll = bar.scrollWidth - bar.clientWidth;
+    leftBtn.classList.toggle("is-show", maxScroll > 6 && bar.scrollLeft > 4);
+    rightBtn.classList.toggle("is-show", maxScroll > 6 && bar.scrollLeft < maxScroll - 4);
+  }
+
+  function wireBarInteractions(rail) {
+    if (!rail || rail.dataset.wired === "1") return;
+    rail.dataset.wired = "1";
+    const bar = rail.querySelector(".hh-gf-bar");
+    const leftBtn = rail.querySelector(".hh-gf-arrow.is-left");
+    const rightBtn = rail.querySelector(".hh-gf-arrow.is-right");
+    if (!bar) return;
+
+    // Prevent parent touch handlers from stealing horizontal swipes
+    bar.addEventListener("touchstart", (e) => { e.stopPropagation(); }, { passive: true });
+    bar.addEventListener("touchmove", (e) => { e.stopPropagation(); }, { passive: true });
+
+    // PC mouse wheel -> horizontal slide
+    bar.addEventListener("wheel", (e) => {
+      if (bar.scrollWidth <= bar.clientWidth + 4) return;
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        bar.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+
+    // PC mouse drag -> horizontal slide
+    bar.addEventListener("mousedown", (e) => {
+      if (e.button !== 0 || bar.scrollWidth <= bar.clientWidth + 4) return;
+      drag.bar = bar;
+      drag.startX = e.clientX;
+      drag.startLeft = bar.scrollLeft;
+      drag.moved = false;
+      bar.classList.add("is-dragging");
+    });
+
+    bar.addEventListener("scroll", () => updateArrowVisibility(rail), { passive: true });
+    if (leftBtn) {
+      leftBtn.addEventListener("click", () => {
+        bar.scrollBy({ left: -190, behavior: "smooth" });
+      });
+    }
+    if (rightBtn) {
+      rightBtn.addEventListener("click", () => {
+        bar.scrollBy({ left: 190, behavior: "smooth" });
+      });
+    }
   }
 
   async function fetchLiveGenres() {
@@ -195,8 +310,7 @@
       if (res.ok) {
         const cat = await res.json();
         if (cat && typeof cat === "object") {
-          const ovMap = cat.dramaOverrides || {};
-          Object.entries(ovMap).forEach(([slug, ov]) => {
+          Object.entries(cat.dramaOverrides || {}).forEach(([slug, ov]) => {
             if (!ov || typeof ov !== "object" || !ov.genres) return;
             const gList = normalizeGenreList(ov.genres);
             const matchKeys = [slug.replace(/_/g, " "), ov.matchTitleEn, ov.titleEn, ov.titleSi].filter(Boolean).map((x) => String(x).toLowerCase());
@@ -208,8 +322,7 @@
               dRecs.push({ keys: matchKeys, genres: gList });
             }
           });
-          const ndMap = cat.newDramas || {};
-          Object.entries(ndMap).forEach(([slug, nd]) => {
+          Object.entries(cat.newDramas || {}).forEach(([slug, nd]) => {
             if (!nd || typeof nd !== "object") return;
             const gList = normalizeGenreList(nd.genres);
             const matchKeys = [slug.replace(/_/g, " "), nd.id, nd.titleEn, nd.titleSi].filter(Boolean).map((x) => String(x).toLowerCase());
@@ -224,8 +337,7 @@
       if (res.ok) {
         const db = await res.json();
         if (db && typeof db === "object") {
-          const ovMap = db.novelOverrides || {};
-          Object.entries(ovMap).forEach(([nid, ov]) => {
+          Object.entries(db.novelOverrides || {}).forEach(([nid, ov]) => {
             if (!ov || typeof ov !== "object" || !ov.genres) return;
             const gList = normalizeGenreList(ov.genres);
             const existing = nRecs.find((r) => r.id === nid);
@@ -241,8 +353,7 @@
               });
             }
           });
-          const nnMap = db.newNovels || {};
-          Object.entries(nnMap).forEach(([slug, nn]) => {
+          Object.entries(db.newNovels || {}).forEach(([slug, nn]) => {
             if (!nn || typeof nn !== "object") return;
             const gList = normalizeGenreList(nn.genres || nn.genreTags);
             nRecs.push({
@@ -303,10 +414,22 @@
       wrap = document.createElement("div");
       wrap.id = wrapId;
       wrap.className = "hh-gf-wrap";
+      wrap.innerHTML = `
+        <div class="hh-gf-rail">
+          <button type="button" class="hh-gf-arrow is-left" aria-label="Scroll left">\u2039</button>
+          <div class="hh-gf-bar"></div>
+          <button type="button" class="hh-gf-arrow is-right" aria-label="Scroll right">\u203a</button>
+        </div>
+        <div class="hh-gf-empty"></div>
+      `;
       anchorEl.parentElement.insertBefore(wrap, anchorEl);
     }
 
-    // Count how many cards belong to each genre
+    const rail = wrap.querySelector(".hh-gf-rail");
+    const bar = wrap.querySelector(".hh-gf-bar");
+    const emptyBox = wrap.querySelector(".hh-gf-empty");
+    wireBarInteractions(rail);
+
     const counts = {};
     GENRES.forEach((g) => { counts[g.key] = 0; });
     const cardGenreMap = new Map();
@@ -317,20 +440,6 @@
         if (counts[g] !== undefined) counts[g] += 1;
       });
     });
-
-    const visibleGenres = GENRES.filter((g) => counts[g.key] > 0 || activeKey === g.key);
-    const allLabel = si ? "\u0dc3\u0dd2\u0dba\u0dbd\u0dca\u0dbd" : "All";
-
-    const pillsHtml = [
-      `<button type="button" class="hh-gf-pill ${activeKey === "ALL" ? "is-active" : ""}" data-gkey="ALL">
-         <span>${allIcon}</span><span>${escHtml(allLabel)}</span><span class="hh-gf-cnt">${cards.length}</span>
-       </button>`,
-      ...visibleGenres.map((g) => `
-        <button type="button" class="hh-gf-pill ${activeKey === g.key ? "is-active" : ""}" data-gkey="${escHtml(g.key)}">
-          <span>${g.icon}</span><span>${escHtml(si ? g.si : g.en)}</span><span class="hh-gf-cnt">${counts[g.key] || 0}</span>
-        </button>
-      `)
-    ].join("");
 
     let shownCount = 0;
     cards.forEach((c) => {
@@ -344,27 +453,49 @@
       }
     });
 
-    const emptyMsg = si
-      ? "\u0db8\u0dd9\u0db8 \u0dc0\u0dbb\u0dca\u0d9c\u0dba\u0dda \u0d9a\u0dad\u0dcf \u0dad\u0dc0\u0db8 \u0db1\u0ddc\u0db8\u0dd0\u0dad."
-      : "No titles match this genre right now.";
-    const resetLbl = si ? "\u0dc3\u0dd2\u0dba\u0dbd\u0dca\u0dbd \u0db4\u0dd9\u0db1\u0dca\u0dc0\u0db1\u0dca\u0db1" : "Show All";
+    const visibleGenres = GENRES.filter((g) => counts[g.key] > 0 || activeKey === g.key);
+    const sig = JSON.stringify([si, activeKey, cards.length, shownCount, visibleGenres.map((g) => [g.key, counts[g.key]])]);
 
-    wrap.innerHTML = `
-      <div class="hh-gf-bar">${pillsHtml}</div>
-      <div class="hh-gf-empty ${activeKey !== "ALL" && shownCount === 0 ? "is-show" : ""}">
-        <span>${escHtml(emptyMsg)}</span>
-        <button type="button" class="hh-gf-reset-btn" data-reset="1">${escHtml(resetLbl)}</button>
-      </div>
-    `;
+    // Only touch the genre bar DOM when data actually changed (NEVER snaps scroll back!)
+    if (wrap.dataset.sig !== sig) {
+      wrap.dataset.sig = sig;
+      const prevScroll = bar.scrollLeft;
+      const allLabel = si ? "\u0dc3\u0dd2\u0dba\u0dbd\u0dca\u0dbd" : "All";
 
-    wrap.querySelectorAll(".hh-gf-pill").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        onSelect(btn.dataset.gkey || "ALL");
+      bar.innerHTML = [
+        `<button type="button" class="hh-gf-pill ${activeKey === "ALL" ? "is-active" : ""}" data-gkey="ALL">
+           <span>${allIcon}</span><span>${escHtml(allLabel)}</span><span class="hh-gf-cnt">${cards.length}</span>
+         </button>`,
+        ...visibleGenres.map((g) => `
+          <button type="button" class="hh-gf-pill ${activeKey === g.key ? "is-active" : ""}" data-gkey="${escHtml(g.key)}">
+            <span>${g.icon}</span><span>${escHtml(si ? g.si : g.en)}</span><span class="hh-gf-cnt">${counts[g.key] || 0}</span>
+          </button>
+        `)
+      ].join("");
+
+      bar.scrollLeft = prevScroll;
+
+      bar.querySelectorAll(".hh-gf-pill").forEach((btn) => {
+        btn.addEventListener("click", (ev) => {
+          const sup = Number(bar.dataset.suppressClick || 0);
+          if (Date.now() < sup) {
+            ev.preventDefault();
+            return;
+          }
+          onSelect(btn.dataset.gkey || "ALL");
+        });
       });
-    });
-    const rst = wrap.querySelector("[data-reset='1']");
-    if (rst) {
-      rst.addEventListener("click", () => onSelect("ALL"));
+
+      const emptyMsg = si
+        ? "\u0db8\u0dd9\u0db8 \u0dc0\u0dbb\u0dca\u0d9c\u0dba\u0dda \u0d9a\u0dad\u0dcf \u0dad\u0dc0\u0db8 \u0db1\u0ddc\u0db8\u0dd0\u0dad."
+        : "No titles match this genre right now.";
+      const resetLbl = si ? "\u0dc3\u0dd2\u0dba\u0dbd\u0dca\u0dbd \u0db4\u0dd9\u0db1\u0dca\u0dc0\u0db1\u0dca\u0db1" : "Show All";
+      emptyBox.classList.toggle("is-show", activeKey !== "ALL" && shownCount === 0);
+      emptyBox.innerHTML = `<span>${escHtml(emptyMsg)}</span><button type="button" class="hh-gf-reset-btn">${escHtml(resetLbl)}</button>`;
+      const rst = emptyBox.querySelector(".hh-gf-reset-btn");
+      if (rst) rst.addEventListener("click", () => onSelect("ALL"));
+
+      requestAnimationFrame(() => updateArrowVisibility(rail));
     }
   }
 
@@ -399,7 +530,7 @@
 
   function scheduleApply() {
     if (refreshTimer) clearTimeout(refreshTimer);
-    refreshTimer = setTimeout(applyAllFilters, 120);
+    refreshTimer = setTimeout(applyAllFilters, 180);
   }
 
   async function boot() {
@@ -407,11 +538,26 @@
     await fetchLiveGenres();
     applyAllFilters();
 
-    const obs = new MutationObserver(() => scheduleApply());
+    const obs = new MutationObserver((muts) => {
+      const relevant = muts.some((m) => {
+        const t = m.target;
+        if (!t || t.nodeType !== 1) return false;
+        if (t.closest("#hh-drama-genre-wrap, #hh-novel-genre-wrap, #hh-gb-trigger-drama, #hh-gb-trigger-novel")) {
+          return false;
+        }
+        return true;
+      });
+      if (relevant) scheduleApply();
+    });
+
     const dGrid = document.getElementById("drama-grid");
     if (dGrid) obs.observe(dGrid, { childList: true });
     const nSec = document.getElementById("hh-novels-section");
     if (nSec) obs.observe(nSec, { childList: true, subtree: true });
+
+    window.addEventListener("resize", () => {
+      document.querySelectorAll(".hh-gf-rail").forEach(updateArrowVisibility);
+    }, { passive: true });
 
     window.addEventListener("hh:novels-updated", () => { fetchLiveGenres().then(applyAllFilters); });
 
@@ -426,7 +572,7 @@
       ) {
         applyAllFilters();
       }
-    }, 800);
+    }, 900);
 
     setTimeout(() => fetchLiveGenres().then(applyAllFilters), 1600);
   }
