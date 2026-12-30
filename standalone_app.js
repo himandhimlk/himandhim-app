@@ -297,9 +297,10 @@
   // Intercept bot VIP/18+/MiniApp redirects when triggered from inside Standalone App
   function isBotVipOrMiniAppUrl(url) {
     if (Date.now() < Number(window.__HH_FORCE_TG_UNTIL__ || 0)) return false;
+    if (document.getElementById("hh-pricing-overlay")) return false;
     const u = String(url || "").trim();
     if (!/t\.me\/himandhim_vip_bot/i.test(u)) return false;
-    if (/start=applogin/i.test(u)) return false;
+    if (/start=(?:applogin|archive|vip|pay|plan|bank|card|join|buy|monthly|annual)/i.test(u)) return false;
     return true;
   }
 
@@ -334,6 +335,17 @@
     return origWindowOpen(url, target, features);
   };
 
+    // hh_sa_pricing_click_guard: allow checkout buttons inside Pricing & Packages to open Telegram
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (e.target && e.target.closest && e.target.closest("#hh-pricing-overlay")) {
+        window.__HH_FORCE_TG_UNTIL__ = Date.now() + 5000;
+      }
+    },
+    true
+  );
+
   document.addEventListener(
     "click",
     (e) => {
@@ -356,8 +368,18 @@
 
   // Override openVipBot() after page scripts load so 18+ notice stays inside Standalone App
   function hookPageVipButtons() {
+    // Preserve vip_pricing.js so VIP buttons always open the Pricing & Packages page
+    if (window.__HH_VIP_PRICING_V3__ || typeof window.HHOpenVipPricing === "function") {
+      return;
+    }
     if (typeof window.openVipBot === "function" && !window.openVipBot.__hhSaHooked) {
+      const origVip = window.openVipBot;
       const wrapped = function () {
+        if (window.__HH_VIP_PRICING_V3__ || typeof window.HHOpenVipPricing === "function") {
+          return typeof window.HHOpenVipPricing === "function"
+            ? window.HHOpenVipPricing()
+            : origVip.apply(this, arguments);
+        }
         const s = getSavedSession();
         if (s && s.v) {
           openAccountModal();
@@ -965,6 +987,40 @@
       </div>
     `;
     document.body.appendChild(modal);
+    // New Member -> View VIP Packages & Pricing button
+    try {
+      const allBtns = Array.from(modal.querySelectorAll("button"));
+      const closeBtnEl = allBtns.length ? allBtns[allBtns.length - 1] : null;
+      if (closeBtnEl && closeBtnEl.parentElement) {
+        const plansBtn = document.createElement("button");
+        plansBtn.type = "button";
+        plansBtn.id = "hh-easy-view-plans";
+        plansBtn.textContent = si
+          ? "\ud83d\udc51 \u0db1\u0dc0 \u0dc3\u0dcf\u0db8\u0dcf\u0da2\u0dd2\u0d9a\u0dba\u0dd9\u0d9a\u0dca\u0daf? VIP \u0db4\u0dd0\u0d9a\u0dda\u0da2 \u0db6\u0dbd\u0db1\u0dca\u0db1"
+          : "\ud83d\udc51 New Member? View VIP Packages";
+        plansBtn.style.cssText = [
+          "width:100%", "padding:11px 14px", "margin:0 0 8px",
+          "border-radius:12px", "border:1px solid rgba(253,224,71,0.55)",
+          "background:linear-gradient(135deg,#ec4899 0%,#8b5cf6 55%,#f59e0b 100%)",
+          "color:#ffffff", "font-family:inherit", "font-size:13px",
+          "font-weight:900", "cursor:pointer", "box-shadow:0 6px 18px rgba(236,72,153,0.32)"
+        ].join(";");
+        plansBtn.addEventListener("click", () => {
+          cleanup();
+          modal.remove();
+          if (typeof window.HHOpenVipPricing === "function") {
+            window.HHOpenVipPricing();
+          } else if (typeof window.openVipBot === "function") {
+            window.openVipBot();
+          } else {
+            window.__HH_FORCE_TG_UNTIL__ = Date.now() + 5000;
+            directOpenTelegram(VIP_BOT_URL);
+          }
+        });
+        closeBtnEl.parentElement.insertBefore(plansBtn, closeBtnEl);
+      }
+    } catch (e) {}
+
 
     const statusEl = document.getElementById("hh-easy-tg-status");
     const codeInput = document.getElementById("hh-easy-code-input");
