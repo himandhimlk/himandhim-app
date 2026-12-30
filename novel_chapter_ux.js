@@ -1,14 +1,16 @@
 /* ==========================================================================
-   Him & Him - Novel Reader Auto-Center & Sticky Chapter HUD (novel_chapter_ux.js V1)
-   - Auto-scrolls the top chapter strip so the highlighted chapter is always centered
-   - Auto-scrolls the reading screen to the start of the chapter when switching chapters
-   - Always displays the current highlighted chapter via a sticky/floating Now Reading HUD
-   - Adds smooth touch-swipe & PC mouse-drag/wheel sliding to the chapter bar
+   Him & Him - Novel Reader Auto-Center, Reading-Only HUD & Progress Memory (V2)
+   - Appears ONLY when actively reading a novel (viewport + top-layer occlusion check)
+   - Lifts cleanly above the bottom navigation bar so tabs are never blocked
+   - Auto-centers highlighted chapter in top strip & auto-scrolls to reading area
+   - Automatically saves & resumes each novel's last chapter and scroll position
    ========================================================================== */
-(function initHHNovelChapterUX() {
-  if (typeof window === "undefined" || window.__HH_NOVEL_CHAPTER_UX_V1__) return;
+(function initHHNovelChapterUXV2() {
+  if (typeof window === "undefined" || window.__HH_NOVEL_CHAPTER_UX_V2__) return;
+  window.__HH_NOVEL_CHAPTER_UX_V2__ = true;
   window.__HH_NOVEL_CHAPTER_UX_V1__ = true;
 
+  const PROGRESS_KEY = "hh_novel_progress_v1";
   const EXTRA_CH_SELECTORS = [];
   const EXTRA_BODY_SELECTORS = ["#empty-search-text", ".match-text", "#hh-cb-novels-pager", "#hh-novels-pager-wrap"];
 
@@ -34,19 +36,32 @@
   const CH_SELECTORS = Array.from(new Set(EXTRA_CH_SELECTORS.concat(DEFAULT_CH_SELECTORS)));
   const BODY_SELECTORS = Array.from(new Set(EXTRA_BODY_SELECTORS.concat(DEFAULT_BODY_SELECTORS)));
 
+  const NON_NOVEL_ANCESTOR_SEL = [
+    "#hh-nov-hud", "#hh-nov-resume-toast", "#hh-drama-genre-wrap", "#hh-novel-genre-wrap",
+    "#hh-gb-overlay", "#hh-adboard-overlay", "#hh-lwh-modal", "#drama-grid",
+    "#drama-modal", ".drama-modal", "#live-trailers-section", "#songs-section"
+  ].join(", ");
+
   const NAV_EXCLUDE_RE = /^(?:prev|previous|next|back|close|home|menu|chapters|all|\u0db4\u0dd9\u0dbb|\u0d8a\u0dc5\u0d9f|\u0dc0\u0dc3\u0db1\u0dca\u0db1|\u2039|\u203a|\u2190|\u2192|\u2715|\u00d7)$/i;
   const ACTIVE_CLASS_RE = /(?:^|[\s_-])(active|selected|current|reading)(?:$|[\s_-])/i;
 
   let hudEl = null;
+  let toastEl = null;
+  let toastTimer = null;
   let lastReaderKey = "";
   let lastActiveKey = "";
+  let restoredNovelKey = "";
+  let isRestoring = false;
+  let openedAtTs = 0;
   let lastClickedBtn = null;
   let syncTimer = null;
+  let saveTimer = null;
+  let winScrollTimer = null;
   let activeScrollHost = null;
   let activeScrollHandler = null;
   let currentContext = null;
 
-  // Global mouse-drag state for desktop horizontal chapter-bar sliding
+  // Desktop mouse-drag horizontal slide tracker
   const drag = { bar: null, startX: 0, startLeft: 0, moved: false };
   window.addEventListener("mousemove", (e) => {
     if (!drag.bar) return;
@@ -83,12 +98,6 @@
     return !String(document.documentElement.lang || "").toLowerCase().startsWith("en");
   }
 
-  function escHtml(s) {
-    return String(s || "").replace(/[&<>"']/g, (c) => (
-      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
-    ));
-  }
-
   function isVisible(el) {
     if (!el || !el.isConnected) return false;
     const st = window.getComputedStyle(el);
@@ -99,10 +108,47 @@
     return r.width > 16 && r.height > 12;
   }
 
+  function isLockedBtn(btn) {
+    if (!btn) return false;
+    const txt = String(btn.textContent || "");
+    const cls = String(btn.className || "").toLowerCase();
+    return txt.indexOf("\ud83d\udd12") !== -1 || /\block(?:ed)?\b/.test(cls) || btn.dataset.locked === "true";
+  }
+
+  function loadProgressMap() {
+    try {
+      const raw = localStorage.getItem(PROGRESS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch (e) {}
+    return {};
+  }
+
+  function saveProgressEntry(novelKey, entry) {
+    if (!novelKey || !entry) return;
+    try {
+      const map = loadProgressMap();
+      map[novelKey] = Object.assign({}, entry, { updatedAt: Date.now() });
+      // Keep the most recent 60 novels so storage stays tiny
+      const keys = Object.keys(map);
+      if (keys.length > 60) {
+        keys.sort((a, b) => ((map[a] && map[a].updatedAt) || 0) - ((map[b] && map[b].updatedAt) || 0));
+        keys.slice(0, keys.length - 60).forEach((k) => { delete map[k]; });
+      }
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(map));
+    } catch (e) {}
+  }
+
   function injectStyles() {
-    if (document.getElementById("hh-novel-ch-ux-css")) return;
+    const old = document.getElementById("hh-novel-ch-ux-css");
+    if (old && old.dataset.ver === "2") return;
+    if (old) old.remove();
+
     const st = document.createElement("style");
     st.id = "hh-novel-ch-ux-css";
+    st.dataset.ver = "2";
     st.textContent = `
       .hh-nux-bar-enhanced {
         scroll-behavior: smooth;
@@ -126,7 +172,7 @@
       #hh-nov-hud {
         position: fixed !important;
         left: 50% !important;
-        bottom: 14px !important;
+        bottom: 76px;
         transform: translateX(-50%) !important;
         z-index: 9965 !important;
         max-width: calc(100vw - 24px) !important;
@@ -180,7 +226,7 @@
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        max-width: 64vw;
+        max-width: 62vw;
       }
       .hh-nux-hud-dot {
         width: 7px;
@@ -190,10 +236,7 @@
         box-shadow: 0 0 8px #fde047;
         flex: 0 0 auto;
       }
-      .hh-nux-hud-lbl {
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
+      .hh-nux-hud-lbl { overflow: hidden; text-overflow: ellipsis; }
       .hh-nux-hud-cnt {
         font-size: 10.5px;
         font-weight: 900;
@@ -203,6 +246,30 @@
         background: rgba(251, 191, 36, 0.16);
         border: 1px solid rgba(251, 191, 36, 0.36);
         flex: 0 0 auto;
+      }
+      #hh-nov-resume-toast {
+        position: fixed !important;
+        left: 50% !important;
+        bottom: 124px;
+        transform: translateX(-50%) translateY(8px);
+        z-index: 9966 !important;
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: rgba(16, 185, 129, 0.92);
+        border: 1px solid rgba(167, 243, 208, 0.72);
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 11.5px;
+        font-weight: 900;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.25s ease, transform 0.25s ease;
+        white-space: nowrap;
+      }
+      #hh-nov-resume-toast.is-show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
       }
     `;
     document.head.appendChild(st);
@@ -250,17 +317,63 @@
     return hudEl;
   }
 
+  function showResumeToast(text, bottomPx) {
+    injectStyles();
+    if (!toastEl || !toastEl.isConnected) {
+      toastEl = document.createElement("div");
+      toastEl.id = "hh-nov-resume-toast";
+      document.body.appendChild(toastEl);
+    }
+    toastEl.textContent = text;
+    toastEl.style.bottom = `${(bottomPx || 76) + 48}px`;
+    toastEl.classList.add("is-show");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      if (toastEl) toastEl.classList.remove("is-show");
+    }, 2600);
+  }
+
+  function hideHud() {
+    if (hudEl) hudEl.classList.remove("is-show");
+  }
+
+  function computeHudBottomPx(readerRoot) {
+    const vh = window.innerHeight || 700;
+    const vw = window.innerWidth || 360;
+    const readerZ = readerRoot ? (parseInt(window.getComputedStyle(readerRoot).zIndex, 10) || 0) : 0;
+    const readerIsFixed = readerRoot && window.getComputedStyle(readerRoot).position === "fixed";
+
+    let navHeight = 0;
+    const navNodes = document.querySelectorAll(
+      "nav, [class*='bottom-nav'], [id*='bottom-nav'], [class*='tab-bar'], [id*='tab-bar'], [class*='nav-bar']"
+    );
+    for (const el of navNodes) {
+      if (!isVisible(el) || el.id === "hh-nov-hud" || (readerRoot && readerRoot.contains(el))) continue;
+      const st = window.getComputedStyle(el);
+      if (st.position !== "fixed" && st.position !== "sticky") continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < vw * 0.55 || r.height < 38 || r.height > 105) continue;
+      if (vh - r.bottom > 16) continue;
+      const elZ = parseInt(st.zIndex, 10) || 0;
+      if (readerIsFixed && readerZ > elZ && readerZ >= 100) continue;
+      navHeight = Math.max(navHeight, r.height);
+    }
+    return navHeight > 0 ? Math.round(navHeight) + 12 : 16;
+  }
+
   function isChapterButton(el) {
     if (!el || el.nodeType !== 1 || !isVisible(el)) return false;
-    if (el.closest("#hh-nov-hud, #hh-drama-genre-wrap, #hh-novel-genre-wrap, #hh-gb-overlay, #hh-adboard-overlay")) {
-      return false;
-    }
+    if (el.closest(NON_NOVEL_ANCESTOR_SEL)) return false;
     const txt = (el.textContent || "").trim();
     if (!txt || txt.length > 72 || NAV_EXCLUDE_RE.test(txt)) return false;
-    const hasDataAttr = el.hasAttribute("data-chapter") || el.hasAttribute("data-ch") || el.hasAttribute("data-chapter-index") || el.hasAttribute("data-ch-idx");
+    const hasDataAttr =
+      el.hasAttribute("data-chapter") ||
+      el.hasAttribute("data-ch") ||
+      el.hasAttribute("data-chapter-index") ||
+      el.hasAttribute("data-ch-idx");
     if (hasDataAttr) return true;
-    if (/\b(?:ch|chap|chapter|ep|epilogue|part)\b/i.test(txt)) return true;
-    if (/[\u0d9a\u0ddc\u0da7\u0dc3|\u0db4\u0dbb\u0dd2\u0da0\u0dca\u0da1\u0dda\u0daf]/.test(txt) && /\d/.test(txt)) return true;
+    if (/\b(?:ch|chap|chapter|epilogue|part)\b/i.test(txt)) return true;
+    if (/[\u0d9a\u0ddc\u0da7\u0dc3\u0db4\u0dbb\u0dd2\u0da0\u0dca\u0da1\u0dda\u0daf]/.test(txt) && /\d/.test(txt)) return true;
     if (/^\d{1,3}$/.test(txt)) return true;
     return false;
   }
@@ -273,33 +386,30 @@
   }
 
   function findChapterBar() {
-    // 1. Explicit selectors first
     for (const sel of CH_SELECTORS) {
       let nodes = [];
       try { nodes = Array.from(document.querySelectorAll(sel)); } catch (e) {}
       for (const el of nodes) {
-        if (!isVisible(el)) continue;
-        if (el.closest("#hh-nov-hud, #hh-drama-genre-wrap, #hh-novel-genre-wrap, #hh-gb-overlay, #hh-adboard-overlay")) continue;
+        if (!isVisible(el) || el.closest(NON_NOVEL_ANCESTOR_SEL)) continue;
         const btns = getButtonsFromBar(el);
         if (btns.length >= 2) return { bar: el, buttons: btns };
       }
     }
 
-    // 2. Fallback heuristic: find a visible container grouping 3+ chapter buttons inside an open reader/overlay
     const allCand = Array.from(document.querySelectorAll("button, [role='button'], [data-chapter], [data-ch]"))
       .filter(isChapterButton);
     const byParent = new Map();
     for (const b of allCand) {
       const p = b.parentElement;
-      if (!p || !isVisible(p)) continue;
+      if (!p || !isVisible(p) || p.closest(NON_NOVEL_ANCESTOR_SEL)) continue;
       if (!byParent.has(p)) byParent.set(p, []);
       byParent.get(p).push(b);
     }
     let best = null;
     byParent.forEach((btns, parent) => {
       if (btns.length < 3) return;
-      const inOverlay = Boolean(parent.closest("[class*='modal'], [id*='modal'], [class*='reader'], [id*='reader'], [class*='nov'], [id*='nov']"));
-      if (!inOverlay) return;
+      const inNovel = Boolean(parent.closest("[class*='nov'], [id*='nov'], [class*='reader'], [id*='reader']"));
+      if (!inNovel) return;
       if (!best || btns.length > best.buttons.length) {
         best = { bar: parent, buttons: btns };
       }
@@ -309,8 +419,6 @@
 
   function detectActiveIndex(buttons) {
     if (!buttons.length) return -1;
-
-    // Priority 1: ARIA / explicit data / active class
     for (let i = 0; i < buttons.length; i++) {
       const b = buttons[i];
       if (
@@ -323,8 +431,6 @@
         return i;
       }
     }
-
-    // Priority 2: Unique visual highlight style among 3+ sibling chapter pills
     if (buttons.length >= 3) {
       const sigs = buttons.map((b) => {
         const cs = window.getComputedStyle(b);
@@ -336,13 +442,10 @@
       sigs.forEach((s, idx) => { if (counts[s] === 1) uniqueIndices.push(idx); });
       if (uniqueIndices.length === 1) return uniqueIndices[0];
     }
-
-    // Priority 3: Last clicked button still inside this bar
     if (lastClickedBtn) {
       const idx = buttons.indexOf(lastClickedBtn);
       if (idx !== -1) return idx;
     }
-
     return 0;
   }
 
@@ -352,7 +455,7 @@
     while (cur && cur !== document.body && cur !== document.documentElement) {
       const st = window.getComputedStyle(cur);
       const clsId = `${cur.id || ""} ${cur.className || ""}`.toLowerCase();
-      if (st.position === "fixed" || /modal|reader|overlay|drawer|sheet/.test(clsId)) {
+      if (st.position === "fixed" || /modal|reader|overlay|drawer|sheet|novel/.test(clsId)) {
         best = cur;
         if (st.position === "fixed") break;
       }
@@ -368,13 +471,12 @@
       try { el = root.querySelector(sel); } catch (e) {}
       if (el && el !== bar && !el.contains(bar) && isVisible(el)) return el;
     }
-    // Fallback: pick the element with the largest readable story text inside root
     let bestEl = null;
-    let bestLen = 140;
+    let bestLen = 100;
     const nodes = root.querySelectorAll("article, section, main, div");
     for (const el of nodes) {
       if (el === bar || el.contains(bar) || bar.contains(el) || !isVisible(el)) continue;
-      if (el.closest("#hh-nov-hud")) continue;
+      if (el.closest(NON_NOVEL_ANCESTOR_SEL)) continue;
       const len = (el.textContent || "").trim().length;
       if (len > bestLen && el.querySelectorAll("p, br").length >= 1) {
         bestLen = len;
@@ -382,6 +484,64 @@
       }
     }
     return bestEl;
+  }
+
+  // Strict check: only true when the novel reader is actually visible & on-top in viewport!
+  function isActivelyReadingOnScreen(root, bar, bodyEl) {
+    if (!root || !bar || !bodyEl || !isVisible(root) || !isVisible(bodyEl)) return false;
+
+    // Never show while another full-screen non-novel modal is open on top
+    const blockingModals = document.querySelectorAll("#hh-adboard-overlay, #hh-gb-overlay, #hh-lwh-modal, #drama-modal, .drama-modal");
+    for (const m of blockingModals) {
+      if (m !== root && !m.contains(root) && isVisible(m)) return false;
+    }
+
+    const vh = window.innerHeight || 700;
+    const vw = window.innerWidth || 360;
+    const bRect = bodyEl.getBoundingClientRect();
+    const barRect = bar.getBoundingClientRect();
+
+    // Must be horizontally inside the viewport (rules out hidden side tabs/carousels)
+    if (bRect.right < 24 || bRect.left > vw - 24) return false;
+
+    // Either the reading body OR chapter bar must substantially occupy the visible viewport
+    const bodyVisTop = Math.max(0, bRect.top);
+    const bodyVisBot = Math.min(vh, bRect.bottom);
+    const bodyVisH = bodyVisBot - bodyVisTop;
+    const barOnScreen = barRect.bottom > 10 && barRect.top < vh - 10;
+
+    if (bodyVisH < 85 && !barOnScreen) return false;
+
+    // Top-layer hit test: ensure Dramas / Songs / another tab isn't visually covering the reader
+    const sampleY = bodyVisH >= 85
+      ? (bodyVisTop + Math.min(bodyVisH * 0.45, 160))
+      : Math.max(16, Math.min(vh - 16, barRect.top + barRect.height / 2));
+    const sampleX = Math.max(24, Math.min(vw - 24, bRect.left + bRect.width / 2));
+    const topEl = document.elementFromPoint(sampleX, sampleY);
+    if (
+      topEl &&
+      !root.contains(topEl) &&
+      !topEl.contains(root) &&
+      !topEl.closest("#hh-nov-hud, #hh-nov-resume-toast, #hh-seasonal-bg-canvas")
+    ) {
+      return false;
+    }
+
+    return true;
+  }
+
+  function extractNovelKey(root, buttons) {
+    if (!root) return "";
+    const dataId =
+      root.getAttribute("data-novel-id") ||
+      (root.querySelector("[data-novel-id]") && root.querySelector("[data-novel-id]").getAttribute("data-novel-id")) ||
+      "";
+    if (dataId) return `id:${dataId.trim().toLowerCase()}`;
+
+    const headEl = root.querySelector("h1, h2, h3, .hh-nov-reader-title, .novel-title, .reader-title");
+    const title = headEl ? (headEl.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60) : "";
+    const firstLbl = buttons[0] ? (buttons[0].textContent || "").trim().slice(0, 20) : "";
+    return `t:${title.toLowerCase()}|n:${buttons.length}|f:${firstLbl.toLowerCase()}`;
   }
 
   function findScrollableContainer(el, stopAt) {
@@ -394,6 +554,28 @@
       cur = cur.parentElement;
     }
     return window;
+  }
+
+  function getReaderScrollTop(root, bodyEl) {
+    const sc = findScrollableContainer(bodyEl || root, root);
+    if (sc === window) {
+      const r = bodyEl ? bodyEl.getBoundingClientRect() : { top: 0 };
+      return Math.max(0, Math.round(-r.top));
+    }
+    return Math.max(0, Math.round(sc.scrollTop || 0));
+  }
+
+  function setReaderScrollTop(root, bodyEl, targetTop, smooth) {
+    if (!bodyEl) return;
+    const sc = findScrollableContainer(bodyEl, root);
+    const topVal = Math.max(0, Math.round(targetTop || 0));
+    if (sc === window) {
+      const r = bodyEl.getBoundingClientRect();
+      const baseDocY = window.scrollY + r.top;
+      window.scrollTo({ top: Math.max(0, baseDocY + topVal - 16), behavior: smooth ? "smooth" : "auto" });
+    } else {
+      sc.scrollTo({ top: topVal, behavior: smooth ? "smooth" : "auto" });
+    }
   }
 
   function centerActiveInBar(bar, activeBtn, smooth) {
@@ -427,6 +609,26 @@
       const targetTop = Math.max(0, scroller.scrollTop + (bRect.top - sRect.top) - 12);
       scroller.scrollTo({ top: targetTop, behavior: "smooth" });
     }
+  }
+
+  function persistCurrentProgress() {
+    if (!currentContext || isRestoring) return;
+    const { novelKey, activeIdx, activeBtn, root, bodyEl } = currentContext;
+    if (!novelKey || !activeBtn || isLockedBtn(activeBtn)) return;
+    // Don't immediately overwrite saved progress with Ch 1 within 1.2s of opening
+    if (activeIdx === 0 && Date.now() - openedAtTs < 1200) return;
+
+    const scrollTop = getReaderScrollTop(root, bodyEl);
+    saveProgressEntry(novelKey, {
+      chIdx: activeIdx,
+      chLabel: (activeBtn.textContent || "").replace(/\s+/g, " ").trim(),
+      scrollTop
+    });
+  }
+
+  function scheduleProgressSave() {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(persistCurrentProgress, 450);
   }
 
   function wireBarInteractions(bar) {
@@ -464,7 +666,6 @@
       const btn = e.target && e.target.closest("button, a, [role='button'], [data-chapter], [data-ch]");
       if (btn && bar.contains(btn) && isChapterButton(btn)) {
         lastClickedBtn = btn;
-        // Re-sync after click & again after async chapter content loads
         setTimeout(() => syncReader(true), 60);
         setTimeout(() => syncReader(true), 260);
       }
@@ -474,11 +675,11 @@
   function updateHud(ctx) {
     const hud = ensureHud();
     if (!ctx || !ctx.activeBtn) {
-      hud.classList.remove("is-show");
+      hideHud();
       return;
     }
 
-    const { buttons, activeIdx, activeBtn } = ctx;
+    const { buttons, activeIdx, activeBtn, root } = ctx;
     const rawLbl = (activeBtn.textContent || "").replace(/\s+/g, " ").trim();
     const si = isSi();
     const chDisplay = /^\d+$/.test(rawLbl)
@@ -489,6 +690,9 @@
     hud.querySelector(".hh-nux-hud-cnt").textContent = `${activeIdx + 1} / ${buttons.length}`;
     hud.querySelector("#hh-nux-prev").disabled = activeIdx <= 0;
     hud.querySelector("#hh-nux-next").disabled = activeIdx >= buttons.length - 1;
+
+    const bottomPx = computeHudBottomPx(root);
+    hud.style.bottom = `${bottomPx}px`;
     hud.classList.add("is-show");
   }
 
@@ -500,11 +704,72 @@
     }
     activeScrollHost = host;
     activeScrollHandler = () => {
-      if (currentContext) updateHud(currentContext);
+      if (!currentContext) return;
+      if (!isActivelyReadingOnScreen(currentContext.root, currentContext.bar, currentContext.bodyEl)) {
+        hideHud();
+        return;
+      }
+      updateHud(currentContext);
+      scheduleProgressSave();
     };
     if (activeScrollHost) {
       activeScrollHost.addEventListener("scroll", activeScrollHandler, { passive: true });
     }
+  }
+
+  function tryRestoreProgress(ctx) {
+    const { novelKey, buttons, activeIdx, root, bar, bodyEl } = ctx;
+    if (!novelKey || restoredNovelKey === novelKey) return false;
+    restoredNovelKey = novelKey;
+
+    const saved = loadProgressMap()[novelKey];
+    if (!saved || typeof saved.chIdx !== "number") return false;
+    if (saved.chIdx < 0 || saved.chIdx >= buttons.length) return false;
+
+    const targetBtn = buttons[saved.chIdx];
+    if (!targetBtn || isLockedBtn(targetBtn)) return false;
+
+    const si = isSi();
+    const bottomPx = computeHudBottomPx(root);
+    const chLabel = saved.chLabel || `Ch ${saved.chIdx + 1}`;
+    const toastMsg = si
+      ? `\ud83d\udcd6 ${chLabel} \u0dc3\u0dd2\u0da7 \u0db1\u0dd0\u0dc0\u0dad \u0d86\u0dbb\u0db8\u0dca\u0db7 \u0d9a\u0dc5\u0dcf`
+      : `\ud83d\udcd6 Resumed ${chLabel}`;
+
+    // Case A: Reader opened on Chapter 1, but user had progressed to a later chapter
+    if (activeIdx === 0 && saved.chIdx > 0) {
+      isRestoring = true;
+      lastClickedBtn = targetBtn;
+      try { targetBtn.click(); } catch (e) {}
+      setTimeout(() => {
+        centerActiveInBar(bar, targetBtn, true);
+        if (saved.scrollTop > 80) {
+          setReaderScrollTop(root, bodyEl, saved.scrollTop, false);
+        } else {
+          scrollToReadingScreen(root, bar, bodyEl);
+        }
+        showResumeToast(toastMsg, bottomPx);
+      }, 280);
+      setTimeout(() => {
+        if (saved.scrollTop > 80) setReaderScrollTop(root, bodyEl, saved.scrollTop, false);
+        isRestoring = false;
+        syncReader(false);
+      }, 620);
+      return true;
+    }
+
+    // Case B: Already on the saved chapter -> restore scroll position if deeper in chapter
+    if (saved.chIdx === activeIdx && saved.scrollTop > 120) {
+      isRestoring = true;
+      setTimeout(() => {
+        setReaderScrollTop(root, bodyEl, saved.scrollTop, true);
+        showResumeToast(toastMsg, bottomPx);
+        isRestoring = false;
+      }, 240);
+      return true;
+    }
+
+    return false;
   }
 
   function syncReader(forceScrollToReading) {
@@ -513,46 +778,67 @@
       currentContext = null;
       lastActiveKey = "";
       lastReaderKey = "";
-      if (hudEl) hudEl.classList.remove("is-show");
+      restoredNovelKey = "";
+      hideHud();
       return;
     }
 
     const { bar, buttons } = found;
+    const root = findReaderRoot(bar);
+    const bodyEl = findReadingBody(root, bar);
+
+    // Crucial fix: hide HUD whenever the novel reader is off-screen or covered by another page/tab
+    if (!isActivelyReadingOnScreen(root, bar, bodyEl)) {
+      currentContext = null;
+      hideHud();
+      return;
+    }
+
     wireBarInteractions(bar);
 
     const activeIdx = detectActiveIndex(buttons);
     const activeBtn = buttons[activeIdx] || buttons[0];
-    const root = findReaderRoot(bar);
-    const bodyEl = findReadingBody(root, bar);
+    const novelKey = extractNovelKey(root, buttons);
 
-    // Highlight active chapter button unmistakably
     buttons.forEach((b, i) => {
       b.classList.toggle("hh-nux-active-ring", i === activeIdx);
     });
 
-    currentContext = { bar, buttons, activeIdx, activeBtn, root, bodyEl };
+    currentContext = { bar, buttons, activeIdx, activeBtn, root, bodyEl, novelKey };
     bindScrollWatcher(root, bodyEl);
     updateHud(currentContext);
 
-    const readerKey = `${buttons.length}|${(buttons[0].textContent || "").trim()}|${(buttons[buttons.length - 1].textContent || "").trim()}`;
+    const readerKey = `${novelKey}|${buttons.length}`;
     const activeKey = `${readerKey}|${activeIdx}|${(activeBtn.textContent || "").trim()}`;
     const novelJustOpened = readerKey !== lastReaderKey;
     const chapterChanged = activeKey !== lastActiveKey;
 
-    if (novelJustOpened || chapterChanged) {
+    if (novelJustOpened) {
       lastReaderKey = readerKey;
       lastActiveKey = activeKey;
-      // Always center the highlighted chapter inside the top chapter strip
-      centerActiveInBar(bar, activeBtn, !novelJustOpened);
+      openedAtTs = Date.now();
+      centerActiveInBar(bar, activeBtn, false);
       setTimeout(() => centerActiveInBar(bar, activeBtn, true), 180);
 
-      // Auto-scroll to the reading screen when switching chapters (or opening a saved end chapter)
-      if (forceScrollToReading || (!novelJustOpened && chapterChanged) || (novelJustOpened && activeIdx > 0)) {
+      const didRestore = tryRestoreProgress(currentContext);
+      if (!didRestore && (forceScrollToReading || activeIdx > 0)) {
         scrollToReadingScreen(root, bar, bodyEl);
       }
-    } else if (forceScrollToReading) {
+      return;
+    }
+
+    if (chapterChanged) {
+      lastActiveKey = activeKey;
+      centerActiveInBar(bar, activeBtn, true);
+      setTimeout(() => centerActiveInBar(bar, activeBtn, true), 180);
+      if (!isRestoring) {
+        scrollToReadingScreen(root, bar, bodyEl);
+        persistCurrentProgress();
+      }
+    } else if (forceScrollToReading && !isRestoring) {
       centerActiveInBar(bar, activeBtn, true);
       scrollToReadingScreen(root, bar, bodyEl);
+      persistCurrentProgress();
     }
   }
 
@@ -568,7 +854,7 @@
       const relevant = muts.some((m) => {
         const t = m.target;
         if (!t || t.nodeType !== 1) return false;
-        if (t.closest("#hh-nov-hud")) return false;
+        if (t.closest("#hh-nov-hud, #hh-nov-resume-toast")) return false;
         if (m.type === "attributes" && m.attributeName === "class" && t.classList.contains("hh-nux-bar-enhanced")) {
           return false;
         }
@@ -584,11 +870,23 @@
       attributeFilter: ["class", "style", "aria-current", "aria-selected", "data-active"]
     });
 
-    // Catch clicks on Next/Prev chapter buttons anywhere inside the novel reader
+    // Re-evaluate visibility immediately on page scroll (hides HUD as soon as you leave the novel)
+    window.addEventListener("scroll", () => {
+      if (winScrollTimer) clearTimeout(winScrollTimer);
+      winScrollTimer = setTimeout(() => syncReader(false), 70);
+    }, { passive: true });
+
+    // Re-evaluate immediately when user taps any tab, nav item, close button, or Next/Prev button
     document.addEventListener("click", (e) => {
       const btn = e.target && e.target.closest("button, a, [role='button']");
       if (!btn || btn.closest("#hh-nov-hud")) return;
       const txt = (btn.textContent || "").trim();
+      const isNavOrClose = Boolean(btn.closest("nav, [class*='bottom-nav'], [class*='tab-bar']")) || /close|\u2715|\u00d7|\u0dc0\u0dc3\u0db1\u0dca\u0db1/i.test(txt);
+      if (isNavOrClose) {
+        setTimeout(() => syncReader(false), 60);
+        setTimeout(() => syncReader(false), 240);
+        return;
+      }
       if (/next|prev|chapter|\u0d8a\u0dc5\u0d9f|\u0db4\u0dd9\u0dbb|\u0d9a\u0ddc\u0da7\u0dc3/i.test(txt)) {
         setTimeout(() => syncReader(true), 120);
         setTimeout(() => syncReader(true), 360);
@@ -596,7 +894,7 @@
     }, true);
 
     window.addEventListener("resize", () => {
-      if (currentContext) centerActiveInBar(currentContext.bar, currentContext.activeBtn, false);
+      syncReader(false);
     }, { passive: true });
 
     syncReader(false);
@@ -604,7 +902,8 @@
 
   window.HHNovelChapterUX = {
     sync: () => syncReader(false),
-    focusReading: () => syncReader(true)
+    focusReading: () => syncReader(true),
+    getProgress: loadProgressMap
   };
 
   if (document.readyState === "loading") {
