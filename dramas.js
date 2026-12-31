@@ -10271,6 +10271,10 @@ window.HHUserStore = (function () {
         background-size: ${HH_WM_CONFIG.tileWidth}px ${HH_WM_CONFIG.tileHeight}px;
         background-image: url("${dataUrl}");
       }
+      .hh-scoped-watermark,
+      .hh-scoped-watermark.hh-wm-section { display: none !important; visibility: hidden !important; opacity: 0 !important; }
+      #hh-novel-reader-modal .hh-scoped-watermark.hh-wm-reader,
+      #hh-novel-reader-modal > .hh-scoped-watermark { display: block !important; visibility: visible !important; }
       .hh-scoped-watermark.hh-wm-section {
         opacity: ${HH_WM_CONFIG.sectionOpacity};
       }
@@ -10297,6 +10301,23 @@ window.HHUserStore = (function () {
   }
 
   function attachScopedWatermark(container, mode) {
+    // HH_WM_READER_ONLY_V1: Show watermark ONLY while reading inside #hh-novel-reader-modal
+    const _inNovelReader = !!(
+      container &&
+      (
+        container.id === "hh-novel-reader-modal" ||
+        (container.closest && container.closest("#hh-novel-reader-modal")) ||
+        (container.classList && (container.classList.contains("hh-nr-page") || container.classList.contains("hh-nr-body")))
+      )
+    );
+    if (mode !== "reader" || !_inNovelReader) {
+      if (container && container.classList) {
+        container.classList.remove("hh-wm-host", "hh-wm-protected");
+        const _stray = container.querySelector && container.querySelector(":scope > .hh-scoped-watermark");
+        if (_stray) _stray.remove();
+      }
+      return;
+    }
     if (!container) return;
 
     const st = window.getComputedStyle(container);
