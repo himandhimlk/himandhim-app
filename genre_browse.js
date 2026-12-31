@@ -178,73 +178,432 @@
     return ["Drama", "Romance"];
   }
 
+  // === HH_NETFLIX_SEARCH_ENGINE_V2 ===
+  const NF_SYNONYM_GROUPS = [
+    { genre: "Romance", words: ["love", "romance", "romantic", "bl", "boys love", "couple", "heart", "kiss", "lover", "crush", "adara", "adaraya", "prema", "premaya", "seneh", "\u0d86\u0daf\u0dbb", "\u0db4\u0dca\u200d\u0dbb\u0dda\u0db8", "\u0dc3\u0dd9\u0db1\u0dd9\u0dc4\u0dc3"] },
+    { genre: "Fantasy", words: ["magic", "fantasy", "curse", "sorcery", "supernatural", "spirit", "ghost", "reincarnation", "witch", "demon", "maya", "mayawi", "shapa", "adbhutha", "\u0db8\u0dcf\u0dba\u0dcf", "\u0dc1\u0dcf\u0db4", "\u0d85\u0daf\u0dca\u0db7\u0dd6\u0dad", "\u0dc3\u0d82\u0dc3\u0dcf\u0dbb"] },
+    { genre: "Thriller", words: ["thriller", "action", "fight", "war", "dark", "suspense", "danger", "blood", "crime", "revenge", "clash", "collision", "shadow", "thrasa", "gattanaya", "yuddha", "\u0dad\u0dca\u200d\u0dbb\u0dcf\u0dc3\u0da2\u0db1\u0d9a", "\u0d9c\u0dd0\u0da7\u0dd4\u0db8", "\u0dba\u0dd4\u0daf\u0dca\u0db0", "\u0d85\u0db3\u0dd4\u0dbb"] },
+    { genre: "Mystery", words: ["mystery", "secret", "hidden", "clue", "stranger", "manor", "missing", "vanish", "rahas", "rahasa", "abirahas", "\u0d85\u0db7\u0dd2\u0dbb\u0dc4\u0dc3\u0dca", "\u0dbb\u0dc4\u0dc3", "\u0dc3\u0dd0\u0d9f\u0dc0\u0dd4\u0dab\u0dd4"] },
+    { genre: "School", words: ["school", "college", "campus", "university", "hostel", "dorm", "student", "bell", "peradeniya", "class", "warden", "pasal", "sarasavi", "seenuwa", "\u0db4\u0dcf\u0dc3\u0dbd\u0dca", "\u0dc3\u0dbb\u0dc3\u0dc0\u0dd2", "\u0db1\u0dda\u0dc0\u0dcf\u0dc3\u0dd2\u0d9a", "\u0dc3\u0dd3\u0db1\u0dd4\u0dc0"] },
+    { genre: "Historical", words: ["historical", "history", "king", "royal", "ancient", "traditional", "ves", "drum", "dancer", "temple", "vow", "ithihasa", "raja", "kandyan", "\u0d92\u0dad\u0dd2\u0dc4\u0dcf\u0dc3\u0dd2\u0d9a", "\u0dbb\u0dcf\u0da2\u0d9a\u0dd3\u0dba", "\u0dc0\u0dd9\u0dc3\u0dca", "\u0db6\u0dd9\u0dbb"] },
+    { genre: "Emotional", words: ["emotional", "sad", "tears", "cry", "heartbreak", "pain", "tragic", "healing", "memories", "memory", "hangimbara", "kandulu", "duka", "mathaka", "\u0dc4\u0dd0\u0d9f\u0dd3\u0db8\u0dca\u0db6\u0dbb", "\u0d9a\u0db3\u0dd4\u0dc5\u0dd4", "\u0dc0\u0dda\u0daf\u0db1\u0dcf", "\u0db8\u0dad\u0d9a"] },
+    { genre: "Slice of Life", words: ["slice", "life", "roommate", "neighbor", "boarding", "music", "guitar", "song", "band", "annex", "colombo", "kandy", "wall", "jeewitha", "bodima", "\u0da2\u0dd3\u0dc0\u0dd2\u0dad", "\u0d9c\u0dd2\u0da7\u0dcf\u0dbb\u0dca", "\u0db6\u0ddd\u0da9\u0dd2\u0db8", "\u0db6\u0dd2\u0dad\u0dca\u0dad\u0dd2"] },
+    { genre: "Drama", words: ["drama", "series", "episode", "season", "natya", "katha", "\u0db1\u0dcf\u0da7\u0dca\u200d\u0dba", "\u0d9a\u0dad\u0dcf\u0db8\u0dcf\u0dbd\u0dcf"] },
+    { genre: "", words: ["rain", "monsoon", "storm", "mist", "fog", "hill", "haputhale", "hanthana", "badulla", "wessa", "meedum", "\u0dc0\u0dd0\u0dc3\u0dca\u0dc3", "\u0db8\u0dd3\u0daf\u0dd4\u0db8", "\u0d9a\u0dd4\u0dab\u0dcf\u0da7\u0dd4"] },
+    { genre: "", words: ["film", "films", "movie", "movies", "short", "shorts", "cinema", "chitrapata", "\u0da0\u0dd2\u0dad\u0dca\u200d\u0dbb\u0db4\u0da7", "\u0d9a\u0dd9\u0da7\u0dd2"] },
+    { genre: "", words: ["novel", "novels", "book", "books", "read", "story", "stories", "chapter", "nawakatha", "\u0db1\u0dc0\u0d9a\u0dad\u0dcf", "\u0db4\u0ddc\u0dad"] }
+  ];
+
+  function nfNorm(s) {
+    return String(s || "")
+      .replace(/[\u200c\u200d\ufeff]/g, "")
+      .toLowerCase()
+      .replace(/['"`.,:;!?()\[\]{}|\/\\\-_~*+]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function nfPhonetic(s) {
+    let t = nfNorm(s);
+    // Only apply Latin Singlish folding to ASCII words; preserve Sinhala letters intact
+    return t
+      .replace(/th/g, "t")
+      .replace(/dh/g, "d")
+      .replace(/gh/g, "g")
+      .replace(/kh/g, "k")
+      .replace(/bh/g, "b")
+      .replace(/ph/g, "p")
+      .replace(/sh/g, "s")
+      .replace(/ch/g, "c")
+      .replace(/w/g, "v")
+      .replace(/aa+/g, "a")
+      .replace(/ee+/g, "i")
+      .replace(/oo+/g, "u")
+      .replace(/([a-z])\1+/g, "$1");
+  }
+
+  function nfEditWithinOne(a, b) {
+    if (!a || !b) return false;
+    if (a === b) return true;
+    const la = a.length, lb = b.length;
+    if (Math.abs(la - lb) > 1) return false;
+    let i = 0, j = 0, edits = 0;
+    while (i < la && j < lb) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      edits++;
+      if (edits > 1) return false;
+      if (la > lb) i++;
+      else if (lb > la) j++;
+      else { i++; j++; }
+    }
+    if (i < la || j < lb) edits++;
+    return edits <= 1;
+  }
+
+  function isMetaBadgeText(txt) {
+    const s = String(txt || "").trim();
+    if (!s || s.length < 2) return true;
+    if (/^\d+\s*(\u0d9a\u0ddc\u0da7\u0dc3|\u0d9a\u0ddc\u0da7\u0dc3\u0dca|\u0d9a\u0ddc\u0da7\u0dc3\u0d9a\u0dca|ep|eps|episode|episodes|season|seasons|ch|chapters?|min|mins?)\b/i.test(s)) return true;
+    if (/^(vip|free|new|hot|top\s*\d+|ongoing|completed|coming soon|new season|\d{4}|\u2b50.*|18\+)$/i.test(s)) return true;
+    return false;
+  }
+
+  function extractBgOrImgPoster(cardEl) {
+    if (!cardEl) return "";
+    const imgs = cardEl.querySelectorAll("img");
+    for (const img of imgs) {
+      const cand = img.currentSrc || img.getAttribute("src") || img.dataset.src || "";
+      if (cand && !cand.startsWith("data:") && !cand.includes("cutouts/")) return cand;
+    }
+    const nodes = [cardEl, ...cardEl.querySelectorAll("[style*='background'], .poster, .drama-poster, .card-poster, .card-bg, .card-media, .thumb, div")];
+    for (let i = 0; i < Math.min(nodes.length, 24); i++) {
+      const node = nodes[i];
+      let bg = "";
+      try {
+        bg = (node.style && node.style.backgroundImage) || window.getComputedStyle(node).backgroundImage || "";
+      } catch (e) {}
+      if (bg && bg !== "none") {
+        const m = bg.match(/url\((['"]?)(.*?)\1\)/i);
+        if (m && m[2] && !m[2].startsWith("data:") && !m[2].includes("cutouts/")) return m[2];
+      }
+    }
+    return "";
+  }
+
   function extractCardTitles(cardEl) {
-    let tEn = "";
     let tSi = "";
-    const preferred = cardEl.querySelectorAll("h2, h3, h4, .drama-title, .card-title, .hh-nov-title, .title, div, span");
-    preferred.forEach((el) => {
-      if (el.children.length > 0) return;
+    let tEn = "";
+    const preferred = cardEl.querySelectorAll("h2, h3, h4, .drama-title, .card-title, .hh-nov-title, .title, .drama-title-si, .drama-title-en, .subtitle, .drama-sub, div, span");
+    for (const el of preferred) {
+      if (el.children.length > 2) continue;
+      const cls = String(el.className || "").toLowerCase();
+      if (cls.includes("badge") || cls.includes("pill") || cls.includes("count") || cls.includes("ep-cnt") || cls.includes("tag") || cls.includes("status")) continue;
       const txt = (el.textContent || "").trim();
-      if (!txt || txt.length < 2 || txt.length > 64) return;
-      if (/^(?:vip|free|18\+|new|ongoing|completed|watch|play|read|\d+\s*(?:ep|ch)|season|s\d+)/i.test(txt)) return;
-      if (/^[\u2764\ud83d\udc41\ud83d\udd25\u2b50\d\s.,KM+-]+$/.test(txt)) return;
-      if (!tSi && /[\u0D80-\u0DFF]/.test(txt)) tSi = txt;
-      if (!tEn && /[A-Za-z]{2,}/.test(txt) && !/episode|chapter|coming soon/i.test(txt)) tEn = txt;
-    });
-    const fallback = (tSi || tEn || (cardEl.textContent || "").trim().split("\n")[0] || "Untitled").trim().slice(0, 60);
+      if (isMetaBadgeText(txt) || txt.length > 90) continue;
+      if (/[\u0D80-\u0DFF]/.test(txt)) {
+        if (!tSi) tSi = txt;
+      } else if (/[A-Za-z]/.test(txt)) {
+        if (!tEn) tEn = txt;
+      }
+      if (tSi && tEn) break;
+    }
+    const fallback = (tSi || tEn || "Untitled").trim().slice(0, 64);
     return { titleSi: tSi || fallback, titleEn: tEn || fallback };
+  }
+
+  function getLiveDramasList() {
+    try {
+      if (typeof DRAMAS !== "undefined" && Array.isArray(DRAMAS) && DRAMAS.length) return DRAMAS;
+    } catch (e) {}
+    return Array.isArray(window.HH_CUSTOM_DRAMAS) ? window.HH_CUSTOM_DRAMAS : [];
+  }
+
+  function getLiveNovelsList() {
+    if (Array.isArray(window.HH_CUSTOM_NOVELS) && window.HH_CUSTOM_NOVELS.length) return window.HH_CUSTOM_NOVELS;
+    try {
+      if (typeof NOVELS_CATALOG !== "undefined" && Array.isArray(NOVELS_CATALOG)) return NOVELS_CATALOG;
+    } catch (e) {}
+    return [];
+  }
+
+  function matchDramaDataForCard(el, idx, dramasList) {
+    if (!dramasList.length) return null;
+    const rawId = (el.getAttribute("data-drama-id") || el.getAttribute("data-id") || "").toLowerCase();
+    const htmlStr = (el.innerHTML || "").toLowerCase();
+    const txtLow = nfNorm(el.textContent || "");
+
+    if (rawId) {
+      const byId = dramasList.find((d) => String(d.id || "").toLowerCase() === rawId || String(d.titleEn || "").toLowerCase() === rawId);
+      if (byId) return byId;
+    }
+    for (const d of dramasList) {
+      const p = String(d.posterUrl || "").toLowerCase();
+      const s = String(d.slideUrl || "").toLowerCase();
+      if ((p && htmlStr.includes(p)) || (s && htmlStr.includes(s))) return d;
+    }
+    const sortedByLen = [...dramasList].sort((a, b) => (String(b.titleEn || "").length + String(b.titleSi || "").length) - (String(a.titleEn || "").length + String(a.titleSi || "").length));
+    for (const d of sortedByLen) {
+      const en = nfNorm(d.titleEn);
+      const si = nfNorm(d.titleSi);
+      if ((si && si.length >= 2 && txtLow.includes(si)) || (en && en.length >= 2 && txtLow.includes(en))) return d;
+    }
+    const visibleDramas = dramasList.filter((d) => d && !d.hidden);
+    if (idx >= 0 && idx < visibleDramas.length) return visibleDramas[idx];
+    return null;
+  }
+
+  function buildSearchIndexFields(item) {
+    const genreWords = [];
+    (item.genres || []).forEach((gk) => {
+      const gObj = GENRES.find((x) => x.key === gk);
+      genreWords.push(gk);
+      if (gObj) {
+        if (gObj.si) genreWords.push(gObj.si);
+        if (gObj.en) genreWords.push(gObj.en);
+      }
+      const grp = NF_SYNONYM_GROUPS.find((sg) => sg.genre === gk);
+      if (grp) genreWords.push(...grp.words);
+    });
+    const typeWords = item.type === "DRAMA"
+      ? ["drama", "series", "natya", "\u0db1\u0dcf\u0da7\u0dca\u200d\u0dba"]
+      : (item.type === "FILM"
+        ? ["film", "films", "short", "movie", "cinema", "\u0da0\u0dd2\u0dad\u0dca\u200d\u0dbb\u0db4\u0da7", "\u0d9a\u0dd9\u0da7\u0dd2"]
+        : ["novel", "novels", "book", "story", "nawakatha", "\u0db1\u0dc0\u0d9a\u0dad\u0dcf"]);
+
+    const titleNorm = nfNorm(`${item.titleSi} ${item.titleEn}`);
+    const titlePhon = nfPhonetic(titleNorm);
+    const fullNorm = nfNorm([
+      item.titleSi, item.titleEn, item.author || "", item.desc || "",
+      item.extraText || "", ...genreWords, ...typeWords
+    ].join(" "));
+    const fullPhon = nfPhonetic(fullNorm);
+    const tokens = Array.from(new Set(fullNorm.split(" ").filter((w) => w.length >= 2)));
+    const phonTokens = Array.from(new Set(fullPhon.split(" ").filter((w) => w.length >= 2)));
+
+    item.titleNorm = titleNorm;
+    item.titlePhon = titlePhon;
+    item.searchText = fullNorm;
+    item.searchPhon = fullPhon;
+    item.tokens = tokens;
+    item.phonTokens = phonTokens;
+    return item;
+  }
+
+  function expandRelatedGenresFromQuery(qNorm, qPhon) {
+    const out = new Set();
+    const qToks = qNorm.split(" ").filter(Boolean);
+    NF_SYNONYM_GROUPS.forEach((grp) => {
+      if (!grp.genre) return;
+      for (const w of grp.words) {
+        const wn = nfNorm(w);
+        const wp = nfPhonetic(w);
+        if (!wn) continue;
+        if (qNorm.includes(wn) || wn.includes(qNorm) || (qPhon.length >= 3 && (qPhon.includes(wp) || wp.includes(qPhon)))) {
+          out.add(grp.genre);
+          return;
+        }
+        for (const qt of qToks) {
+          if (qt.length >= 3 && (wn.startsWith(qt) || qt.startsWith(wn) || nfEditWithinOne(qt, wn))) {
+            out.add(grp.genre);
+            return;
+          }
+        }
+      }
+    });
+    return out;
+  }
+
+  function scoreItemForQuery(it, qNorm, qPhon, qTokens, qPhonTokens, queryGenres) {
+    let score = 0;
+
+    // 1. Direct exact / substring title matches
+    if (it.titleNorm === qNorm) score += 200;
+    else if (it.titleNorm.startsWith(qNorm)) score += 140;
+    else if (it.titleNorm.includes(qNorm)) score += 110;
+    else if (qPhon.length >= 2 && it.titlePhon.includes(qPhon)) score += 92;
+
+    // 2. Full-phrase match across synopsis, genres, author, episodes/chapters
+    if (it.searchText.includes(qNorm)) score += 62;
+    else if (qPhon.length >= 3 && it.searchPhon.includes(qPhon)) score += 48;
+
+    // 3. Per-token matching (partial prefix, Singlish phonetic, and 1-typo fuzzy)
+    let matchedCount = 0;
+    for (let i = 0; i < qTokens.length; i++) {
+      const qt = qTokens[i];
+      const qp = qPhonTokens[i] || qt;
+      if (!qt) continue;
+      if (it.titleNorm.includes(qt)) {
+        score += 42;
+        matchedCount++;
+      } else if (qp.length >= 2 && it.titlePhon.includes(qp)) {
+        score += 34;
+        matchedCount++;
+      } else if (it.searchText.includes(qt)) {
+        score += 24;
+        matchedCount++;
+      } else if (qp.length >= 3 && it.searchPhon.includes(qp)) {
+        score += 18;
+        matchedCount++;
+      } else if (qt.length >= 4) {
+        const hitFuzzy = it.tokens.some((tok) => tok.length >= 4 && nfEditWithinOne(qt, tok))
+          || it.phonTokens.some((tok) => tok.length >= 4 && nfEditWithinOne(qp, tok));
+        if (hitFuzzy) {
+          score += 16;
+          matchedCount++;
+        }
+      }
+    }
+
+    if (qTokens.length > 1 && matchedCount === qTokens.length) score += 35;
+
+    // 4. Semantic genre/theme match
+    if (queryGenres.size > 0) {
+      let gHits = 0;
+      it.genres.forEach((g) => { if (queryGenres.has(g)) gHits++; });
+      if (gHits > 0) score += gHits * 20;
+    }
+
+    return score;
   }
 
   function harvestUnifiedItems() {
     const items = [];
     const seen = new Set();
 
+    // 1. DRAMAS (merge #drama-grid DOM cards with rich DRAMAS / HH_CUSTOM_DRAMAS data)
+    const dramasData = getLiveDramasList();
     const dramaGrid = document.getElementById("drama-grid");
     if (dramaGrid) {
-      Array.from(dramaGrid.children).forEach((el) => {
-        if (!el || el.nodeType !== 1 || el.classList.contains("empty-search") || el.classList.contains("hh-gf-empty")) return;
-        const { titleSi, titleEn } = extractCardTitles(el);
-        const hay = `${titleSi} ${titleEn}`.toLowerCase();
-        if (/new original series|coming soon|\u0db1\u0dc0 \u0d9a\u0dad\u0dcf \u0db8\u0dcf\u0dbd\u0dcf\u0dc0/i.test(hay)) return;
-        const key = `DRAMA|${titleEn.toLowerCase()}|${titleSi.toLowerCase()}`;
+      const cardEls = Array.from(dramaGrid.children).filter(
+        (el) => el && el.nodeType === 1 && !el.classList.contains("empty-search") && !el.classList.contains("hh-gf-empty")
+      );
+      cardEls.forEach((el, idx) => {
+        const dObj = matchDramaDataForCard(el, idx, dramasData);
+        const domTitles = extractCardTitles(el);
+        const titleSi = (dObj && dObj.titleSi) || domTitles.titleSi;
+        const titleEn = (dObj && dObj.titleEn) || domTitles.titleEn;
+        if (isMetaBadgeText(titleSi) && isMetaBadgeText(titleEn)) return;
+
+        const key = `DRAMA|${nfNorm(titleEn)}|${nfNorm(titleSi)}`;
         if (seen.has(key)) return;
         seen.add(key);
-        const img = el.querySelector("img");
-        const poster = img && img.src && !img.src.startsWith("data:") ? img.src : "";
-        items.push({
+
+        const poster = (dObj && (dObj.posterUrl || dObj.slideUrl)) || extractBgOrImgPoster(el) || "";
+        const epBits = [];
+        if (dObj && Array.isArray(dObj.seasons)) {
+          dObj.seasons.forEach((s) => {
+            if (s && s.seasonNameSi) epBits.push(s.seasonNameSi);
+            if (s && Array.isArray(s.episodes)) {
+              s.episodes.forEach((ep) => {
+                if (ep && ep.titleSi) epBits.push(ep.titleSi);
+                if (ep && ep.titleEn) epBits.push(ep.titleEn);
+              });
+            }
+          });
+        }
+
+        let genres = dObj && dObj.genres ? normalizeGenreList(dObj.genres) : [];
+        if (!genres.length) genres = matchGenres(el, dramaRecords);
+        if ((!genres.length || (genres.length === 2 && genres[0] === "Drama")) && dObj) {
+          const fakeEl = {
+            getAttribute: () => dObj.id || "",
+            textContent: `${titleSi} ${titleEn} ${dObj.descSi || ""} ${dObj.descEn || ""}`
+          };
+          const matchedByData = matchGenres(fakeEl, dramaRecords);
+          if (matchedByData.length) genres = matchedByData;
+        }
+
+        items.push(buildSearchIndexFields({
           id: `d_${items.length}`,
           type: "DRAMA",
+          el,
           titleSi,
           titleEn,
+          author: "",
+          desc: dObj ? `${dObj.descSi || ""} ${dObj.descEn || ""}`.trim() : "",
+          extraText: dObj
+            ? `${dObj.tagSi || ""} ${dObj.tagEn || ""} ${dObj.statusNoteSi || ""} ${dObj.statusNoteEn || ""} ${dObj.year || ""} ${dObj.status || ""} ${epBits.join(" ")}`
+            : (el.textContent || ""),
           poster,
-          genres: matchGenres(el, dramaRecords),
-          searchText: `${titleSi} ${titleEn} ${(el.textContent || "")}`.toLowerCase(),
-          el
-        });
+          genres
+        }));
       });
     }
+
+    // 2. FILMS & SHORT FILMS (from window.HHFilmsRealm)
+    let filmsList = [];
+    if (window.HHFilmsRealm && typeof window.HHFilmsRealm.getFilms === "function") {
+      filmsList = window.HHFilmsRealm.getFilms() || [];
+    } else {
+      try {
+        if (typeof SHORT_DRAMAS !== "undefined" && Array.isArray(SHORT_DRAMAS)) filmsList = SHORT_DRAMAS;
+      } catch (e) {}
+    }
+    filmsList.forEach((f, fIdx) => {
+      if (!f || f.hidden) return;
+      const titleSi = f.titleSi || f.titleEn || "Film";
+      const titleEn = f.titleEn || f.titleSi || "Film";
+      const key = `FILM|${nfNorm(titleEn)}|${nfNorm(titleSi)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+
+      let genres = normalizeGenreList(f.genres);
+      if (!genres.length) {
+        const inferred = Array.from(expandRelatedGenresFromQuery(nfNorm(`${titleSi} ${titleEn} ${f.descSi || ""} ${f.descEn || ""}`), ""));
+        genres = inferred.length ? inferred.slice(0, 3) : ["Drama", "Romance"];
+      }
+
+      items.push(buildSearchIndexFields({
+        id: `f_${items.length}`,
+        type: "FILM",
+        el: null,
+        titleSi,
+        titleEn,
+        author: f.durationEn || f.durationSi || "",
+        desc: `${f.descSi || ""} ${f.descEn || ""}`.trim(),
+        extraText: `${f.durationSi || ""} ${f.durationEn || ""} ${f.status || ""} ${f.isVip ? "vip" : "free"}`,
+        poster: f.posterUrl || f.thumbUrl || "",
+        genres,
+        onOpen: () => {
+          if (window.HHFilmsRealm && typeof window.HHFilmsRealm.open === "function") {
+            window.HHFilmsRealm.open();
+          }
+          setTimeout(() => {
+            const card = document.querySelector(`#hh-films-realm-section .hh-flm-card[data-flm-idx="${fIdx}"]`)
+              || document.getElementById("hh-films-realm-section");
+            if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+          }, 160);
+        }
+      }));
+    });
+
+    // 3. NOVELS (merge #hh-novels-section DOM cards with rich HH_CUSTOM_NOVELS data)
+    const novelsData = getLiveNovelsList();
+    const novelById = new Map();
+    novelsData.forEach((n) => {
+      if (n && n.id) novelById.set(String(n.id).toLowerCase(), n);
+    });
 
     const novelSec = document.getElementById("hh-novels-section");
     if (novelSec) {
       Array.from(novelSec.querySelectorAll(".hh-nov-card-v2, [data-novel-id]")).forEach((el) => {
-        if (el.closest("#hh-novel-genre-wrap") || el.closest("#hh-gb-trigger-novel")) return;
-        const { titleSi, titleEn } = extractCardTitles(el);
-        const nid = el.getAttribute("data-novel-id") || "";
-        const key = `NOVEL|${nid || titleEn.toLowerCase()}|${titleSi.toLowerCase()}`;
+        const nid = (el.getAttribute("data-novel-id") || "").trim();
+        const nObj = (nid && novelById.get(nid.toLowerCase()))
+          || novelsData.find((n) => {
+            const t = nfNorm(el.textContent || "");
+            return (n.titleSi && t.includes(nfNorm(n.titleSi))) || (n.titleEn && t.includes(nfNorm(n.titleEn)));
+          }) || null;
+
+        const domTitles = extractCardTitles(el);
+        const titleSi = (nObj && nObj.titleSi) || domTitles.titleSi;
+        const titleEn = (nObj && nObj.titleEn) || domTitles.titleEn;
+        const key = `NOVEL|${nid.toLowerCase() || nfNorm(titleEn)}|${nfNorm(titleSi)}`;
         if (seen.has(key)) return;
         seen.add(key);
-        const img = el.querySelector("img");
-        const poster = img && img.src && !img.src.startsWith("data:") ? img.src : "";
-        items.push({
+
+        const poster = (nObj && (nObj.coverUrl || nObj.backdropUrl)) || extractBgOrImgPoster(el) || "";
+        const chBits = [];
+        if (nObj && Array.isArray(nObj.chapters)) {
+          nObj.chapters.forEach((ch) => {
+            if (ch && ch.titleSi) chBits.push(ch.titleSi);
+            if (ch && ch.titleEn) chBits.push(ch.titleEn);
+          });
+        }
+
+        items.push(buildSearchIndexFields({
           id: `n_${items.length}`,
           type: "NOVEL",
+          el,
           titleSi,
           titleEn,
+          author: (nObj && nObj.author) || "",
+          desc: nObj ? `${nObj.descSi || ""} ${nObj.descEn || ""}`.trim() : "",
+          extraText: nObj
+            ? `${(nObj.genreTags || []).join(" ")} ${nObj.status || ""} ${chBits.join(" ")}`
+            : (el.textContent || ""),
           poster,
-          genres: matchGenres(el, novelRecords),
-          searchText: `${titleSi} ${titleEn} ${(el.textContent || "")}`.toLowerCase(),
-          el
-        });
+          genres: matchGenres(el, novelRecords)
+        }));
       });
     }
 
@@ -560,79 +919,205 @@
     document.body.style.overflow = "";
   }
 
+  function buildCardHtml(it, si) {
+    const dispTitle = si ? it.titleSi : it.titleEn;
+    const altTitle = si
+      ? (it.titleEn && it.titleEn.toLowerCase() !== it.titleSi.toLowerCase() ? it.titleEn : (it.author || ""))
+      : (it.titleSi && it.titleSi.toLowerCase() !== it.titleEn.toLowerCase() ? it.titleSi : (it.author || ""));
+    const badgeLbl = it.type === "DRAMA"
+      ? (si ? "\ud83c\udfac \u0db1\u0dcf\u0da7\u0dca\u200d\u0dba" : "\ud83c\udfac DRAMA")
+      : (it.type === "FILM"
+        ? (si ? "\ud83c\udf9e\ufe0f \u0da0\u0dd2\u0dad\u0dca\u200d\u0dbb\u0db4\u0da7" : "\ud83c\udf9e\ufe0f FILM")
+        : (si ? "\ud83d\udcd6 \u0db1\u0dc0\u0d9a\u0dad\u0dcf" : "\ud83d\udcd6 NOVEL"));
+    const fbIco = it.type === "DRAMA" ? "\ud83c\udfac" : (it.type === "FILM" ? "\ud83c\udf9e\ufe0f" : "\ud83d\udcd6");
+    const tags = (it.genres || []).slice(0, 3).map((gk) => {
+      const gObj = GENRES.find((x) => x.key === gk);
+      const lbl = gObj ? (si ? (gObj.si || gObj.key) : (gObj.en || gObj.key)) : gk;
+      return `<span class="hh-gb-tag">${escHtml(lbl)}</span>`;
+    }).join("");
+    return `
+      <button type="button" class="hh-gb-card" data-itemid="${escHtml(it.id)}">
+        <div class="hh-gb-poster-wrap">
+          ${it.poster
+            ? `<img class="hh-gb-poster" src="${escHtml(it.poster)}" alt="${escHtml(dispTitle)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" /><span class="hh-gb-poster-fb" style="display:none;">${fbIco}</span>`
+            : `<span class="hh-gb-poster-fb">${fbIco}</span>`}
+          <span class="hh-gb-type-badge">${badgeLbl}</span>
+        </div>
+        <div class="hh-gb-card-body">
+          <div class="hh-gb-card-title">${escHtml(dispTitle)}</div>
+          ${altTitle ? `<div class="hh-gb-card-sub">${escHtml(altTitle)}</div>` : ""}
+          <div class="hh-gb-card-tags">${tags}</div>
+        </div>
+      </button>
+    `;
+  }
+
   function renderModalContents() {
     if (!modalEl) return;
     const si = isSi();
-    const q = searchQuery.trim().toLowerCase();
+    const rawQ = (searchQuery || "").trim();
+    const qNorm = nfNorm(rawQ);
+    const qPhon = nfPhonetic(rawQ);
+    const qTokens = qNorm ? qNorm.split(" ").filter(Boolean) : [];
+    const qPhonTokens = qPhon ? qPhon.split(" ").filter(Boolean) : [];
+    const queryGenres = qNorm ? expandRelatedGenresFromQuery(qNorm, qPhon) : new Set();
 
-    const byType = catalogItems.filter((it) => activeType === "ALL" || it.type === activeType);
-    const byQuery = q ? byType.filter((it) => it.searchText.includes(q)) : byType;
+    // Score every item across the entire catalog when searching
+    let scoredAll = [];
+    let relatedAll = [];
+    if (qNorm) {
+      const directList = [];
+      const directIds = new Set();
+      const seedGenres = new Set(queryGenres);
 
-    const dramaCnt = catalogItems.filter((it) => it.type === "DRAMA" && (!q || it.searchText.includes(q))).length;
-    const novelCnt = catalogItems.filter((it) => it.type === "NOVEL" && (!q || it.searchText.includes(q))).length;
-    const allCnt = dramaCnt + novelCnt;
+      catalogItems.forEach((it) => {
+        const sc = scoreItemForQuery(it, qNorm, qPhon, qTokens, qPhonTokens, queryGenres);
+        if (sc > 0) {
+          directList.push({ it, score: sc });
+          directIds.add(it.id);
+        }
+      });
+      directList.sort((a, b) => b.score - a.score);
+      scoredAll = directList.map((x) => x.it);
 
+      // Netflix "More Like This": expand related titles from top matches' genres
+      directList.slice(0, 4).forEach(({ it }) => {
+        (it.genres || []).forEach((g) => seedGenres.add(g));
+      });
+      if (seedGenres.size > 0) {
+        const relScored = [];
+        catalogItems.forEach((it) => {
+          if (directIds.has(it.id)) return;
+          let overlap = 0;
+          (it.genres || []).forEach((g) => { if (seedGenres.has(g)) overlap++; });
+          if (overlap > 0) relScored.push({ it, overlap });
+        });
+        relScored.sort((a, b) => b.overlap - a.overlap);
+        relatedAll = relScored.map((x) => x.it);
+      }
+    } else {
+      scoredAll = catalogItems.slice();
+    }
+
+    const combinedPool = qNorm ? scoredAll.concat(relatedAll) : scoredAll;
+    const dramaCnt = combinedPool.filter((it) => it.type === "DRAMA").length;
+    const filmCnt = combinedPool.filter((it) => it.type === "FILM").length;
+    const novelCnt = combinedPool.filter((it) => it.type === "NOVEL").length;
+    const allCnt = dramaCnt + filmCnt + novelCnt;
+
+    // 1. Type Tabs (All / Dramas / Films / Novels)
     const tabsEl = modalEl.querySelector(".hh-gb-tabs");
-    tabsEl.innerHTML = [
+    const tabDefs = [
       { k: "ALL", lbl: `${si ? "\u0dc3\u0dd2\u0dba\u0dbd\u0dca\u0dbd" : "All"} (${allCnt})` },
       { k: "DRAMA", lbl: `\ud83c\udfac ${si ? "\u0db1\u0dcf\u0da7\u0dca\u200d\u0dba" : "Dramas"} (${dramaCnt})` },
+      { k: "FILM", lbl: `\ud83c\udf9e\ufe0f ${si ? "\u0da0\u0dd2\u0dad\u0dca\u200d\u0dbb\u0db4\u0da7" : "Films"} (${filmCnt})` },
       { k: "NOVEL", lbl: `\ud83d\udcd6 ${si ? "\u0db1\u0dc0\u0d9a\u0dad\u0dcf" : "Novels"} (${novelCnt})` }
-    ].map((t) => `<button type="button" class="hh-gb-tab ${activeType === t.k ? "is-active" : ""}" data-tk="${t.k}">${escHtml(t.lbl)}</button>`).join("");
+    ];
+    tabsEl.innerHTML = tabDefs.map((t) =>
+      `<button type="button" class="hh-gb-tab ${activeType === t.k ? "is-active" : ""}" data-type="${t.k}">${escHtml(t.lbl)}</button>`
+    ).join("");
     tabsEl.querySelectorAll(".hh-gb-tab").forEach((b) => {
       b.addEventListener("click", () => {
-        activeType = b.dataset.tk;
+        activeType = b.dataset.type || "ALL";
         renderModalContents();
       });
     });
 
-    const gCounts = {};
-    GENRES.forEach((g) => { gCounts[g.key] = 0; });
-    byQuery.forEach((it) => {
-      it.genres.forEach((gk) => { if (gCounts[gk] !== undefined) gCounts[gk] += 1; });
-    });
+    const matchType = (it) => activeType === "ALL" || it.type === activeType;
+    const byTypeDirect = scoredAll.filter(matchType);
+    const byTypeRelated = relatedAll.filter(matchType);
+    const byTypeCombined = byTypeDirect.concat(byTypeRelated);
 
+    // 2. Netflix-style Related Search Chips bar
+    let relBar = modalEl.querySelector(".hh-gb-rel-bar");
+    if (!relBar) {
+      relBar = document.createElement("div");
+      relBar.className = "hh-gb-rel-bar";
+      const sWrap = modalEl.querySelector(".hh-gb-search-wrap");
+      if (sWrap) sWrap.insertAdjacentElement("afterend", relBar);
+    }
+    const chipPool = [];
+    const chipSeen = new Set();
+    const pushChip = (label, queryVal) => {
+      const k = nfNorm(queryVal);
+      if (!k || chipSeen.has(k) || k === qNorm) return;
+      chipSeen.add(k);
+      chipPool.push({ label, queryVal });
+    };
+
+    if (qNorm) {
+      byTypeDirect.slice(0, 4).forEach((it) => pushChip(si ? it.titleSi : it.titleEn, si ? it.titleSi : it.titleEn));
+      queryGenres.forEach((gk) => {
+        const gObj = GENRES.find((x) => x.key === gk);
+        if (gObj) pushChip(`${gObj.icon || "\u2728"} ${si ? gObj.si : gObj.en}`, si ? gObj.si : gObj.en);
+      });
+      byTypeRelated.slice(0, 4).forEach((it) => pushChip(si ? it.titleSi : it.titleEn, si ? it.titleSi : it.titleEn));
+    } else {
+      const quickTopics = si
+        ? [["\u2764\ufe0f \u0d86\u0daf\u0dbb", "\u0d86\u0daf\u0dbb"], ["\u2728 \u0db8\u0dcf\u0dba\u0dcf", "\u0db8\u0dcf\u0dba\u0dcf"], ["\ud83d\udd25 \u0dad\u0dca\u200d\u0dbb\u0dcf\u0dc3\u0da2\u0db1\u0d9a", "\u0dad\u0dca\u200d\u0dbb\u0dcf\u0dc3\u0da2\u0db1\u0d9a"], ["\ud83c\udf93 \u0db4\u0dcf\u0dc3\u0dbd\u0dca", "\u0db4\u0dcf\u0dc3\u0dbd\u0dca"], ["\ud83c\udf27\ufe0f \u0dc0\u0dd0\u0dc3\u0dca\u0dc3", "\u0dc0\u0dd0\u0dc3\u0dca\u0dc3"], ["\ud83c\udf9e\ufe0f \u0da0\u0dd2\u0dad\u0dca\u200d\u0dbb\u0db4\u0da7", "\u0da0\u0dd2\u0dad\u0dca\u200d\u0dbb\u0db4\u0da7"]]
+        : [["\u2764\ufe0f Romance", "Romance"], ["\u2728 Fantasy", "Fantasy"], ["\ud83d\udd25 Thriller", "Thriller"], ["\ud83c\udf93 School", "School"], ["\ud83c\udf27\ufe0f Rain & Mist", "Rain"], ["\ud83c\udf9e\ufe0f Short Films", "Film"]];
+      quickTopics.forEach(([l, v]) => pushChip(l, v));
+    }
+
+    if (chipPool.length) {
+      relBar.style.display = "flex";
+      const relLabel = si ? "\u0d86\u0dc1\u0dca\u200d\u0dbb\u0dd2\u0dad \u0dc3\u0dd9\u0dc0\u0dd4\u0db8\u0dca:" : "Explore related:";
+      relBar.innerHTML = `<span class="hh-gb-rel-lbl">${escHtml(relLabel)}</span>` + chipPool.slice(0, 7).map((c) =>
+        `<button type="button" class="hh-gb-rel-chip" data-q="${escHtml(c.queryVal)}">${escHtml(c.label)}</button>`
+      ).join("");
+      relBar.querySelectorAll(".hh-gb-rel-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          searchQuery = chip.dataset.q || "";
+          const inp = modalEl.querySelector(".hh-gb-search");
+          if (inp) inp.value = searchQuery;
+          renderModalContents();
+        });
+      });
+    } else {
+      relBar.style.display = "none";
+    }
+
+    // 3. Genre Filter Pills
+    const gCounts = {};
+    byTypeCombined.forEach((it) => {
+      (it.genres || []).forEach((g) => { gCounts[g] = (gCounts[g] || 0) + 1; });
+    });
     const gBar = modalEl.querySelector(".hh-gb-genres");
     const prevGBarScroll = gBar.scrollLeft;
-    if (gBar.dataset.slideWired !== "1") {
-      gBar.dataset.slideWired = "1";
-      gBar.addEventListener("touchstart", (e) => { e.stopPropagation(); }, { passive: true });
-      gBar.addEventListener("touchmove", (e) => { e.stopPropagation(); }, { passive: true });
-      gBar.addEventListener("wheel", (e) => {
-        if (gBar.scrollWidth <= gBar.clientWidth + 4) return;
-        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); gBar.scrollLeft += e.deltaY; }
-      }, { passive: false });
-    }
     gBar.innerHTML = [
-      `<button type="button" class="hh-gb-gpill ${activeGenre === "ALL" ? "is-active" : ""}" data-gk="ALL">
-        <span>\u2728</span><span>${escHtml(si ? "\u0dc3\u0dd2\u0dba\u0dbd\u0dca\u0dbd" : "All Genres")}</span><span>(${byQuery.length})</span>
+      `<button type="button" class="hh-gb-gpill ${activeGenre === "ALL" ? "is-active" : ""}" data-genre="ALL">
+        <span>\u2728</span><span>${escHtml(si ? "\u0dc3\u0dd2\u0dba\u0dbd\u0dca\u0dbd" : "All Genres")}</span><span>(${byTypeCombined.length})</span>
       </button>`,
       ...GENRES.filter((g) => gCounts[g.key] > 0 || activeGenre === g.key).map((g) => `
-        <button type="button" class="hh-gb-gpill ${activeGenre === g.key ? "is-active" : ""}" data-gk="${escHtml(g.key)}">
-          <span>${g.icon}</span><span>${escHtml(si ? g.si : g.en)}</span><span>(${gCounts[g.key] || 0})</span>
+        <button type="button" class="hh-gb-gpill ${activeGenre === g.key ? "is-active" : ""}" data-genre="${escHtml(g.key)}">
+          <span>${g.icon || "\u2728"}</span><span>${escHtml(si ? g.si : g.en)}</span><span>(${gCounts[g.key] || 0})</span>
         </button>
       `)
     ].join("");
     gBar.scrollLeft = prevGBarScroll;
     gBar.querySelectorAll(".hh-gb-gpill").forEach((b) => {
       b.addEventListener("click", () => {
-        activeGenre = b.dataset.gk;
+        activeGenre = b.dataset.genre || "ALL";
         renderModalContents();
       });
     });
 
-    const filtered = activeGenre === "ALL" ? byQuery : byQuery.filter((it) => it.genres.includes(activeGenre));
-    const resWrap = modalEl.querySelector(".hh-gb-results");
+    // 4. Filter by active genre & render Netflix Top Matches + More Related sections
+    const matchGenre = (it) => activeGenre === "ALL" || (it.genres || []).includes(activeGenre);
+    const filteredDirect = byTypeDirect.filter(matchGenre);
+    const filteredRelated = byTypeRelated.filter(matchGenre);
 
-    if (!filtered.length) {
+    const resWrap = modalEl.querySelector(".hh-gb-results");
+    if (!filteredDirect.length && !filteredRelated.length) {
       resWrap.innerHTML = `
         <div class="hh-gb-empty">
-          <div>${escHtml(si ? "\u0d9c\u0dd0\u0dbd\u0db4\u0dd9\u0db1 \u0d9a\u0dad\u0dcf \u0dc4\u0db8\u0dd4 \u0db1\u0ddc\u0dc0\u0dd3\u0dba." : "No matching dramas or novels found.")}</div>
+          <div>${escHtml(si ? "\u0d9c\u0dd0\u0dbd\u0db4\u0dd9\u0db1 \u0d9a\u0dad\u0dcf \u0dc4\u0db8\u0dd4 \u0db1\u0ddc\u0dc0\u0dd3\u0dba." : "No matching dramas, films, or novels found.")}</div>
           <button type="button" class="hh-gb-reset" id="hh-gb-rst">${escHtml(si ? "\u0dc3\u0dd2\u0dba\u0dbd\u0dd4 \u0dc0\u0dbb\u0dca\u0d9c \u0db6\u0dbd\u0db1\u0dca\u0db1" : "Show All Titles")}</button>
         </div>
       `;
       resWrap.querySelector("#hh-gb-rst").addEventListener("click", () => {
-        activeType = "ALL";
         activeGenre = "ALL";
+        activeType = "ALL";
         searchQuery = "";
         const inp = modalEl.querySelector(".hh-gb-search");
         if (inp) inp.value = "";
@@ -641,38 +1126,39 @@
       return;
     }
 
-    resWrap.innerHTML = `<div class="hh-gb-grid">${filtered.map((it) => {
-      const dispTitle = si ? it.titleSi : it.titleEn;
-      const badgeLbl = it.type === "DRAMA" ? (si ? "\ud83c\udfac \u0db1\u0dcf\u0da7\u0dca\u200d\u0dba" : "\ud83c\udfac DRAMA") : (si ? "\ud83d\udcd6 \u0db1\u0dc0\u0d9a\u0dad\u0dcf" : "\ud83d\udcd6 NOVEL");
-      const tags = it.genres.slice(0, 3).map((gk) => {
-        const gObj = GENRES.find((x) => x.key === gk);
-        return `<span class="hh-gb-tag">${escHtml(gObj ? (si ? gObj.si : gObj.en) : gk)}</span>`;
-      }).join("");
-      return `
-        <button type="button" class="hh-gb-card" data-itemid="${escHtml(it.id)}">
-          <div class="hh-gb-poster-wrap">
-            ${it.poster ? `<img class="hh-gb-poster" src="${escHtml(it.poster)}" alt="${escHtml(dispTitle)}" loading="lazy" />` : `<span class="hh-gb-poster-fb">${it.type === "DRAMA" ? "\ud83c\udfac" : "\ud83d\udcd6"}</span>`}
-            <span class="hh-gb-type-badge ${it.type === "NOVEL" ? "is-novel" : ""}">${escHtml(badgeLbl)}</span>
-          </div>
-          <div class="hh-gb-card-body">
-            <div class="hh-gb-card-title">${escHtml(dispTitle)}</div>
-            <div class="hh-gb-card-tags">${tags}</div>
-          </div>
-        </button>
-      `;
-    }).join("")}</div>`;
+    let htmlOut = "";
+    if (qNorm) {
+      if (filteredDirect.length) {
+        const topLbl = si ? `\ud83d\udd0d \u0db4\u0dca\u200d\u0dbb\u0db0\u0dcf\u0db1 \u0db4\u0dca\u200d\u0dbb\u0dad\u0dd2\u0db5\u0dbd (${filteredDirect.length})` : `\ud83d\udd0d Top Results (${filteredDirect.length})`;
+        htmlOut += `<div class="hh-gb-sec-head">${escHtml(topLbl)}</div>`;
+        htmlOut += `<div class="hh-gb-grid">${filteredDirect.map((it) => buildCardHtml(it, si)).join("")}</div>`;
+      }
+      if (filteredRelated.length) {
+        const relHead = si ? `\u2728 \u0d86\u0dc1\u0dca\u200d\u0dbb\u0dd2\u0dad \u0dad\u0dc0\u0dad\u0dca \u0d9a\u0dad\u0dcf (${filteredRelated.length})` : `\u2728 More Related Titles (${filteredRelated.length})`;
+        htmlOut += `<div class="hh-gb-sec-head is-rel">${escHtml(relHead)}</div>`;
+        htmlOut += `<div class="hh-gb-grid">${filteredRelated.map((it) => buildCardHtml(it, si)).join("")}</div>`;
+      }
+    } else {
+      htmlOut = `<div class="hh-gb-grid">${filteredDirect.map((it) => buildCardHtml(it, si)).join("")}</div>`;
+    }
+
+    resWrap.innerHTML = htmlOut;
 
     resWrap.querySelectorAll(".hh-gb-card").forEach((btn) => {
       btn.addEventListener("click", () => {
         const found = catalogItems.find((x) => x.id === btn.dataset.itemid);
+        if (!found) return;
         closeModal();
-        if (found && found.el) {
-          // Ensure genre_filter isn't hiding the clicked element
-          found.el.removeAttribute("data-hh-gf-hide");
+        if (typeof found.onOpen === "function") {
+          found.onOpen();
+          return;
+        }
+        if (found.el) {
+          found.el.style.display = "";
+          found.el.classList.remove("hh-gf-hidden", "hh-cb-hidden", "hh-tab-hidden");
           setTimeout(() => {
-            try { found.el.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
             try { found.el.click(); } catch (e) {}
-          }, 80);
+          }, 50);
         }
       });
     });
@@ -701,7 +1187,7 @@
         </div>
         <div class="hh-gb-search-wrap">
           <span class="hh-gb-search-ico">\ud83d\udd0d</span>
-          <input type="text" class="hh-gb-search" placeholder="${escHtml(si ? "\u0db1\u0dcf\u0da7\u0dca\u200d\u0dba \u0dc3\u0dc4 \u0db1\u0dc0\u0d9a\u0dad\u0dcf \u0dc3\u0ddc\u0dba\u0db1\u0dca\u0db1..." : "Search dramas & novels...")}" />
+          <input type="text" class="hh-gb-search" placeholder="${escHtml(si ? "\u0db1\u0dcf\u0da7\u0dca\u200d\u0dba, \u0da0\u0dd2\u0dad\u0dca\u200d\u0dbb\u0db4\u0da7 \u0dc3\u0dc4 \u0db1\u0dc0\u0d9a\u0dad\u0dcf \u0dc3\u0ddc\u0dba\u0db1\u0dca\u0db1..." : "Search dramas & novels...")}" />
         </div>
         <div class="hh-gb-tabs"></div>
         <div class="hh-gb-genres"></div>
@@ -730,7 +1216,7 @@
     const si = isSi();
     const btnLbl = si
       ? "\ud83d\udd0d \u0dc0\u0dbb\u0dca\u0d9c\u0dba \u0d85\u0db1\u0dd4\u0dc0 \u0dc3\u0ddc\u0dba\u0db1\u0dca\u0db1 (\u0db1\u0dcf\u0da7\u0dca\u200d\u0dba \u2022 \u0db1\u0dc0\u0d9a\u0dad\u0dcf)"
-      : "\ud83d\udd0d Browse All Genres (Dramas \u2022 Novels)";
+      : "\ud83d\udd0d Browse All Genres (Dramas \u2022 Films \u2022 Novels)";
 
     // Sibling ABOVE #hh-drama-genre-wrap so genre_filter.js never overwrites it
     const dAnchor = document.getElementById("hh-drama-genre-wrap") || document.getElementById("drama-grid");
