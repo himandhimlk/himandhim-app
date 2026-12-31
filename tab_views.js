@@ -7,7 +7,7 @@
   if (typeof window === "undefined" || window.__HH_APP_TABS_V1__) return;
   window.__HH_APP_TABS_V1__ = true;
 
-  const VALID_TABS = new Set(["home", "dramas", "songs", "novels"]);
+  const VALID_TABS = new Set(["home", "dramas", "films", "songs", "novels"]);
   const NOVEL_PAGE_STEP = 8;
 
   let activeTab = "home";
@@ -80,6 +80,7 @@
     const k = String(raw || "").trim().toLowerCase();
     if (k === "ost" || k === "music" || k === "audio" || k === "songs") return "songs";
     if (k === "trailers" || k === "drama" || k === "dramas") return "dramas";
+    if (k === "film" || k === "films" || k === "movies" || k === "short" || k === "shorts") return "films";
     if (k === "novel" || k === "novels" || k === "books") return "novels";
     return "home";
   }
@@ -456,11 +457,20 @@
       return "novels";
     }
 
+    // Films Tab
+    if (
+      id === "hh-realm-div-films" ||
+      id === "hh-films-realm-section" ||
+      id === "hh-film-trailer-wall" ||
+      id === "hh-short-dramas-section"
+    ) {
+      return "films";
+    }
+
     // Dramas Tab
     if (
       id === "hh-realm-div-dramas" ||
       id === "hh-trailer-wall-section" ||
-      id === "hh-short-dramas-section" ||
       id === "hh-drama-filter-bar" ||
       cls.includes("search-wrapper") ||
       el.querySelector("#drama-grid")
@@ -492,6 +502,10 @@
       const tw = document.getElementById("hh-trailer-wall-section");
       if (tw) tw.querySelectorAll("video").forEach((v) => { try { v.pause(); } catch (e) {} });
     }
+    if (nextTab !== "films") {
+      const fw = document.getElementById("hh-films-realm-section");
+      if (fw) fw.querySelectorAll("video").forEach((v) => { try { v.pause(); } catch (e) {} });
+    }
     if (nextTab !== "novels") {
       const nw = document.getElementById("hh-nvx-wall-section");
       if (nw) nw.querySelectorAll("video").forEach((v) => { try { v.pause(); } catch (e) {} });
@@ -512,6 +526,9 @@
     [
       "hh-realm-div-dramas",
       "hh-trailer-wall-section",
+      "hh-realm-div-films",
+      "hh-films-realm-section",
+      "hh-film-trailer-wall",
       "hh-short-dramas-section",
       "hh-realm-div-songs",
       "hh-song-top5-wrap",

@@ -9,6 +9,7 @@
   const LABELS = {
     en: {
       dramas: "Dramas",
+      films: "Films",
       trailers: "Trailers",
       songs: "Songs",
       novels: "Novels",
@@ -17,6 +18,7 @@
     },
     si: {
       dramas: "\u0db1\u0dcf\u0da7\u0dca\u200d\u0dba",
+      films: "\u0da0\u0dd2\u0dad\u0dca\u200d\u0dbb\u0db4\u0da7",
       trailers: "\u0da7\u0dca\u200d\u0dbb\u0dda\u0dbd\u0dbb\u0dca",
       songs: "\u0d9c\u0dd3\u0dad",
       novels: "\u0db1\u0dc0\u0d9a\u0dad\u0dcf",
@@ -27,6 +29,7 @@
 
   const ITEMS = [
     { key: "dramas", icon: "\ud83c\udfac" },
+    { key: "films", icon: "\ud83c\udf9e\ufe0f" },
     { key: "trailers", icon: "\ud83c\udfa5" },
     { key: "songs", icon: "\ud83c\udfb5" },
     { key: "novels", icon: "\ud83d\udcd6" },
@@ -66,6 +69,13 @@
       if (dDiv && isVisibleEl(dDiv)) return dDiv;
       const grid = document.getElementById("drama-grid");
       return (grid && (grid.closest(".section") || grid)) || null;
+    }
+    if (key === "films") {
+      for (const id of ["hh-realm-div-films", "hh-films-realm-section", "hh-film-trailer-wall"]) {
+        const el = document.getElementById(id);
+        if (el && isVisibleEl(el)) return el;
+      }
+      return document.getElementById("hh-films-realm-section") || null;
     }
     if (key === "trailers") {
       return document.getElementById("hh-trailer-wall-section") || document.getElementById("hero-card");
@@ -163,6 +173,10 @@
         }
         setActiveKey(item.key);
         ensureHomeView(() => {
+          if (window.HHAppTabs && typeof window.HHAppTabs.switchTab === "function" && ["dramas", "films", "songs", "novels"].includes(item.key)) {
+            window.HHAppTabs.switchTab(item.key);
+            return;
+          }
           const target = findTargetEl(item.key);
           if (target) smoothJumpTo(target);
         });
@@ -202,7 +216,7 @@
         return;
       }
       const probeY = 175;
-      const sections = ["dramas", "trailers", "songs", "novels", "games"]
+      const sections = ["dramas", "films", "trailers", "songs", "novels", "games"]
         .map((k) => ({ key: k, el: findTargetEl(k) }))
         .filter((x) => x.el && isVisibleEl(x.el))
         .map((x) => ({ key: x.key, top: x.el.getBoundingClientRect().top }))

@@ -25,8 +25,28 @@
       en: {
         tag: "REALM I \u2022 BL CINEMA",
         title: "Dramas Realm",
-        sub: "Original BL Series & Short Dramas",
+        sub: "Original BL Drama Series",
         short: "Dramas"
+      }
+    },
+    films: {
+      key: "films",
+      divId: "hh-realm-div-films",
+      icon: "\ud83c\udf9e\ufe0f",
+      accent: "#f59e0b",
+      accent2: "#ec4899",
+      glow: "rgba(245, 158, 11, 0.34)",
+      si: {
+        tag: "REALM II \u2022 BL FILMS",
+        title: "\u0da0\u0dd2\u0dad\u0dca\u200d\u0dbb\u0db4\u0da7 \u0dbd\u0ddd\u0d9a\u0dba",
+        sub: "\u0da0\u0dd2\u0dad\u0dca\u200d\u0dbb\u0db4\u0da7, \u0d9a\u0dd9\u0da7\u0dd2 \u0da0\u0dd2\u0dad\u0dca\u200d\u0dbb\u0db4\u0da7 \u0dc3\u0dc4 \u0da7\u0dca\u200d\u0dbb\u0dda\u0dbd\u0dbb\u0dca",
+        short: "\u0da0\u0dd2\u0dad\u0dca\u200d\u0dbb\u0db4\u0da7"
+      },
+      en: {
+        tag: "REALM II \u2022 BL FILMS",
+        title: "Films Realm",
+        sub: "Original BL Films, Shorts & Trailers",
+        short: "Films"
       }
     },
     songs: {
@@ -37,13 +57,13 @@
       accent2: "#6366f1",
       glow: "rgba(46, 230, 214, 0.32)",
       si: {
-        tag: "REALM II \u2022 SOUNDTRACK",
+        tag: "REALM III \u2022 SOUNDTRACK",
         title: "\u0d9c\u0dd3\u0dad \u0dbd\u0ddd\u0d9a\u0dba",
         sub: "\u0db1\u0dcf\u0da7\u0dca\u200d\u0dba \u0d9c\u0dd3\u0dad \u0dc3\u0dc4 Top 5",
         short: "\u0d9c\u0dd3\u0dad"
       },
       en: {
-        tag: "REALM II \u2022 SOUNDTRACK",
+        tag: "REALM III \u2022 SOUNDTRACK",
         title: "Songs & OST Realm",
         sub: "Drama Soundtracks & Live Top 5",
         short: "Songs"
@@ -57,13 +77,13 @@
       accent2: "#fb923c",
       glow: "rgba(251, 191, 36, 0.32)",
       si: {
-        tag: "REALM III \u2022 FANTASY LIBRARY",
+        tag: "REALM IV \u2022 FANTASY LIBRARY",
         title: "\u0db1\u0dc0\u0d9a\u0dad\u0dcf \u0dbd\u0ddd\u0d9a\u0dba",
         sub: "BL \u0db1\u0dc0\u0d9a\u0dad\u0dcf \u0db4\u0dd4\u0dc3\u0dca\u0dad\u0d9a\u0dcf\u0dbd\u0dba",
         short: "\u0db1\u0dc0\u0d9a\u0dad\u0dcf"
       },
       en: {
-        tag: "REALM III \u2022 FANTASY LIBRARY",
+        tag: "REALM IV \u2022 FANTASY LIBRARY",
         title: "Novels Realm",
         sub: "Original Sinhala BL Web Novels",
         short: "Novels"
@@ -77,13 +97,13 @@
       accent2: "#a855f7",
       glow: "rgba(52, 211, 153, 0.34)",
       si: {
-        tag: "REALM IV \u2022 BL LIVE WORLD",
+        tag: "REALM V \u2022 BL LIVE WORLD",
         title: "\u0d9a\u0dca\u200d\u0dbb\u0dd3\u0da9\u0dcf \u0dbd\u0ddd\u0d9a\u0dba",
         sub: "\u0dc3\u0da2\u0dd3\u0dc0\u0dd3 BL \u0d9a\u0dca\u200d\u0dbb\u0dd3\u0da9\u0dcf \u0dc3\u0dc4 \u0da0\u0dbb\u0dd2\u0dad \u0dc4\u0db8\u0dd4\u0dc0",
         short: "\u0d9a\u0dca\u200d\u0dbb\u0dd3\u0da9\u0dcf"
       },
       en: {
-        tag: "REALM IV \u2022 BL LIVE WORLD",
+        tag: "REALM V \u2022 BL LIVE WORLD",
         title: "BL Live World",
         sub: "Interactive Animated BL Games",
         short: "Games"
@@ -326,6 +346,7 @@
     const dramaGrid = document.getElementById("drama-grid");
     const dramasSec = dramaGrid ? (dramaGrid.closest("section, .section") || dramaGrid) : null;
     const shortSec = document.getElementById("hh-short-dramas-section");
+    const filmsSec = document.getElementById("hh-films-realm-section");
 
     const songTop5 = document.getElementById("hh-song-top5-wrap");
     const audioSec = document.getElementById("hh-audio-albums-section");
@@ -334,7 +355,7 @@
     const novelsSec = document.getElementById("hh-novels-section");
     const gamesSec = document.getElementById("hh-games-realm-section");
 
-    return { dramasSec, shortSec, songTop5, audioSec, songsAnchor, novelsSec, gamesSec };
+    return { dramasSec, shortSec, filmsSec, songTop5, audioSec, songsAnchor, novelsSec, gamesSec };
   }
 
   function ensurePortalDivider(cfg, anchorEl) {
@@ -354,13 +375,16 @@
 
   function mountRealms() {
     injectRealmSectionStyles();
-    const { dramasSec, shortSec, audioSec, songsAnchor, novelsSec, gamesSec } = findRealmTargets();
+    const { dramasSec, shortSec, filmsSec, audioSec, songsAnchor, novelsSec, gamesSec } = findRealmTargets();
 
     if (dramasSec) {
       dramasSec.classList.add("hh-realm-zone", "hh-realm-dramas");
       ensurePortalDivider(REALMS.dramas, dramasSec);
     }
-    if (shortSec) shortSec.classList.add("hh-realm-zone", "hh-realm-dramas");
+    if (filmsSec) {
+      filmsSec.classList.add("hh-realm-zone", "hh-realm-films");
+      ensurePortalDivider(REALMS.films, filmsSec);
+    }
     if (songsAnchor) ensurePortalDivider(REALMS.songs, songsAnchor);
     if (audioSec) audioSec.classList.add("hh-realm-zone", "hh-realm-songs");
     if (novelsSec) {
@@ -384,8 +408,8 @@
     const cfg = REALMS[key];
     if (!cfg) return;
     const divEl = document.getElementById(cfg.divId);
-    const { dramasSec, songsAnchor, novelsSec, gamesSec } = findRealmTargets();
-    const target = divEl || (key === "dramas" ? dramasSec : key === "songs" ? songsAnchor : key === "games" ? gamesSec : novelsSec);
+    const { dramasSec, filmsSec, songsAnchor, novelsSec, gamesSec } = findRealmTargets();
+    const target = divEl || (key === "dramas" ? dramasSec : key === "films" ? filmsSec : key === "songs" ? songsAnchor : key === "games" ? gamesSec : novelsSec);
     if (!target) return;
 
     const navBar = document.querySelector(".navbar");
@@ -408,7 +432,7 @@
     if (lastLangKey === langKey && host.shadowRoot.querySelector(".rail-dock")) return host;
     lastLangKey = langKey;
 
-    const keys = ["dramas", "songs", "novels", "games"];
+    const keys = ["dramas", "films", "songs", "novels", "games"];
     const topTip = si ? "\u0d89\u0dc4\u0dc5\u0da7" : "Top";
 
     host.shadowRoot.innerHTML = `
