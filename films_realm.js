@@ -703,7 +703,7 @@
       const posterAttr = tr.thumbUrl ? `poster="${escHtml(tr.thumbUrl)}"` : "";
       return `
         <article class="hh-fmw-card" data-fmw-idx="${idx}">
-          <video data-src="${streamUrl}" ${posterAttr} muted loop playsinline preload="metadata"></video>
+          <video data-src="${streamUrl}" ${posterAttr} muted loop playsinline preload="${idx === 0 ? 'auto' : 'metadata'}"></video>
           <div class="hh-fmw-grad"></div>
           <span class="hh-fmw-badge">${escHtml(badge)}</span>
           <span class="hh-fmw-play-tag">\u25b6</span>
