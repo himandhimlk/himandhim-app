@@ -10806,3 +10806,122 @@ window.HHUserStore = (function () {
     boot();
   }
 })();
+
+/* === HH_NOVEL_READER_WM_V2 === */
+(function initHHNovelReaderWatermarkV2() {
+  if (typeof window === "undefined" || window.__HH_NR_WM_V2__) return;
+  window.__HH_NR_WM_V2__ = true;
+
+  function makeTileUrl(isDark) {
+    const col1 = isDark ? "rgba(255,255,255,0.09)" : "rgba(42,20,74,0.095)";
+    const col2 = isDark ? "rgba(244,114,182,0.085)" : "rgba(124,58,237,0.085)";
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="165" viewBox="0 0 240 165">` +
+      `<g transform="rotate(-26 120 82)">` +
+      `<text x="120" y="74" text-anchor="middle" font-family="system-ui,Segoe UI,Arial,sans-serif" font-size="14" font-weight="800" letter-spacing="2.2" fill="${col1}">HIM &amp; HIM</text>` +
+      `<text x="120" y="94" text-anchor="middle" font-family="system-ui,Segoe UI,Arial,sans-serif" font-size="9.5" font-weight="700" letter-spacing="2.4" fill="${col2}">VIP PROTECTED</text>` +
+      `</g></svg>`;
+    return `url("data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}")`;
+  }
+
+  function injectReaderWmCss() {
+    if (document.getElementById("hh-nr-pro-wm-style")) return;
+    const st = document.createElement("style");
+    st.id = "hh-nr-pro-wm-style";
+    st.textContent = `
+      /* Keep legacy global watermarks completely disabled everywhere */
+      .hh-scoped-watermark,
+      .hh-scoped-watermark.hh-wm-section,
+      .hh-scoped-watermark.hh-wm-reader,
+      .hh-nr-watermark-grid {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+      }
+      /* Crisp theme-adaptive watermark strictly inside active Novel Reader */
+      #hh-novel-reader-modal > #hh-nr-pro-wm {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 99999 !important;
+        pointer-events: none !important;
+        user-select: none !important;
+        -webkit-user-select: none !important;
+        background-repeat: repeat !important;
+        background-size: 240px 165px !important;
+        background-position: 0 0 !important;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  function detectDarkReader(modal) {
+    const cls = String(modal.className || "").toLowerCase();
+    if (cls.includes("theme-midnight") || cls.includes("theme-velvet") || cls.includes("theme-dark") || cls.includes("dark")) {
+      return true;
+    }
+    if (cls.includes("theme-sepia") || cls.includes("theme-light") || cls.includes("theme-paper") || cls.includes("theme-day")) {
+      return false;
+    }
+    // Fallback: inspect computed background luminance of reading sheet
+    const target =
+      modal.querySelector(".hh-nr-sheet, .hh-nr-page, .hh-nr-body, .hh-nr-card, .hh-nr-content, article") || modal;
+    try {
+      const bg = window.getComputedStyle(target).backgroundColor || "";
+      const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/);
+      if (m && (m[4] === undefined || parseFloat(m[4]) > 0.15)) {
+        const lum = 0.299 * Number(m[1]) + 0.587 * Number(m[2]) + 0.114 * Number(m[3]);
+        return lum < 135;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function syncReaderWatermark() {
+    injectReaderWmCss();
+    // Clean any stray watermark outside #hh-novel-reader-modal
+    document.querySelectorAll("#hh-nr-pro-wm").forEach((el) => {
+      if (!el.parentElement || el.parentElement.id !== "hh-novel-reader-modal") el.remove();
+    });
+
+    const modal = document.getElementById("hh-novel-reader-modal");
+    if (!modal) return;
+    const cs = window.getComputedStyle(modal);
+    if (cs.display === "none" || cs.visibility === "hidden") return;
+
+    let wm = modal.querySelector(":scope > #hh-nr-pro-wm");
+    if (!wm) {
+      wm = document.createElement("div");
+      wm.id = "hh-nr-pro-wm";
+      wm.setAttribute("aria-hidden", "true");
+      modal.appendChild(wm);
+    }
+    const isDark = detectDarkReader(modal);
+    const modeKey = isDark ? "dark" : "light";
+    if (wm.dataset.wmMode !== modeKey) {
+      wm.dataset.wmMode = modeKey;
+      wm.style.backgroundImage = makeTileUrl(isDark);
+    }
+  }
+
+  function boot() {
+    syncReaderWatermark();
+    const obs = new MutationObserver(() => syncReaderWatermark());
+    obs.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class", "style"]
+    });
+    setInterval(syncReaderWatermark, 700);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})();
+/* === END_HH_NOVEL_READER_WM_V2 === */
