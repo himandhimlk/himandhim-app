@@ -593,10 +593,24 @@
   // ---------------------------------------------------------------------------
   // Songs Tab: Quick Search Filter across Tracks & Album Pills
   // ---------------------------------------------------------------------------
+  function hhSongPhonetic(s) {
+    return String(s || "")
+      .replace(/[\u200c\u200d\ufeff]/g, "")
+      .toLowerCase()
+      .replace(/th/g, "t").replace(/dh/g, "d").replace(/gh/g, "g").replace(/sh/g, "s").replace(/ch/g, "c")
+      .replace(/w/g, "v").replace(/aa+/g, "a").replace(/ee+/g, "i").replace(/oo+/g, "u")
+      .replace(/([a-z])\1+/g, "$1")
+      .trim();
+  }
+
   function applySongSearchFilter() {
     const audioSec = document.getElementById("hh-audio-albums-section");
     if (!audioSec) return;
-    const q = songSearchQuery.trim().toLowerCase();
+    const rawQ = (songSearchQuery || "").trim();
+    const q = rawQ.toLowerCase();
+    const qP = hhSongPhonetic(rawQ);
+
+    // Filter currently visible track rows
     const rows = audioSec.querySelectorAll(".hh-track-row");
     rows.forEach((r) => {
       if (!q) {
@@ -604,22 +618,115 @@
         return;
       }
       const txt = (r.textContent || "").toLowerCase();
-      r.classList.toggle("hh-tab-item-hidden", !txt.includes(q));
+      const hit = txt.includes(q) || (qP.length >= 2 && hhSongPhonetic(txt).includes(qP));
+      r.classList.toggle("hh-tab-item-hidden", !hit);
+      if (hit) r.classList.remove("hh-cb-hidden");
     });
-    const pills = audioSec.querySelectorAll(".hh-album-pill, .hh-pro-alb-card");
-    pills.forEach((p) => {
+
+    // Filter real album cards (.hh-pro-album-card & .hh-album-pill)
+    const albumsData = (typeof DRAMA_AUDIO_ALBUMS !== "undefined" && Array.isArray(DRAMA_AUDIO_ALBUMS))
+      ? DRAMA_AUDIO_ALBUMS
+      : (Array.isArray(window.HH_CUSTOM_AUDIO_ALBUMS) ? window.HH_CUSTOM_AUDIO_ALBUMS : []);
+
+    const pills = audioSec.querySelectorAll(".hh-album-pill, .hh-pro-album-card, .hh-pro-alb-card");
+    pills.forEach((p, idx) => {
       if (!q) {
         p.classList.remove("hh-tab-item-hidden");
         return;
       }
-      const txt = (p.textContent || "").toLowerCase();
-      p.classList.toggle("hh-tab-item-hidden", !txt.includes(q));
+      const alb = albumsData[Number(p.dataset.aidx ?? idx)] || albumsData[idx];
+      const tracksText = alb && Array.isArray(alb.tracks)
+        ? alb.tracks.map((tr) => `${tr.titleSi || ""} ${tr.titleEn || ""} ${tr.artist || ""}`).join(" ")
+        : "";
+      const combined = `${p.textContent || ""} ${tracksText}`.toLowerCase();
+      const hit = combined.includes(q) || (qP.length >= 2 && hhSongPhonetic(combined).includes(qP));
+      p.classList.toggle("hh-tab-item-hidden", !hit);
+    });
+
+    // Cross-album instant track matches box right under the Songs search bar
+    const bar = document.getElementById("hh-songs-tab-toolbar");
+    if (!bar) return;
+    let resBox = document.getElementById("hh-songs-live-results");
+    if (!q) {
+      if (resBox) resBox.remove();
+      return;
+    }
+
+    const matches = [];
+    albumsData.forEach((alb, aIdx) => {
+      if (!alb || alb.hidden || !Array.isArray(alb.tracks)) return;
+      const aName = alb.dramaSi || alb.titleSi || alb.dramaEn || "Album";
+      const aNameEn = alb.dramaEn || alb.titleEn || "";
+      const aCover = alb.coverUrl || alb.posterUrl || alb.thumbUrl || "";
+      alb.tracks.forEach((tr, tIdx) => {
+        if (!tr || tr.hidden) return;
+        const hay = `${tr.titleSi || ""} ${tr.titleEn || ""} ${tr.artist || ""} ${aName} ${aNameEn}`.toLowerCase();
+        if (hay.includes(q) || (qP.length >= 2 && hhSongPhonetic(hay).includes(qP))) {
+          matches.push({
+            aIdx, tIdx,
+            title: isSi() ? (tr.titleSi || tr.titleEn || "Track") : (tr.titleEn || tr.titleSi || "Track"),
+            sub: `${aName}${tr.duration ? " \u2022 " + tr.duration : ""}`,
+            cover: tr.coverUrl || aCover
+          });
+        }
+      });
+    });
+
+    if (!resBox) {
+      resBox = document.createElement("div");
+      resBox.id = "hh-songs-live-results";
+      resBox.style.cssText = "margin:8px 0 12px;padding:10px;border-radius:14px;border:1px solid rgba(46,230,214,0.34);background:rgba(12,15,34,0.94);box-shadow:0 12px 28px rgba(0,0,0,0.45);";
+      bar.insertAdjacentElement("afterend", resBox);
+    }
+
+    if (!matches.length) {
+      resBox.innerHTML = `<div style="text-align:center;padding:10px;font-size:12.5px;color:#cbd5e1;">${escHtml(isSi() ? "\u0d9c\u0dd0\u0dbd\u0db4\u0dd9\u0db1 \u0d9c\u0dd3\u0dad \u0dc4\u0db8\u0dd4 \u0db1\u0ddc\u0dc0\u0dd3\u0dba." : "No matching songs found across albums.")}</div>`;
+      return;
+    }
+
+    resBox.innerHTML = `
+      <div style="font-size:11.5px;font-weight:900;color:#5eead4;margin-bottom:8px;">\ud83c\udfb5 ${escHtml(isSi() ? `\u0d9c\u0dd0\u0dbd\u0db4\u0dd9\u0db1 \u0d9c\u0dd3\u0dad (${matches.length})` : `Matching Songs (${matches.length})`)}</div>
+      <div style="display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto;">
+        ${matches.slice(0, 14).map((m) => `
+          <button type="button" class="hh-song-hit-btn" data-aidx="${m.aIdx}" data-tidx="${m.tIdx}" style="display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:10px;border:1px solid rgba(255,255,255,0.09);background:rgba(255,255,255,0.04);color:#fff;font-family:inherit;text-align:left;cursor:pointer;">
+            ${m.cover ? `<img src="${escHtml(m.cover)}" alt="" style="width:36px;height:36px;border-radius:8px;object-fit:cover;flex-shrink:0;" />` : `<span style="width:36px;height:36px;border-radius:8px;background:rgba(46,230,214,0.18);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">\ud83c\udfb5</span>`}
+            <span style="min-width:0;flex:1;">
+              <span style="display:block;font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(m.title)}</span>
+              <span style="display:block;font-size:11px;color:#99f6e4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(m.sub)}</span>
+            </span>
+            <span style="font-size:12px;color:#5eead4;font-weight:900;">\u25b6</span>
+          </button>
+        `).join("")}
+      </div>
+    `;
+
+    resBox.querySelectorAll(".hh-song-hit-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const aIdx = Number(btn.dataset.aidx);
+        const tIdx = Number(btn.dataset.tidx);
+        const cards = audioSec.querySelectorAll(".hh-pro-album-card, .hh-album-pill");
+        const targetCard = audioSec.querySelector(`.hh-pro-album-card[data-aidx="${aIdx}"], .hh-album-pill[data-aidx="${aIdx}"]`) || cards[aIdx];
+        if (targetCard) { try { targetCard.click(); } catch (e) {} }
+        setTimeout(() => {
+          const tRows = audioSec.querySelectorAll(".hh-track-row");
+          const tr = tRows[tIdx];
+          if (tr) {
+            tr.classList.remove("hh-cb-hidden", "hh-tab-item-hidden");
+            tr.scrollIntoView({ behavior: "smooth", block: "center" });
+            try { tr.click(); } catch (e) {}
+          }
+        }, 120);
+      });
     });
   }
 
   function ensureSongsSearchBar() {
     const audioSec = document.getElementById("hh-audio-albums-section");
     if (!audioSec) return;
+    // Remove competing duplicate search bar from compact_blocks.js
+    const dupBar = document.getElementById("hh-cb-songs-bar");
+    if (dupBar) dupBar.remove();
+
     const t = isSi() ? COPY.si : COPY.en;
     let bar = document.getElementById("hh-songs-tab-toolbar");
     if (!bar) {
@@ -650,6 +757,9 @@
       if (inp) inp.placeholder = t.searchSongs;
     }
     bar.classList.toggle("hh-tab-hidden", activeTab !== "songs");
+    const liveRes = document.getElementById("hh-songs-live-results");
+    if (liveRes && activeTab !== "songs") liveRes.style.display = "none";
+    else if (liveRes) liveRes.style.display = "";
     applySongSearchFilter();
   }
 

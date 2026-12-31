@@ -671,7 +671,18 @@
     const si = isSi();
     const t = si ? TXT.si : TXT.en;
 
-    let bar = document.getElementById("hh-cb-songs-bar");
+    const tabSongBar = document.getElementById("hh-songs-tab-toolbar");
+    const tabSongInp = document.getElementById("hh-songs-search-inp");
+    if (tabSongBar) {
+      const oldDup = document.getElementById("hh-cb-songs-bar");
+      if (oldDup) oldDup.remove();
+      if (tabSongInp && tabSongInp.value && tabSongInp.value.trim()) {
+        return;
+      }
+    }
+    let bar = tabSongBar ? null : document.getElementById("hh-cb-songs-bar");
+    if (!tabSongBar) {
+
     if (!bar) {
       bar = document.createElement("div");
       bar.id = "hh-cb-songs-bar";
@@ -698,6 +709,7 @@
     } else {
       const inp = bar.querySelector("#hh-cb-songs-inp");
       if (inp && inp.placeholder !== t.searchSongs) inp.placeholder = t.searchSongs;
+    }
     }
 
     const activePill = audioSec.querySelector(".hh-album-pill.is-active, .hh-pro-alb-card.is-active");
